@@ -76,3 +76,28 @@ export function readGraph(source: string, language: TreeSitter.Language, table: 
 		parser.delete();
 	}
 }
+
+/**
+ * Parses `source` and runs `use` on the tree's root node; undefined when parsing is not possible.
+ * The parser and the tree are deleted afterwards, so `use` must finish its work on the tree.
+ */
+export function withTree<T>(source: string, language: TreeSitter.Language, use: (root: TreeSitter.Node) => T): T | undefined {
+	if (!parserConstructor) {
+		return undefined;
+	}
+	const parser = new parserConstructor();
+	try {
+		parser.setLanguage(language);
+		const tree = parser.parse(source);
+		if (!tree) {
+			return undefined;
+		}
+		try {
+			return use(tree.rootNode);
+		} finally {
+			tree.delete();
+		}
+	} finally {
+		parser.delete();
+	}
+}
