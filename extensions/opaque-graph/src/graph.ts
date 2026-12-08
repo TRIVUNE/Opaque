@@ -2,6 +2,9 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
+/** Kinds of statement that leave the current place early. */
+export type ExitKind = 'return' | 'throw' | 'break' | 'continue';
+
 /** One box in the graph: a statement of the function, or the function's parameters (id 0). */
 export interface Box {
 	id: number;          // order in the code: 0 = parameters, then 1, 2, 3... per statement
@@ -10,8 +13,10 @@ export interface Box {
 	end: number;
 	inlets: string[];    // variable names this box reads, in first-seen order, no duplicates
 	outlets: string[];   // variable names this box writes, in first-seen order, no duplicates
-	kind?: 'control';    // set only on a control box: an if, loop, switch or try
-	branches?: Branch[]; // the control box's branches, one inner graph each
+	kind?: 'control' | 'function'; // set only on a control box or a function box
+	branches?: Branch[]; // the control box's branches or the function's body, one inner graph each
+	exit?: ExitKind;     // set only on a statement box that leaves early
+	exits?: ExitKind[];  // set only on a control box: the exit kinds of everything inside it
 }
 
 /** One branch of a control box: its name and the graph of its statements. */

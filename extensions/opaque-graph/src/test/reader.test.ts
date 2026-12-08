@@ -21,6 +21,12 @@ const withoutRanges = (graph: Graph) => ({
 		if (box.kind) {
 			plain.kind = box.kind;
 		}
+		if (box.exit) {
+			plain.exit = box.exit;
+		}
+		if (box.exits) {
+			plain.exits = box.exits;
+		}
 		if (box.branches) {
 			plain.branches = box.branches.map(branch => ({ name: branch.name, graph: withoutRanges(branch.graph) }));
 		}
@@ -498,6 +504,7 @@ test('puts each switch case in its own branch of one control box', async () => {
 				inlets: ['k'],
 				outlets: ['y'],
 				kind: 'control',
+				exits: ['break'],
 				branches: [
 					{
 						name: 'switch_case',
@@ -506,7 +513,7 @@ test('puts each switch case in its own branch of one control box', async () => {
 							boxes: [
 								{ id: 0, label: 'in', inlets: [], outlets: [] },
 								{ id: 1, label: 'a', inlets: [], outlets: ['y'] },
-								{ id: 2, label: 'break;', inlets: [], outlets: [] },
+								{ id: 2, label: 'break;', inlets: [], outlets: [], exit: 'break' },
 							],
 							cords: [],
 						},
@@ -533,7 +540,7 @@ test('puts each switch case in its own branch of one control box', async () => {
 	});
 });
 
-test('gives try and catch one branch each, the catch parameter is not an inlet', async () => {
+test('gives try and catch one branch each, with the catch variable in its branch', async () => {
 	const source = 'function f(a) { try { g(a); } catch (e) { h(e); } }';
 	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
@@ -565,10 +572,10 @@ test('gives try and catch one branch each, the catch parameter is not an inlet',
 						graph: {
 							name: 'handler',
 							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: [] },
-								{ id: 1, label: 'h', inlets: [], outlets: [] },
+								{ id: 0, label: 'in', inlets: [], outlets: ['e'] },
+								{ id: 1, label: 'h', inlets: ['e'], outlets: [] },
 							],
-							cords: [],
+							cords: [{ from: 0, to: 1, name: 'e' }],
 						},
 					},
 				],
@@ -577,5 +584,201 @@ test('gives try and catch one branch each, the catch parameter is not an inlet',
 		cords: [
 			{ from: 0, to: 1, name: 'a' },
 		],
+	});
+});
+
+test('marks exits and collects them on the control boxes around them', async () => {
+	const source = 'function f(xs) { for (const x of xs) { if (x > 1) { return x; } } return 0; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['xs'] },
+			{
+				id: 1,
+				label: 'for (const x of xs) { if (x > 1) { retur',
+				inlets: ['xs'],
+				outlets: [],
+				kind: 'control',
+				exits: ['return'],
+				branches: [
+					{
+						name: 'body',
+						graph: {
+							name: 'body',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['x'] },
+								{
+									id: 1,
+									label: 'if (x > 1) { return x; }',
+									inlets: ['x'],
+									outlets: [],
+									kind: 'control',
+									exits: ['return'],
+									branches: [
+										{
+											name: 'consequence',
+											graph: {
+												name: 'consequence',
+												boxes: [
+													{ id: 0, label: 'in', inlets: [], outlets: ['x'] },
+													{ id: 1, label: 'return x;', inlets: ['x'], outlets: [], exit: 'return' },
+												],
+												cords: [{ from: 0, to: 1, name: 'x' }],
+											},
+										},
+									],
+								},
+							],
+							cords: [{ from: 0, to: 1, name: 'x' }],
+						},
+					},
+				],
+			},
+			{ id: 2, label: 'return 0;', inlets: [], outlets: [] },
+		],
+		cords: [{ from: 0, to: 1, name: 'xs' }],
+	});
+});
+
+test('writes the receiver of a call whose result is thrown away', async () => {
+	const source = 'function f(cart, x) { cart.items.push(x); const n = count(cart); return n; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['cart', 'x'] },
+			{ id: 1, label: 'cart.items.push', inlets: ['cart', 'x'], outlets: ['cart'] },
+			{ id: 2, label: 'count', inlets: ['cart'], outlets: ['n'] },
+			{ id: 3, label: 'return n;', inlets: ['n'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'cart' },
+			{ from: 0, to: 1, name: 'x' },
+			{ from: 1, to: 2, name: 'cart' },
+			{ from: 2, to: 3, name: 'n' },
+		],
+	});
+});
+
+test('reads the object of a property write as an inlet', async () => {
+	const source = 'def f(cart):\n    cart.total = 5\n    return cart';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['cart'] },
+			{ id: 1, label: 'cart.total = 5', inlets: ['cart'], outlets: ['cart'] },
+			{ id: 2, label: 'return cart', inlets: ['cart'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'cart' },
+			{ from: 1, to: 2, name: 'cart' },
+		],
+	});
+});
+
+test('puts a lambda in its own box with its body graph', async () => {
+	const source = 'function f(items, tax) { const prices = items.map(i => i.price * tax); return prices; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['items', 'tax'] },
+			{
+				id: 1,
+				label: 'i => i.price * tax',
+				inlets: ['tax'],
+				outlets: ['i => i.price * tax'],
+				kind: 'function',
+				branches: [
+					{
+						name: 'body',
+						graph: {
+							name: '(anonymous)',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['i', 'tax'] },
+								{ id: 1, label: 'i.price * tax', inlets: ['i', 'tax'], outlets: [] },
+							],
+							cords: [
+								{ from: 0, to: 1, name: 'i' },
+								{ from: 0, to: 1, name: 'tax' },
+							],
+						},
+					},
+				],
+			},
+			{ id: 2, label: 'items.map', inlets: ['items', 'i => i.price * tax'], outlets: ['prices'] },
+			{ id: 3, label: 'return prices;', inlets: ['prices'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'tax' },
+			{ from: 0, to: 2, name: 'items' },
+			{ from: 1, to: 2, name: 'i => i.price * tax' },
+			{ from: 2, to: 3, name: 'prices' },
+		],
+	});
+});
+
+test('writes every name of a destructuring pattern', async () => {
+	const source = 'function f(o) { const { a, b } = split(o); return a + b; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['o'] },
+			{ id: 1, label: 'split', inlets: ['o'], outlets: ['a', 'b'] },
+			{ id: 2, label: 'return a + b;', inlets: ['a', 'b'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'o' },
+			{ from: 1, to: 2, name: 'a' },
+			{ from: 1, to: 2, name: 'b' },
+		],
+	});
+});
+
+test('puts a nested function declaration in its own box before its call', async () => {
+	const source = 'function f() { function g(y) { return y; } return g(1); }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: [] },
+			{
+				id: 1,
+				label: 'function g(y) { return y; }',
+				inlets: [],
+				outlets: ['g'],
+				kind: 'function',
+				branches: [
+					{
+						name: 'body',
+						graph: {
+							name: 'g',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['y'] },
+								{ id: 1, label: 'return y;', inlets: ['y'], outlets: [] },
+							],
+							cords: [{ from: 0, to: 1, name: 'y' }],
+						},
+					},
+				],
+			},
+			{ id: 2, label: 'g', inlets: ['g'], outlets: [] },
+		],
+		cords: [{ from: 1, to: 2, name: 'g' }],
 	});
 });

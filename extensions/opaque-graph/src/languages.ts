@@ -32,7 +32,7 @@ const typescript: LanguageTable = {
 		{ type: 'assignment_expression', field: 'left' },
 		{ type: 'augmented_assignment_expression', field: 'left' },
 	],
-	identifiers: ['identifier'],
+	identifiers: ['identifier', 'shorthand_property_identifier_pattern'],
 	bodyWrappers: [],
 	blocks: ['statement_block'],
 	readWrites: ['augmented_assignment_expression'],
