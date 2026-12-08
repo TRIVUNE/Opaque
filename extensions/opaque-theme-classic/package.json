@@ -1,0 +1,32 @@
+{
+  "name": "opaque-theme-classic",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "categories": [
+    "Themes"
+  ],
+  "version": "0.0.1",
+  "publisher": "opaque",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "*"
+  },
+  "contributes": {
+    "themes": [
+      {
+        "id": "Opaque Classic",
+        "label": "%opaqueClassicThemeLabel%",
+        "uiTheme": "vs-dark",
+        "path": "./themes/opaque-classic.json"
+      }
+    ],
+    "configurationDefaults": {
+      "workbench.colorTheme": "Opaque Classic",
+      "workbench.preferredDarkColorTheme": "Opaque Classic",
+      "workbench.activityBar.location": "top",
+      "editor.guides.indentation": false,
+      "editor.guides.highlightActiveIndentation": false
+    }
+  }
+}
