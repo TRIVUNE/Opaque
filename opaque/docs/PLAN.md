@@ -30,6 +30,8 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 | D15 | Where | A built-in extension `extensions/opaque-graph`: a custom editor on the same file as the text editor, so code and graph share one document and one undo. **Switching is one key**: Ctrl+Alt+G (and a button in the editor title) swaps the tab between code and graph in place; "Open Graph View to the Side" shows both. The graph shows the function the cursor was last in, and selection follows both ways (line ↔ box). |
 | D16 | Small fork diff | VS Code's own files change only for: product name and icons (`product.json`), Open VSX as the gallery, no Microsoft telemetry, default layout and start screen. Every change outside `opaque/` and `extensions/opaque-*` is listed in `opaque/OPAQUE_CHANGES.md`. |
 | D17 | Upstream | Remote `upstream` = microsoft/vscode; every official VS Code release comes in by `git merge` (user, 2026-12-08: always the official VS Code; no VSCodium-style patch files). |
+| D19 | Grammars | **All Tree-sitter grammars ship inside Opaque** (user, 2026-12-08), and a grammar that appears later can be downloaded. Only MIT, BSD or Apache grammars. A committed list (`extensions/opaque-graph/grammars.json`) pins each grammar's source, version, licence, file extensions and SHA-256; the extension build fetches and checks them, so no `.wasm` sits in git. A file is matched by VS Code language id, else by its file extension, so a language with no VS Code extension still gets a graph. |
+| D20 | Every construct is a box with ins and outs | Anything that takes values and makes values is a box (user, 2026-12-08): a Haskell `where` (inlets: what it reads; outlets: the names it defines), `let ... in`, `with`, a list comprehension, a pipeline. Ports carry a type when one is known: from the code (`int x`, `x: number`) or from the language server (hover, signature help). A call box shows what the called function needs (its parameters), including the ones nothing feeds. A cord whose types do not match is marked and says what the box needs; once editing exists (Step 5), such a cord cannot be made. Unknown types match anything. |
 | D18 | Licences | No Microsoft branding, Marketplace or telemetry. Only permissive code (MIT, BSD, Apache) enters the repo. |
 
 ## Order
@@ -83,6 +85,16 @@ Each box is one worker task, all inside `extensions/opaque-graph/` (no VS Code f
       breadcrumb back out (D3). *Check:* by hand.
 - Later: the outline/call-hierarchy fallback for languages without a grammar (D14).
 
+### Step 3.c: every language, every construct, typed ports (user, 2026-12-08; pstack, Claude subagents)
+Each unit ends in its check and its own commit. A and B touch disjoint files and run in parallel; C waits for both; D, E, F run in order after C.
+- [ ] A. Split `reader.ts` (about 1,050 lines) into modules by concern; no behaviour change. *Check:* the 34 tests pass unchanged; no module over 400 lines.
+- [ ] B. `grammars.json` + a fetch script run by `esbuild.mts`: every permissive Tree-sitter grammar that loads in VS Code's runtime (ABI 14–15), with file extensions; Lua and Haskell move into it and their `.wasm` leave git. *Check:* the script fetches and hash-checks all of them; a test loads every grammar; a `.kt` file with no Kotlin extension opens as a graph.
+- [ ] C. The coverage lever: one sample function per grammar (parameters, a local, a loop with a compound write, a property write, an early return, a function value, and the language's own binding form such as `where`) and a script that prints one row per language with what was read. *Check:* the script runs on all grammars; the table is saved in `opaque/docs/research/COVERAGE.md`.
+- [ ] D. Reader: close the gaps C shows, by generic rules first, tables only where the grammar needs it; binding forms (`where`, `let ... in`) as boxes (D20). *Check:* every row of the coverage table is right, or its gap is written down with the reason.
+- [ ] E. Typed ports: a port is `{ name, type? }`; types from the code's declarations; types drawn on ports; mismatched cords marked (D20). *Check:* unit tests in 3 typed languages; the drawing shows types.
+- [ ] F. Language-server types and "what this function needs": hover fills unknown port types, signature help gives a call box its parameters, unfed ones marked. *Check:* by hand in the dev build on TypeScript, Python and C++.
+- [ ] G. Download a grammar that is not in the list: the user picks a grammar repository, Opaque builds or fetches its `.wasm`, checks the licence, keeps it in the extension's storage. *Check:* by hand with a grammar outside the list.
+
 ### Step 5: editing in the graph
 - [ ] Connect and disconnect cords; add a box (completion from the workspace's functions); delete a box (D13).
 - [ ] Every graph edit is one undo step in the text editor. *Check:* tests compare text before and after each
@@ -90,7 +102,6 @@ Each box is one worker task, all inside `extensions/opaque-graph/` (no VS Code f
 
 ### Step 6: later
 - [ ] Hand-placed box positions in a hidden file (D12).
-- [ ] Tables for more languages; grammars downloaded on first use (D14).
 - [ ] Changing the order by dragging a box's number (D11).
 - [ ] An audio engine (notes in `opaque/docs/`).
 - [ ] A visual engine, with TouchDesigner as the reference.
