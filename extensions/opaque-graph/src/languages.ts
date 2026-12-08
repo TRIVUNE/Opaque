@@ -2,6 +2,9 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
+import type * as TreeSitter from '@vscode/tree-sitter-wasm';
+import { guessTable } from './guess.ts';
+
 /** The language-specific node type names the generic reader needs. */
 export interface LanguageTable {
 	grammar: string;                 // wasm file stem: 'typescript' loads 'tree-sitter-typescript.wasm'
@@ -170,3 +173,18 @@ export const languages: Record<string, LanguageTable> = {
 	lua,
 	haskell,
 };
+
+/** Language ids whose grammar name differs from the id. */
+const grammarAliases: Record<string, string> = {
+	csharp: 'c-sharp',
+};
+
+/** Returns the wasm grammar name for a VS Code language id. */
+export function grammarFor(languageId: string): string {
+	return languages[languageId]?.grammar ?? grammarAliases[languageId] ?? languageId;
+}
+
+/** Returns the hand-written table for a language, or one guessed from its grammar. */
+export function tableFor(languageId: string, language: TreeSitter.Language): LanguageTable {
+	return languages[languageId] ?? guessTable(language, grammarFor(languageId));
+}

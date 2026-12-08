@@ -245,11 +245,25 @@ function collectStatements(body: TreeSitter.Node, table: LanguageTable): TreeSit
 
 function statementLabel(statement: TreeSitter.Node, table: LanguageTable): string {
 	const call = findCall(statement, table);
-	let callee = call?.childForFieldName(table.callee) ?? undefined;
+	let callee = call ? callCallee(call, table) : undefined;
 	while (callee && table.calls.includes(callee.type)) {
-		callee = callee.childForFieldName(table.callee) ?? undefined;
+		callee = callCallee(callee, table);
 	}
 	return callee ? callee.text : statement.text.split('\n')[0].slice(0, 40);
+}
+
+function callCallee(call: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | undefined {
+	const named = call.childForFieldName(table.callee);
+	if (named) {
+		return named;
+	}
+	for (const field of ['function', 'method', 'name']) {
+		const fallback = call.childForFieldName(field);
+		if (fallback) {
+			return fallback;
+		}
+	}
+	return undefined;
 }
 
 function findCall(node: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | undefined {
@@ -285,13 +299,15 @@ function collectOutlets(statement: TreeSitter.Node, table: LanguageTable): strin
 function collectInlets(statement: TreeSitter.Node, table: LanguageTable, known: Set<string>): string[] {
 	const written = new Set<number>();
 	forEachNode(statement, table, node => {
-		const write = table.writes.find(entry => entry.type === node.type);
-		if (!write || table.readWrites?.includes(write.type)) {
+		const writes = table.writes.filter(entry => entry.type === node.type);
+		if (writes.length === 0 || table.readWrites?.includes(node.type)) {
 			return;
 		}
-		for (const target of node.childrenForFieldName(write.field)) {
-			if (target) {
-				collectIdentifiers(target, table).forEach(child => written.add(child.id));
+		for (const write of writes) {
+			for (const target of node.childrenForFieldName(write.field)) {
+				if (target) {
+					collectIdentifiers(target, table).forEach(child => written.add(child.id));
+				}
 			}
 		}
 	});

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import type { Graph } from '../graph.ts';
-import { languages } from '../languages.ts';
+import { guessTable } from '../guess.ts';
+import { grammarFor, languages, tableFor } from '../languages.ts';
 import { loadLanguage, readGraph } from '../reader.ts';
 
 const vsCodeWasmDir = path.resolve('node_modules/@vscode/tree-sitter-wasm/wasm');
@@ -186,4 +187,72 @@ test('reads the same graph from Bash with numbered parameters', async () => {
 
 	assert.ok(bashGraph);
 	assert.deepStrictEqual(withoutRanges(bashGraph), expected);
+});
+
+test('builds the same graph for Ruby, C# and PHP from their grammars', async () => {
+	const rubySource = `def checkout(cartId)
+  items = loadItems(cartId)
+  sum = total(items, 0.2)
+  return render(sum)
+end`;
+	const csharpSource = `class A {
+	int checkout(int cartId) {
+		var items = loadItems(cartId);
+		var sum = total(items, 0.2);
+		return render(sum);
+	}
+}`;
+	const phpSource = `<?php
+function checkout($cartId) {
+	$items = loadItems($cartId);
+	$sum = total($items, 0.2);
+	return render($sum);
+}`;
+	const expected = {
+		name: 'checkout',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['cartId'] },
+			{ id: 1, label: 'loadItems', inlets: ['cartId'], outlets: ['items'] },
+			{ id: 2, label: 'total', inlets: ['items'], outlets: ['sum'] },
+			{ id: 3, label: 'render', inlets: ['sum'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'cartId' },
+			{ from: 1, to: 2, name: 'items' },
+			{ from: 2, to: 3, name: 'sum' },
+		],
+	};
+	const phpExpected = {
+		name: 'checkout',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['$cartId'] },
+			{ id: 1, label: 'loadItems', inlets: ['$cartId'], outlets: ['$items'] },
+			{ id: 2, label: 'total', inlets: ['$items'], outlets: ['$sum'] },
+			{ id: 3, label: 'render', inlets: ['$sum'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: '$cartId' },
+			{ from: 1, to: 2, name: '$items' },
+			{ from: 2, to: 3, name: '$sum' },
+		],
+	};
+
+	for (const { languageId, source, expected: wanted } of [
+		{ languageId: 'ruby', source: rubySource, expected },
+		{ languageId: 'csharp', source: csharpSource, expected },
+		{ languageId: 'php', source: phpSource, expected: phpExpected },
+	]) {
+		const language = await loadLanguage(wasmDirs, grammarFor(languageId));
+		const graph = readGraph(source, language, tableFor(languageId, language), 0);
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), wanted);
+	}
+});
+
+test('guesses function and call node types from the TypeScript grammar', async () => {
+	const table = guessTable(await loadLanguage(wasmDirs, 'typescript'), 'typescript');
+
+	assert.ok(table.functions.includes('function_declaration'));
+	assert.ok(table.functions.includes('arrow_function'));
+	assert.ok(table.calls.includes('call_expression'));
 });
