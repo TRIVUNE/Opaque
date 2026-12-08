@@ -1,0 +1,5 @@
+(defn mix [input gain]
+  (let [sum (reduce (fn [acc s] (+ acc (* s gain))) 0 input)
+        f (fn [x] (* x gain))
+        y (/ sum 2)]
+    (f y)))

@@ -1,0 +1,11 @@
+function mix:long(input, n:long, gain:long) {
+    sum = 0
+    for (i = 0; i < n; i++) {
+        sum += input[i] * gain
+    }
+    if (sum > 1) {
+        return clamp(sum)
+    }
+    y = sum / 2
+    return y
+}

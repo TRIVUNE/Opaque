@@ -1,0 +1,5 @@
+function mix(input: List<Float>, gain: Float): Float =
+  let (sum = input.fold(0.0, (acc, s) -> acc + s * gain))
+    let (f = (x) -> x * gain)
+      let (y = sum / 2)
+        f.apply(y)

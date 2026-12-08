@@ -1,0 +1,12 @@
+mixer =
+  last: 0
+  mix: |input, gain|
+    sum = 0
+    for s in input
+      sum += s * gain
+    self.last = sum
+    if sum > 1
+      return clamp sum
+    f = |x| x * gain
+    y = sum / 2
+    f y

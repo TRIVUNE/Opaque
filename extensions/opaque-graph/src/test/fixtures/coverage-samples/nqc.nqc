@@ -1,0 +1,16 @@
+int last;
+
+void mix(const int input, const int gain)
+{
+    int sum = 0;
+    int i = 0;
+    while (i < 4) {
+        sum += input * gain;
+        i++;
+    }
+    if (sum > 1) {
+        return;
+    }
+    int y = sum / 2;
+    last = y;
+}

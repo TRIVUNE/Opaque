@@ -1,0 +1,8 @@
+mix(Input, Gain) = R =>
+    Sum = 0,
+    foreach (S in Input)
+        Sum := Sum + S * Gain
+    end,
+    F = lambda([X], X * Gain),
+    Y = Sum / 2,
+    R = apply(F, Y).

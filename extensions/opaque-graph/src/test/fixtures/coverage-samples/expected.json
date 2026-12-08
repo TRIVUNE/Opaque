@@ -1,0 +1,1528 @@
+{
+	"skip": {
+		"data, configuration or build files": [
+			"beancount",
+			"bibtex",
+			"bicep",
+			"bitbake",
+			"caddyfile",
+			"capnp",
+			"chatito",
+			"concerto",
+			"cpon",
+			"csv",
+			"cst",
+			"cue",
+			"cyberchef",
+			"cylc",
+			"dbml",
+			"debian",
+			"desktop",
+			"devicetree",
+			"dockerfile",
+			"dunstrc",
+			"earthfile",
+			"editorconfig",
+			"fga",
+			"fidl",
+			"flatbuffers",
+			"foam",
+			"git-config",
+			"goctl",
+			"gitattributes",
+			"gitignore",
+			"gn",
+			"godot-resource",
+			"gomod",
+			"gosum",
+			"gowork",
+			"gpg",
+			"gpr",
+			"gstlaunch",
+			"haskell-persistent",
+			"hcl",
+			"hjson",
+			"hocon",
+			"http",
+			"hurl",
+			"hyprlang",
+			"idl",
+			"ini",
+			"json",
+			"json5",
+			"just",
+			"kconfig",
+			"kdl",
+			"kitty",
+			"klog",
+			"ldif",
+			"ledger",
+			"linkerscript",
+			"make",
+			"meson",
+			"nginx",
+			"ninja",
+			"ocaml-interface",
+			"pem",
+			"po",
+			"poe-filter",
+			"prisma",
+			"properties",
+			"proto",
+			"psv",
+			"puppet",
+			"pymanifest",
+			"qmldir",
+			"rasi",
+			"rbs",
+			"readline",
+			"requirements",
+			"rifleconf",
+			"robots-txt",
+			"ron",
+			"rpmspec",
+			"scfg",
+			"sgf",
+			"smithy",
+			"spicedb",
+			"ssh-config",
+			"sxhkdrc",
+			"tablegen",
+			"task",
+			"terraform",
+			"thrift",
+			"todotxt",
+			"toml",
+			"tsv",
+			"typespec",
+			"typoscript",
+			"udev",
+			"varlink",
+			"vhs",
+			"werk",
+			"wit",
+			"xcompose",
+			"xit",
+			"xresources",
+			"xtc",
+			"yaml",
+			"yang",
+			"yuck",
+			"ziggy",
+			"ziggy-schema"
+		],
+		"markup, styles, templates or documentation": [
+			"angular",
+			"astro",
+			"blade",
+			"comment",
+			"css",
+			"dot",
+			"doxyfile",
+			"doxygen",
+			"dtd",
+			"edoc",
+			"embedded-perl",
+			"embedded-template",
+			"gemini",
+			"gherkin",
+			"glimmer",
+			"gotmpl",
+			"heex",
+			"helm",
+			"html",
+			"htmldjango",
+			"javadoc",
+			"jinja",
+			"jinja-inline",
+			"jjdescription",
+			"jjtemplate",
+			"jsdoc",
+			"latex",
+			"less",
+			"liquid",
+			"luadoc",
+			"mail",
+			"markdoc",
+			"markdown",
+			"markdown-inline",
+			"mermaid",
+			"penrose",
+			"phpdoc",
+			"pug",
+			"razor",
+			"rshtml",
+			"rst",
+			"scss",
+			"slint",
+			"strictdoc",
+			"superhtml",
+			"svelte",
+			"templ",
+			"tera",
+			"twig",
+			"typst",
+			"vento",
+			"vimdoc",
+			"vue",
+			"xml"
+		],
+		"queries, patterns, grammars or format strings": [
+			"cel",
+			"ebnf",
+			"go-format-string",
+			"graphql",
+			"jjrevset",
+			"kusto",
+			"lalrpop",
+			"lua-format-string",
+			"luap",
+			"menhir",
+			"nearley",
+			"nim-format-string",
+			"ocamllex",
+			"ohm",
+			"pest",
+			"promql",
+			"prql",
+			"ql",
+			"ql-dbscheme",
+			"query",
+			"re2c",
+			"regex",
+			"rego",
+			"rust-format-args",
+			"soql",
+			"sosl",
+			"sparql",
+			"sql",
+			"tql",
+			"turtle",
+			"ungrammar",
+			"vrl",
+			"yara"
+		],
+		"logs, diffs, transcripts or test files": [
+			"diff",
+			"gaptst",
+			"git-rebase",
+			"iex",
+			"log",
+			"sflog",
+			"strace",
+			"test"
+		],
+		"assembly, hardware netlists or compiler IR without named parameters": [
+			"asm",
+			"firrtl",
+			"hdl",
+			"llvm-mir",
+			"m68k",
+			"mlir",
+			"nasm",
+			"smali",
+			"uxntal"
+		],
+		"specifications, plotting or probe scripts without functions over values": [
+			"alloy",
+			"basic",
+			"bpftrace",
+			"gnuplot",
+			"proverif"
+		]
+	},
+	"languages": {
+		"ada": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: no anonymous functions",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"agda": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression",
+			"result": {
+				"reads": [
+					"f",
+					"y"
+				]
+			}
+		},
+		"amber": {
+			"property": "n/a: no objects",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"apex": {
+			"lambda": "n/a: no lambdas",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"awk": {
+			"property": "n/a: no objects",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"bash": {
+			"params": {
+				"parameters": true,
+				"writes": [
+					"1",
+					"2"
+				]
+			},
+			"property": "n/a: no objects: variables are global or local",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"bass": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"batch": {
+			"params": {
+				"parameters": true,
+				"writes": [
+					"1",
+					"2"
+				]
+			},
+			"loop": {
+				"kinds": [
+					"control"
+				],
+				"reads": [
+					"1",
+					"2"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: no objects",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"c": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: C has no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"c3": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			},
+			"lambda": "n/a: lambdas cannot capture variables",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"cairo": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: the grammar has no closure syntax",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"chuck": {
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"circom": {
+			"property": "n/a: no objects",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"clarity": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: contract data is set with var-set, a call",
+			"exit": "n/a: no early return: the result is one expression",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"cmake": {
+			"property": "n/a: no objects",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"commonlisp": {
+			"property": {
+				"writes": [
+					"mixer"
+				]
+			}
+		},
+		"crystal": {
+			"loop": {
+				"reads": [
+					"input",
+					"gain"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": {
+				"writes": [
+					"@last"
+				]
+			}
+		},
+		"cython": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"dhall": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"eiffel": {
+			"property": {
+				"writes": [
+					"last"
+				]
+			},
+			"exit": "n/a: no early return: Result is assigned",
+			"lambda": "n/a: agents cannot capture locals",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"elisp": {
+			"property": {
+				"writes": [
+					"mixer"
+				]
+			},
+			"exit": "n/a: no return statement without cl-lib"
+		},
+		"elixir": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression",
+			"result": {
+				"last": true,
+				"reads": [
+					"f"
+				]
+			}
+		},
+		"elm": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"elvish": {
+			"property": "n/a: maps are values"
+		},
+		"enforce": {
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"erlang": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"faust": {
+			"local": {
+				"kinds": [
+					"statement"
+				],
+				"writes": [
+					"total"
+				]
+			},
+			"loop": "n/a: signals: iteration is compile-time (sum(i, n, e))",
+			"property": "n/a: no objects",
+			"exit": "n/a: no early return: the result is one expression",
+			"result": {
+				"reads": [
+					"f",
+					"y"
+				]
+			}
+		},
+		"forth": {
+			"local": "n/a: values live on the stack",
+			"loop": {
+				"kinds": [
+					"control"
+				],
+				"reads": [
+					"input",
+					"gain"
+				]
+			},
+			"property": "n/a: no objects",
+			"lambda": "n/a: quotations cannot capture locals",
+			"binding": "n/a: no named values besides the locals",
+			"result": "n/a: the result is left on the stack"
+		},
+		"fortran": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"freebasic": {
+			"property": "n/a: the grammar has no member access",
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"fsharp": {
+			"exit": "n/a: no early return"
+		},
+		"func": {
+			"property": "n/a: no objects: contract data lives in cells",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"gap": {
+			"property": {
+				"writes": [
+					"mixer"
+				]
+			}
+		},
+		"gdscript": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"gdshader": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: shading languages have no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"gleam": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"glsl": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: shading languages have no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"go": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			}
+		},
+		"gren": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"hare": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"haskell": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression",
+			"result": {
+				"reads": [
+					"f",
+					"y"
+				]
+			}
+		},
+		"haskell-literate": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression",
+			"result": {
+				"reads": [
+					"f",
+					"y"
+				]
+			}
+		},
+		"haxe": {
+			"loop": "n/a: the grammar does not parse for or while loops",
+			"lambda": "n/a: the grammar has no function expressions",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"hlsl": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: shading languages have no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"idris": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression",
+			"result": {
+				"reads": [
+					"f",
+					"y"
+				]
+			}
+		},
+		"ispc": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: shading languages have no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"jq": {
+			"loop": {
+				"reads": [
+					"input",
+					"gain"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"jsonnet": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"julia": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			}
+		},
+		"kcl": {
+			"loop": {
+				"reads": [
+					"input",
+					"gain"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"koka": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set"
+		},
+		"koto": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"leo": {
+			"property": "n/a: records are immutable values",
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"llvm": {
+			"loop": "n/a: basic blocks and branches, no loop construct",
+			"property": "n/a: memory is written with store",
+			"exit": "n/a: no structured if: every block ends in br or ret",
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"lua": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"luau": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"matlab": {
+			"property": {
+				"writes": [
+					"obj"
+				]
+			}
+		},
+		"mojo": {
+			"property": "n/a: the grammar rejects a plain = assignment"
+		},
+		"moonbit": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"move": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			}
+		},
+		"nickel": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"nqc": {
+			"property": "n/a: no objects",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"nu": {
+			"property": "n/a: records are values"
+		},
+		"objc": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"ocaml": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"odin": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: procedures cannot capture variables",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"opencl": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: shading languages have no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"openscad": {
+			"loop": {
+				"reads": [
+					"input",
+					"gain"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"pascal": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"perl": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"picat": {
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"pkl": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"powershell": {
+			"property": {
+				"writes": [
+					"mixer"
+				]
+			}
+		},
+		"purescript": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression",
+			"result": {
+				"reads": [
+					"f",
+					"y"
+				]
+			}
+		},
+		"python": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"quint": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: state variables are set by actions, not functions",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"r": {
+			"property": {
+				"writes": [
+					"state"
+				]
+			}
+		},
+		"racket": {
+			"loop": {
+				"reads": [
+					"input",
+					"gain"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"rescript": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"roc": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: the grammar has no return"
+		},
+		"ruby": {
+			"loop": {
+				"reads": [
+					"input",
+					"gain"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": {
+				"writes": [
+					"@last"
+				]
+			}
+		},
+		"rust": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"scheme": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no return: only call/cc"
+		},
+		"sml": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"snakemake": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"snl": {
+			"property": "n/a: no objects",
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"solidity": {
+			"property": {
+				"writes": [
+					"last"
+				]
+			},
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"sourcepawn": {
+			"property": "n/a: no objects with fields",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"spade": {
+			"loop": "n/a: hardware: no loops",
+			"property": "n/a: no objects",
+			"exit": "n/a: hardware: no early exit",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"starlark": {
+			"property": {
+				"writes": [
+					"state"
+				]
+			}
+		},
+		"sway": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			},
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"swift": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"systemtap": {
+			"property": "n/a: no objects",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"systemverilog": {
+			"params": {
+				"parameters": true,
+				"writes": [
+					"samples",
+					"gain"
+				]
+			},
+			"loop": {
+				"kinds": [
+					"control",
+					"function"
+				],
+				"reads": [
+					"samples",
+					"gain"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"tact": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			},
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"tcl": {
+			"property": "n/a: core Tcl has no objects",
+			"lambda": "n/a: apply lambdas do not capture variables",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"teal": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			}
+		},
+		"tlaplus": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: operators have no state",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"tolk": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			},
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"unison": {
+			"loop": {
+				"reads": [
+					"input"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": "n/a: values are immutable: no field to set",
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"v": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			}
+		},
+		"vhdl": {
+			"property": "n/a: functions are pure",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"vim": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			},
+			"loop": {
+				"kinds": [
+					"control"
+				],
+				"reads": [
+					"a:input",
+					"a:gain"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"lambda": {
+				"kinds": [
+					"function"
+				],
+				"reads": [
+					"a:gain"
+				]
+			}
+		},
+		"wast": {
+			"property": "n/a: linear memory is written with store",
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"wat": {
+			"property": "n/a: linear memory is written with store",
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"wesl": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: shading languages have no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"wgsl": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: shading languages have no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"wgsl-bevy": {
+			"property": {
+				"writes": [
+					"m"
+				]
+			},
+			"lambda": "n/a: shading languages have no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"zig": {
+			"property": {
+				"writes": [
+					"self"
+				]
+			},
+			"lambda": "n/a: no closures",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		},
+		"zsh": {
+			"params": {
+				"parameters": true,
+				"writes": [
+					"1",
+					"2"
+				]
+			},
+			"property": "n/a: no objects: variables are global or local",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
+					"y"
+				]
+			}
+		}
+	}
+}

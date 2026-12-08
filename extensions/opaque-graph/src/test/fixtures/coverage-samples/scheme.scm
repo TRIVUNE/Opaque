@@ -1,0 +1,5 @@
+(define (mix input gain)
+  (let ((sum (fold-left (lambda (acc s) (+ acc (* s gain))) 0 input))
+        (f (lambda (x) (* x gain))))
+    (let ((y (/ sum 2)))
+      (f y))))

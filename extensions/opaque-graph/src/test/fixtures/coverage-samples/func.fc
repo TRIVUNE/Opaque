@@ -1,0 +1,13 @@
+int mix(tuple input, int n, int gain) {
+    int sum = 0;
+    int i = 0;
+    repeat (n) {
+        sum += input.at(i) * gain;
+        i += 1;
+    }
+    if (sum > 1) {
+        return clamp(sum);
+    }
+    int y = sum / 2;
+    return y;
+}

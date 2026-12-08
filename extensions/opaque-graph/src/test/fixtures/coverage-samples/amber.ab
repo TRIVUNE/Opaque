@@ -1,0 +1,11 @@
+fun mix(input: [Num], gain: Num): Num {
+    let sum = 0
+    for s in input {
+        sum += s * gain
+    }
+    if sum > 1 {
+        return clamp(sum)
+    }
+    let y = sum / 2
+    return y
+}

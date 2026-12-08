@@ -1,0 +1,5 @@
+fn mix(input: [int<8>; 2], gain: int<8>) -> int<17> {
+    let sum = input[0] * gain + input[1] * gain;
+    let y = sum >> 1;
+    y
+}

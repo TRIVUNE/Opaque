@@ -1,0 +1,8 @@
+(defun mix (mixer input gain)
+  (let ((sum 0))
+    (dolist (s input)
+      (setq sum (+ sum (* s gain))))
+    (setf (oref mixer last) sum)
+    (let* ((f (lambda (x) (* x gain)))
+           (y (/ sum 2)))
+      (funcall f y))))

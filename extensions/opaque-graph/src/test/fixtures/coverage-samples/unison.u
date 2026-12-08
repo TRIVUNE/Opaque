@@ -1,0 +1,6 @@
+mix : [Float] -> Float -> Float
+mix input gain =
+  sum = List.foldLeft (acc s -> acc + s * gain) 0.0 input
+  f = x -> x * gain
+  y = sum / 2.0
+  f y
