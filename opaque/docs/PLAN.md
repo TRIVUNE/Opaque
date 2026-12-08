@@ -27,7 +27,7 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 | D12 | Layout | Automatic, left to right by data flow, ties by code order. Hand-placed positions may come later in a hidden file. |
 | D13 | Graph edits | Each edit changes only the text it must and keeps formatting and comments: a cord changes an argument, a new box inserts a line where its inputs exist, deleting a box deletes its statement. |
 | D14 | Languages | **Every language** (user, 2026-12-08). One generic reader works on Tree-sitter syntax trees (MIT; VS Code already ships `@vscode/tree-sitter-wasm`); Tree-sitter has grammars for nearly every language in use. Per language only a small table: which node types are functions, calls, assignments, names, `if`/loops/`try`, `return`, plus the text for "assign a call's result" (used when the graph adds a box). A language without a table gets a graph from node-name rules (`call`, `if`, `for`, `while`, `return`, `assign`, `identifier`); a table makes it exact. A language with no grammar still gets a function-level graph from VS Code's outline and call hierarchy (boxes = functions, cords = calls). Port names and types come from VS Code's language features (hover, signature help), so any language extension improves them. Common grammars ship with Opaque; others download on first use. |
-| D15 | Where | A built-in extension `extensions/opaque-graph`; the graph opens in a web view beside the text editor, follows the cursor's function, and selection follows both ways (line ↔ box). |
+| D15 | Where | A built-in extension `extensions/opaque-graph`: a custom editor on the same file as the text editor, so code and graph share one document and one undo. **Switching is one key**: Ctrl+Alt+G (and a button in the editor title) swaps the tab between code and graph in place; "Open Graph View to the Side" shows both. The graph shows the function the cursor was last in, and selection follows both ways (line ↔ box). |
 | D16 | Small fork diff | VS Code's own files change only for: product name and icons (`product.json`), Open VSX as the gallery, no Microsoft telemetry, default layout and start screen. Every change outside `extensions/opaque-*` is listed in `OPAQUE_CHANGES.md`. |
 | D17 | Upstream | Remote `upstream` = microsoft/vscode; new releases come in by merge only. |
 | D18 | Licences | No Microsoft branding, Marketplace or telemetry. Only permissive code (MIT, BSD, Apache) enters the repo. |
@@ -43,23 +43,24 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 - [ ] `OPAQUE_CHANGES.md` lists every change outside `extensions/opaque-*`. *Check:* `git diff upstream-tag --stat`
       outside `extensions/` shows only listed files.
 
-### Step 3: the graph view, read-only (every language, D14)
-- [ ] `extensions/opaque-graph` skeleton: a command and an editor-title button "Open Graph View" for any file; a
-      web view opens beside the editor. *Check:* the dev build opens an empty graph view.
-- [ ] Generic reader on Tree-sitter: one function → a graph (boxes, ports, cords, order numbers) for calls,
-      variables, parameters and returns (D4–D6, D11), with tables for 6 very different languages whose grammars
-      VS Code already ships: TypeScript, Python, C++, Rust, Go, Java. *Check:* unit tests compare the same small
-      program in all 6 languages with the same expected graph.
-- [ ] Node-name rules for languages without a table, and the outline/call-hierarchy fallback for languages
-      without a grammar (D14). *Check:* a file in a ninth language opens as a graph.
-- [ ] Automatic layout and drawing (D12). *Check:* a 10-box test function draws without overlaps.
-- [ ] Follow the cursor's function; selection follows both ways (D15). *Check:* by hand in the dev build.
-- [ ] Double-click a call box opens the called function's source (VS Code's go to definition). *Check:* by hand.
-
-### Step 4: the full reader
-- [ ] `if`, `switch`, loops, `try` as boxes with inner graphs (D7); breadcrumb (D3).
-- [ ] Early exits (D8), changes through properties (D9), functions as values (D10), several outlets (D5).
-- *Check:* unit tests per rule; a real project's functions all open without an error.
+### Step 3: the graph view, read-only (every language, D14; the full reader of old Step 4 moved in here)
+Each box is one worker task, all inside `extensions/opaque-graph/` (no VS Code file changes).
+- [ ] 1. Skeleton: custom editor `opaqueGraph.graph` for any file; Ctrl+Alt+G and an editor-title button swap
+      code ⇄ graph in place; "Open Graph View to the Side" (D15). *Check:* by hand in the dev build.
+- [ ] 2. Generic reader on Tree-sitter, tables for TypeScript and Python: one box per statement plus a parameter
+      box, cords from writer to reader, order numbers (D4–D6, D11). *Check:* unit tests.
+- [ ] 3. Tables for C++, Rust, Go, Java. *Check:* the same program in all 6 languages gives the same graph.
+- [ ] 4. Bash, with `$1`, `$2` as inlets. *Check:* unit test.
+- [ ] 5. Lua and Haskell: MIT grammars in `grammars/` with a licence note, tables, tests.
+- [ ] 6. Node-name rules for languages without a table (D14). *Check:* Ruby opens as a graph.
+- [ ] 7. Nested calls as their own boxes (D4). *Check:* unit tests.
+- [ ] 8. `if`, `switch`, loops, `try` as boxes with inner graphs (D7). *Check:* unit tests.
+- [ ] 9. Early exits (D8), changes through properties (D9), functions as values (D10), several outlets (D5).
+- [ ] 10. Automatic layout and drawing (D12); live update; follows the cursor's function. *Check:* a 10-box
+      function draws without overlaps; by hand.
+- [ ] 11. Selection both ways; double-click opens an inner graph or the called function (go to definition);
+      breadcrumb back out (D3). *Check:* by hand.
+- Later: the outline/call-hierarchy fallback for languages without a grammar (D14).
 
 ### Step 5: editing in the graph
 - [ ] Connect and disconnect cords; add a box (completion from the workspace's functions); delete a box (D13).
@@ -68,7 +69,7 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 
 ### Step 6: later
 - [ ] Hand-placed box positions in a hidden file (D12).
-- [ ] Tables for more languages (Bash, Lua, Haskell next); grammars downloaded on first use (D14).
+- [ ] Tables for more languages; grammars downloaded on first use (D14).
 - [ ] Changing the order by dragging a box's number (D11).
 - [ ] An audio engine (notes in `opaque/docs/`).
 - [ ] A visual engine, with TouchDesigner as the reference.
