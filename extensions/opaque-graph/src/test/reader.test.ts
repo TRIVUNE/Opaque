@@ -256,3 +256,86 @@ test('guesses function and call node types from the TypeScript grammar', async (
 	assert.ok(table.functions.includes('arrow_function'));
 	assert.ok(table.calls.includes('call_expression'));
 });
+
+test('makes a box for each nested call', async () => {
+	const source = 'function f(a) { const x = outer(inner(a)); return x; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+			{ id: 1, label: 'inner', inlets: ['a'], outlets: ['inner(a)'] },
+			{ id: 2, label: 'outer', inlets: ['inner(a)'], outlets: ['x'] },
+			{ id: 3, label: 'return x;', inlets: ['x'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'a' },
+			{ from: 1, to: 2, name: 'inner(a)' },
+			{ from: 2, to: 3, name: 'x' },
+		],
+	});
+});
+
+test('keeps an expression box when two calls share a statement', async () => {
+	const source = 'function f(a, b) { const y = p(a) + q(b); return y; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['a', 'b'] },
+			{ id: 1, label: 'p', inlets: ['a'], outlets: ['p(a)'] },
+			{ id: 2, label: 'q', inlets: ['b'], outlets: ['q(b)'] },
+			{ id: 3, label: 'const y = p(a) + q(b);', inlets: ['p(a)', 'q(b)'], outlets: ['y'] },
+			{ id: 4, label: 'return y;', inlets: ['y'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'a' },
+			{ from: 0, to: 2, name: 'b' },
+			{ from: 1, to: 3, name: 'p(a)' },
+			{ from: 2, to: 3, name: 'q(b)' },
+			{ from: 3, to: 4, name: 'y' },
+		],
+	});
+});
+
+test('keeps an expression box when a call meets a literal', async () => {
+	const source = 'function f(a) { const z = g(a) + 1; return z; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+			{ id: 1, label: 'g', inlets: ['a'], outlets: ['g(a)'] },
+			{ id: 2, label: 'const z = g(a) + 1;', inlets: ['g(a)'], outlets: ['z'] },
+			{ id: 3, label: 'return z;', inlets: ['z'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'a' },
+			{ from: 1, to: 2, name: 'g(a)' },
+			{ from: 2, to: 3, name: 'z' },
+		],
+	});
+});
+
+test('gives a call statement one box carrying the call result', async () => {
+	const source = 'function f(a) { log(a); }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+			{ id: 1, label: 'log', inlets: ['a'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'a' },
+		],
+	});
+});
