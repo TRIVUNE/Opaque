@@ -9,98 +9,9 @@ import { grammarFor, tableFor } from './languages.ts';
 import { layoutGraph } from './layout.ts';
 import { loadLanguage, readGraph } from './reader.ts';
 import { renderGraph } from './render.ts';
+import { buildHtml } from './webview.ts';
 
 const viewType = 'opaqueGraph.graph';
-
-/**
- * Builds the webview HTML for the graph editor.
- * @param nonce The nonce used for the inline script CSP.
- */
-function buildHtml(nonce: string): string {
-	return `<!DOCTYPE html>
-<html lang="en">
-<head>
-	<meta charset="UTF-8">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
-	<style>
-		body {
-			margin: 0;
-			background-color: var(--vscode-editor-background);
-			color: var(--vscode-editor-foreground);
-			overflow: auto;
-		}
-		#title {
-			padding: 8px 12px;
-			font-family: var(--vscode-editor-font-family);
-		}
-		.box-rect {
-			fill: var(--vscode-editorWidget-background);
-			stroke: var(--vscode-editorWidget-border);
-			rx: 4;
-			ry: 4;
-		}
-		.box-rect.control {
-			stroke: var(--vscode-charts-purple);
-			stroke-dasharray: 6 3;
-		}
-		.box-rect.function {
-			stroke: var(--vscode-charts-green);
-		}
-		.cord {
-			fill: none;
-			stroke: var(--vscode-charts-blue);
-			stroke-width: 1.5;
-		}
-		.inlet {
-			fill: var(--vscode-charts-blue);
-		}
-		.outlet {
-			fill: var(--vscode-charts-blue);
-		}
-		.label {
-			fill: var(--vscode-editor-foreground);
-			font-family: var(--vscode-editor-font-family);
-			font-size: 12px;
-		}
-		.port {
-			fill: var(--vscode-descriptionForeground);
-			font-size: 10px;
-		}
-		.order {
-			fill: var(--vscode-descriptionForeground);
-			font-size: 10px;
-		}
-		.exit {
-			fill: var(--vscode-charts-orange);
-			font-size: 10px;
-		}
-	</style>
-</head>
-<body>
-	<div id="title"></div>
-	<div id="graph"></div>
-	<script nonce="${nonce}">
-		(function () {
-			window.addEventListener('message', function (event) {
-				var message = event.data;
-				if (!message || typeof message !== 'object') {
-					return;
-				}
-				var titleEl = document.getElementById('title');
-				var graphEl = document.getElementById('graph');
-				if (message.type === 'graph') {
-					titleEl.textContent = message.title || '';
-					graphEl.innerHTML = message.svg || '';
-				} else if (message.type === 'message') {
-					graphEl.innerHTML = '';
-					titleEl.textContent = message.text || '';
-				}
-			});
-		})();
-	</script>
-</body>
-</html>`;
-}
 
 export function activate(context: vscode.ExtensionContext): void {
 	const offsetByUri = new Map<string, number>();
@@ -124,7 +35,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		resolveCustomTextEditor: (document, webviewPanel) => {
 			webviewPanel.webview.options = { enableScripts: true };
 			const nonce = crypto.randomBytes(16).toString('base64');
-			webviewPanel.webview.html = buildHtml(nonce);
+			webviewPanel.webview.html = buildHtml(nonce, { addFunction: vscode.l10n.t('Add Function') });
 
 			let lastPosted: string | undefined;
 			let timer: ReturnType<typeof setTimeout> | undefined;

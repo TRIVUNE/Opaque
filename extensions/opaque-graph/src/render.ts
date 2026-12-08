@@ -9,7 +9,7 @@ import type { Layout } from './layout.ts';
 /** Smallest horizontal distance between a cord's end and its control point. */
 const CURVE_MIN = 40;
 /** Radius of an inlet or outlet circle. */
-const PORT_RADIUS = 3;
+const PORT_RADIUS = 5;
 /** Distance from a box edge to the text inside it. */
 const TEXT_INSET = 6;
 /** Text baseline of the label inside the header. */
@@ -29,7 +29,7 @@ const XML_ENTITIES: Record<string, string> = {
 };
 
 /** Escapes text taken from the source before it goes into the SVG. */
-function escapeXml(text: string): string {
+export function escapeXml(text: string): string {
 	return text.replace(/[&<>"']/g, character => XML_ENTITIES[character] ?? character);
 }
 
@@ -50,7 +50,11 @@ export function renderGraph(graph: Graph, layout: Layout): string {
 		const start = outletPoint(from, Math.max(0, sender.outlets.indexOf(cord.name)));
 		const end = inletPoint(to, Math.max(0, receiver.inlets.indexOf(cord.name)));
 		const bend = Math.max(CURVE_MIN, (end.x - start.x) / 2);
-		parts.push(`<path class="cord" d="M ${start.x} ${start.y} C ${start.x + bend} ${start.y} ${end.x - bend} ${end.y} ${end.x} ${end.y}"/>`);
+		const data = `data-from="${escapeXml(String(cord.from))}" data-to="${escapeXml(String(cord.to))}" data-name="${escapeXml(cord.name)}"`;
+		const d = `M ${start.x} ${start.y} C ${start.x + bend} ${start.y} ${end.x - bend} ${end.y} ${end.x} ${end.y}`;
+		// A wide transparent copy under the cord makes it easy to click.
+		parts.push(`<path class="cord-hit" ${data} d="${d}"/>`);
+		parts.push(`<path class="cord" ${data} d="${d}"/>`);
 	}
 
 	for (const box of graph.boxes) {
@@ -70,12 +74,12 @@ export function renderGraph(graph: Graph, layout: Layout): string {
 		parts.push(`<text class="order" x="${place.x + TEXT_INSET}" y="${place.y + ORDER_BASELINE}">${escapeXml(String(box.id))}</text>`);
 		for (const [index, name] of box.inlets.entries()) {
 			const point = inletPoint(place, index);
-			parts.push(`<circle class="inlet" cx="${point.x}" cy="${point.y}" r="${PORT_RADIUS}"/>`);
+			parts.push(`<circle class="inlet" cx="${point.x}" cy="${point.y}" r="${PORT_RADIUS}" data-box="${escapeXml(String(box.id))}" data-name="${escapeXml(name)}" data-side="in"/>`);
 			parts.push(`<text class="port" x="${place.x + TEXT_INSET}" y="${point.y + PORT_BASELINE}">${escapeXml(name)}</text>`);
 		}
 		for (const [index, name] of box.outlets.entries()) {
 			const point = outletPoint(place, index);
-			parts.push(`<circle class="outlet" cx="${point.x}" cy="${point.y}" r="${PORT_RADIUS}"/>`);
+			parts.push(`<circle class="outlet" cx="${point.x}" cy="${point.y}" r="${PORT_RADIUS}" data-box="${escapeXml(String(box.id))}" data-name="${escapeXml(name)}" data-side="out"/>`);
 			parts.push(`<text class="port" x="${right - TEXT_INSET}" y="${point.y + PORT_BASELINE}" text-anchor="end">${escapeXml(name)}</text>`);
 		}
 		if (exits.length > 0) {
