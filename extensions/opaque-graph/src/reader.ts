@@ -5,8 +5,23 @@
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { Box, Cord, Graph } from './graph.ts';
+import type { Box, Branch, Cord, Graph } from './graph.ts';
 import type { LanguageTable } from './languages.ts';
+
+// Node type names of statements that hold branches, matched generically in every language.
+const CONTROL_TYPES = /(^|_)(if|unless|for|foreach|while|until|do|loop|repeat|switch|match|case|select|try|begin)(_|$)|^conditional$/;
+
+// Node type names of clauses that hold a branch's statements directly, without a block.
+const BRANCH_CLAUSE_TYPES = /(^|_)(case|default|when|arm|catch|except|rescue|else|elif)(_|$)|_clause$/;
+
+// Fields that hold a loop's variable names, so those identifiers are not inlets or outlets.
+const LOOP_VARIABLE_FIELDS = ['left', 'pattern', 'name'];
+
+// Fields that hold the expression a control statement tests, not a loop variable binding.
+const TESTED_FIELDS = ['condition', 'value'];
+
+// Fields on a branch clause that hold its label, not its statements.
+const CLAUSE_LABEL_FIELDS = ['value', 'pattern', 'condition', 'parameter'];
 
 let parserConstructor: typeof TreeSitter.Parser | undefined;
 
@@ -94,35 +109,7 @@ function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number)
 	const known = new Set(boxes[0].outlets);
 
 	if (body) {
-		for (const statement of collectStatements(body, table)) {
-			const outlets = collectOutlets(statement, table);
-			const calls = collectCalls(statement, table);
-			const value = calls.roots.length === 1 && isStatementValue(statement, calls.roots[0].node, table) ? calls.roots[0] : undefined;
-
-			for (const call of calls.order) {
-				boxes.push({
-					id: boxes.length,
-					label: statementLabel(call.node, table),
-					start: call.node.startIndex,
-					end: call.node.endIndex,
-					inlets: collectCallInlets(call, table, known, calls.boxed),
-					outlets: call === value ? outlets : [firstLineText(call.node)],
-				});
-			}
-
-			if (!value) {
-				boxes.push({
-					id: boxes.length,
-					label: firstLineText(statement),
-					start: statement.startIndex,
-					end: statement.endIndex,
-					inlets: collectExpressionInlets(statement, table, known, calls.roots),
-					outlets,
-				});
-			}
-
-			outlets.forEach(name => known.add(name));
-		}
+		boxes.push(...readStatements(collectStatements(body, table), table, known));
 	}
 
 	return {
@@ -130,6 +117,181 @@ function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number)
 		boxes,
 		cords: collectCords(boxes),
 	};
+}
+
+/** Reads a statement list into boxes 1..n, adding their outlets to `known`. */
+function readStatements(statements: TreeSitter.Node[], table: LanguageTable, known: Set<string>): Box[] {
+	const boxes: Box[] = [];
+	for (const statement of statements) {
+		const control = controlNode(statement, table);
+		if (control) {
+			const box = readControlBox(boxes.length + 1, control, table, known);
+			boxes.push(box);
+			box.outlets.forEach(name => known.add(name));
+			continue;
+		}
+
+		const outlets = collectOutlets(statement, table);
+		const calls = collectCalls(statement, table);
+		const value = calls.roots.length === 1 && isStatementValue(statement, calls.roots[0].node, table) ? calls.roots[0] : undefined;
+
+		for (const call of calls.order) {
+			boxes.push({
+				id: boxes.length + 1,
+				label: statementLabel(call.node, table),
+				start: call.node.startIndex,
+				end: call.node.endIndex,
+				inlets: collectCallInlets(call, table, known, calls.boxed),
+				outlets: call === value ? outlets : [firstLineText(call.node)],
+			});
+		}
+
+		if (!value) {
+			boxes.push({
+				id: boxes.length + 1,
+				label: firstLineText(statement),
+				start: statement.startIndex,
+				end: statement.endIndex,
+				inlets: collectExpressionInlets(statement, table, known, calls.roots),
+				outlets,
+			});
+		}
+
+		outlets.forEach(name => known.add(name));
+	}
+	return boxes;
+}
+
+function controlNode(statement: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | undefined {
+	const children = namedChildren(statement);
+	const candidates = children.length === 1 ? [statement, children[0]] : [statement];
+	for (const candidate of candidates) {
+		if (CONTROL_TYPES.test(candidate.type) && containsBranch(candidate, table)) {
+			return candidate;
+		}
+	}
+	return undefined;
+}
+
+function containsBranch(node: TreeSitter.Node, table: LanguageTable): boolean {
+	return namedChildren(node).some(child =>
+		!table.functions.includes(child.type)
+		&& (table.blocks.includes(child.type) || isBranchClause(child, table) || containsBranch(child, table))
+	);
+}
+
+function isBranchClause(node: TreeSitter.Node, table: LanguageTable): boolean {
+	return BRANCH_CLAUSE_TYPES.test(node.type) && clauseStatements(node).some(statement => !table.blocks.includes(statement.type));
+}
+
+function clauseStatements(clause: TreeSitter.Node): TreeSitter.Node[] {
+	return namedChildren(clause).filter((_child, index) => {
+		const field = clause.fieldNameForNamedChild(index);
+		return field === null || !CLAUSE_LABEL_FIELDS.includes(field);
+	});
+}
+
+interface BranchNode {
+	name: string;
+	node: TreeSitter.Node;
+}
+
+function collectBranchNodes(control: TreeSitter.Node, table: LanguageTable): BranchNode[] {
+	const branches: BranchNode[] = [];
+	const walk = (parent: TreeSitter.Node, name?: string): void => {
+		const children = namedChildren(parent);
+		// A control node with a block branch has blocks, not clauses: its other children are its header.
+		const hasBlockChild = children.some(child => table.blocks.includes(child.type));
+		children.forEach((child, index) => {
+			const outerName = name ?? parent.fieldNameForNamedChild(index) ?? undefined;
+			if (!hasBlockChild && isBranchClause(child, table)) {
+				// A clause names itself: its statements sit directly inside it.
+				branches.push({ name: child.type, node: child });
+			} else if (table.blocks.includes(child.type)) {
+				branches.push({ name: outerName ?? child.type, node: child });
+			} else {
+				const nested = controlNode(child, table);
+				if (nested && containsBlock(nested, table)) {
+					branches.push({ name: outerName ?? nested.type, node: nested });
+				} else {
+					walk(child, outerName);
+				}
+			}
+		});
+	};
+	walk(control);
+	return branches;
+}
+
+function containsBlock(node: TreeSitter.Node, table: LanguageTable): boolean {
+	return namedChildren(node).some(child =>
+		!table.functions.includes(child.type) && (table.blocks.includes(child.type) || containsBlock(child, table))
+	);
+}
+
+function collectLoopVariables(control: TreeSitter.Node, table: LanguageTable, excluded: Set<number>): TreeSitter.Node[] {
+	const variables: TreeSitter.Node[] = [];
+	const visit = (node: TreeSitter.Node, underLoopField: boolean): void => {
+		if (excluded.has(node.id)) {
+			return;
+		}
+		if (underLoopField && table.identifiers.includes(node.type)) {
+			variables.push(node);
+		}
+		namedChildren(node).forEach((child, index) => {
+			const field = node.fieldNameForNamedChild(index);
+			if (field !== null && TESTED_FIELDS.includes(field)) {
+				return;
+			}
+			visit(child, underLoopField || (field !== null && LOOP_VARIABLE_FIELDS.includes(field)));
+		});
+	};
+	visit(control, false);
+	return variables;
+}
+
+function readControlBox(id: number, control: TreeSitter.Node, table: LanguageTable, known: Set<string>): Box {
+	const branchNodes = collectBranchNodes(control, table);
+	const loopVariables = collectLoopVariables(control, table, new Set(branchNodes.map(branch => branch.node.id)));
+	const loopVariableNames = loopVariables.map(variable => variable.text);
+	const loopVariableIds = new Set(loopVariables.map(variable => variable.id));
+	return {
+		id,
+		label: firstLineText(control),
+		start: control.startIndex,
+		end: control.endIndex,
+		inlets: collectReadInlets(control, table, known, node => loopVariableIds.has(node.id)),
+		outlets: collectOutlets(control, table).filter(name => !loopVariableNames.includes(name)),
+		kind: 'control',
+		branches: branchNodes.map(branch => readBranch(branch, table, known, loopVariableNames)),
+	};
+}
+
+function readBranch(branch: BranchNode, table: LanguageTable, known: Set<string>, loopVariables: string[]): Branch {
+	const statements = table.blocks.includes(branch.node.type)
+		? collectStatements(branch.node, table)
+		: isBranchClause(branch.node, table)
+			? clauseStatements(branch.node)
+			: [branch.node];
+	const outlets = collectBranchInlets(statements, table, loopVariables, known);
+	const boxes: Box[] = [{ id: 0, label: 'in', start: branch.node.startIndex, end: branch.node.startIndex, inlets: [], outlets }];
+	boxes.push(...readStatements(statements, table, new Set(outlets)));
+	return { name: branch.name, graph: { name: branch.name, boxes, cords: collectCords(boxes) } };
+}
+
+function collectBranchInlets(statements: TreeSitter.Node[], table: LanguageTable, loopVariables: string[], known: Set<string>): string[] {
+	const loopNames = new Set(loopVariables);
+	const loopInlets: string[] = [];
+	const outerInlets: string[] = [];
+	for (const statement of statements) {
+		collectReadInlets(statement, table, loopNames, () => false).forEach(name => pushUnique(loopInlets, name));
+		for (const name of collectReadInlets(statement, table, known, () => false)) {
+			if (!loopNames.has(name)) {
+				pushUnique(outerInlets, name);
+			}
+		}
+	}
+	return loopInlets.concat(outerInlets);
 }
 
 function collectFunctions(root: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {

@@ -10,6 +10,14 @@ export interface Box {
 	end: number;
 	inlets: string[];    // variable names this box reads, in first-seen order, no duplicates
 	outlets: string[];   // variable names this box writes, in first-seen order, no duplicates
+	kind?: 'control';    // set only on a control box: an if, loop, switch or try
+	branches?: Branch[]; // the control box's branches, one inner graph each
+}
+
+/** One branch of a control box: its name and the graph of its statements. */
+export interface Branch {
+	name: string;
+	graph: Graph;
 }
 
 /** A cord carries one variable from the box that last wrote it to a box that reads it. */
