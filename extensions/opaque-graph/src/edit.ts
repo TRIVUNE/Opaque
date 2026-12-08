@@ -52,17 +52,36 @@ export function removeArgument(root: TreeSitter.Node, table: LanguageTable, box:
 }
 
 /**
- * Edits that remove the box: its whole line when nothing else is on it, else only the box's text.
+ * Edits that remove the box's whole statement (`const y = scale(sum, 2);`, not only `scale(sum, 2)`): its lines when
+ * nothing else is on them, else only its text. Undefined when the box is a call inside another call, which cannot go
+ * without breaking that call.
  */
-export function deleteBox(source: string, box: Box): TextEdit[] {
-	const lineStart = startOfLine(source, box.start);
-	const lineEnd = endOfLine(source, box.end);
-	const before = source.slice(lineStart, box.start);
-	const after = source.slice(box.end, lineEnd);
-	if (/^[ \t]*$/.test(before) && /^[ \t]*;?[ \t]*$/.test(after)) {
-		return [{ start: lineStart, end: lineEnd < source.length ? lineEnd + 1 : lineEnd, text: '' }];
+export function deleteBox(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box): TextEdit[] | undefined {
+	const node = root.descendantForIndex(box.start, Math.max(box.start, box.end - 1));
+	if (!node) {
+		return undefined;
 	}
-	return [{ start: box.start, end: box.end, text: '' }];
+	const lineStart = startOfLine(source, node.startIndex);
+	const lineEnd = endOfLine(source, node.endIndex);
+	let statement = node;
+	for (let parent = node.parent; parent && lineStart <= parent.startIndex && parent.endIndex <= lineEnd && !isStatementHolder(parent, table); parent = parent.parent) {
+		if (table.calls.includes(parent.type)) {
+			return undefined;
+		}
+		statement = parent;
+	}
+	const before = source.slice(startOfLine(source, statement.startIndex), statement.startIndex);
+	const after = source.slice(statement.endIndex, endOfLine(source, statement.endIndex));
+	if (/^[ \t]*$/.test(before) && /^[ \t]*;?[ \t]*$/.test(after)) {
+		const end = endOfLine(source, statement.endIndex);
+		return [{ start: startOfLine(source, statement.startIndex), end: end < source.length ? end + 1 : end, text: '' }];
+	}
+	return [{ start: statement.startIndex, end: statement.endIndex, text: '' }];
+}
+
+/** Whether `node` holds statements (a block, a body wrapper, a function or the file), so a statement stops below it. */
+function isStatementHolder(node: TreeSitter.Node, table: LanguageTable): boolean {
+	return node.parent === null || table.blocks.includes(node.type) || table.bodyWrappers.includes(node.type) || table.functions.includes(node.type);
 }
 
 /**

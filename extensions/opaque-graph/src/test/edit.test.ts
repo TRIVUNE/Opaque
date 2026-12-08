@@ -107,26 +107,34 @@ test('deletes a box that is the whole statement of its line', async () => {
 	scale(sum, 2);
 	return y;
 }`;
-	const { graph } = await readTestGraph(source, 'typescript', languages.typescript);
+	const { language, graph } = await readTestGraph(source, 'typescript', languages.typescript);
 	const box = findBox(graph, 'scale');
 	assert.ok(box);
 
-	assert.deepStrictEqual(applyEdits(source, deleteBox(source, box)), `function mix(input: number[], gain: number) {
+	assert.deepStrictEqual(applyEdits(source, withTree(source, language, root => deleteBox(source, root, languages.typescript, box)) ?? []), `function mix(input: number[], gain: number) {
 	const sum = total(input);
 	return y;
 }`);
 });
 
-test('deletes only a box that shares its line with a statement', async () => {
-	const { graph } = await readTestGraph(typescriptSource, 'typescript', languages.typescript);
+test('deletes the whole statement whose value is the box, and refuses a call inside another call', async () => {
+	const { language, graph } = await readTestGraph(typescriptSource, 'typescript', languages.typescript);
 	const box = findBox(graph, 'scale');
 	assert.ok(box);
+	const nestedSource = `function mix(input: number[]) {
+	print(total(input));
+}`;
+	const nested = await readTestGraph(nestedSource, 'typescript', languages.typescript);
+	const inner = findBox(nested.graph, 'total');
+	assert.ok(inner);
 
-	assert.deepStrictEqual(applyEdits(typescriptSource, deleteBox(typescriptSource, box)), `function mix(input: number[], gain: number) {
+	assert.deepStrictEqual([
+		applyEdits(typescriptSource, withTree(typescriptSource, language, root => deleteBox(typescriptSource, root, languages.typescript, box)) ?? []),
+		withTree(nestedSource, language, root => deleteBox(nestedSource, root, languages.typescript, inner)),
+	], [`function mix(input: number[], gain: number) {
 	const sum = total(input);
-	const y = ;
 	return y;
-}`);
+}`, undefined]);
 });
 
 test('inserts a call as a new line with a copied write shape', async () => {

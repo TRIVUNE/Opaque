@@ -98,9 +98,10 @@ Each unit ends in its check and its own commit. A and B touch disjoint files and
 
 ### Step 5: editing in the graph
 - User, 2026-12-08: the graph is a place to build, not only to look: add boxes (modules), pick an inlet or outlet and drag a cord to another box, and open a box to see the code inside it or the graph of the function it calls, like a node editor (D3, D13).
-- [ ] Connect and disconnect cords; add a box (completion from the workspace's functions); delete a box (D13).
-- [ ] Every graph edit is one undo step in the text editor. *Check:* tests compare text before and after each
-      edit; formatting and comments stay unchanged.
+- [x] Connect and disconnect cords; add a box (completion from the workspace's functions); delete a box (D13). Done 2026-12-09 (`src/edit.ts`, `src/webview.ts`): drag an outlet onto an inlet (renames what the box reads) or onto a box (adds a call argument); select a cord and press Delete (removes that argument); Delete on a box removes its whole statement (a call inside another call is refused); Add Function / N inserts a call shaped like one in the file; double-click opens a control box's inside (breadcrumb back) or the called function's graph (go to definition); Alt+double-click shows the code. *Check:* `edit.test.ts` (TypeScript, Python, Haskell) and by hand in the dev build on TypeScript.
+- [x] Every graph edit is one undo step in the text editor. *Check:* tests compare text before and after each
+      edit; formatting and comments stay unchanged. By hand: Ctrl+Z after a connect and after a delete restores the text.
+- [ ] Type-checked cords (D20): a cord whose types do not match cannot be made. Waits for Step 3.c units E and F.
 
 ### Step 4.b: terminal (user, 2026-12-08)
 - [x] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's behaviour and a look at its binary's strings (user); nothing copied. Terminals open as editor tabs; Ctrl+Alt+T full window; Ctrl+Shift+D / Ctrl+Shift+E split; layouts in `.opaque/terminals.json`; send text to all terminals; long-command alerts. *Check:* by hand in the dev build (2026-12-08: full window and restore, both splits, a 3-pane layout with `cwd` and commands, send to 6 terminals).
