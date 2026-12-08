@@ -53,186 +53,342 @@
     ],
     "keybindings": [
       {
-        "command": "opaqueTerminal.toggleFullWindow",
         "key": "ctrl+alt+t",
-        "when": "!opaqueTerminal.fullWindow && !sideBarVisible && !panelVisible && !auxiliaryBarVisible",
+        "command": "runCommands",
         "args": {
-          "visible": []
-        }
-      },
-      {
-        "command": "opaqueTerminal.toggleFullWindow",
-        "key": "ctrl+alt+t",
-        "when": "!opaqueTerminal.fullWindow && sideBarVisible && !panelVisible && !auxiliaryBarVisible",
-        "args": {
-          "visible": [
-            "sideBar"
+          "commands": [
+            {
+              "command": "opaqueTerminal.toggleFullWindow",
+              "args": {
+                "visible": []
+              }
+            }
           ]
-        }
+        },
+        "when": "!opaqueTerminal.fullWindow && !sideBarVisible && !panelVisible && !auxiliaryBarVisible"
       },
       {
-        "command": "opaqueTerminal.toggleFullWindow",
         "key": "ctrl+alt+t",
-        "when": "!opaqueTerminal.fullWindow && !sideBarVisible && panelVisible && !auxiliaryBarVisible",
+        "command": "runCommands",
         "args": {
-          "visible": [
-            "panel"
+          "commands": [
+            {
+              "command": "opaqueTerminal.toggleFullWindow",
+              "args": {
+                "visible": [
+                  "sideBar"
+                ]
+              }
+            }
           ]
-        }
+        },
+        "when": "!opaqueTerminal.fullWindow && sideBarVisible && !panelVisible && !auxiliaryBarVisible"
       },
       {
-        "command": "opaqueTerminal.toggleFullWindow",
         "key": "ctrl+alt+t",
-        "when": "!opaqueTerminal.fullWindow && sideBarVisible && panelVisible && !auxiliaryBarVisible",
+        "command": "runCommands",
         "args": {
-          "visible": [
-            "sideBar",
-            "panel"
+          "commands": [
+            {
+              "command": "opaqueTerminal.toggleFullWindow",
+              "args": {
+                "visible": [
+                  "panel"
+                ]
+              }
+            }
           ]
-        }
+        },
+        "when": "!opaqueTerminal.fullWindow && !sideBarVisible && panelVisible && !auxiliaryBarVisible"
       },
       {
-        "command": "opaqueTerminal.toggleFullWindow",
         "key": "ctrl+alt+t",
-        "when": "!opaqueTerminal.fullWindow && !sideBarVisible && !panelVisible && auxiliaryBarVisible",
+        "command": "runCommands",
         "args": {
-          "visible": [
-            "secondarySideBar"
+          "commands": [
+            {
+              "command": "opaqueTerminal.toggleFullWindow",
+              "args": {
+                "visible": [
+                  "sideBar",
+                  "panel"
+                ]
+              }
+            }
           ]
-        }
+        },
+        "when": "!opaqueTerminal.fullWindow && sideBarVisible && panelVisible && !auxiliaryBarVisible"
       },
       {
-        "command": "opaqueTerminal.toggleFullWindow",
         "key": "ctrl+alt+t",
-        "when": "!opaqueTerminal.fullWindow && sideBarVisible && !panelVisible && auxiliaryBarVisible",
+        "command": "runCommands",
         "args": {
-          "visible": [
-            "sideBar",
-            "secondarySideBar"
+          "commands": [
+            {
+              "command": "opaqueTerminal.toggleFullWindow",
+              "args": {
+                "visible": [
+                  "secondarySideBar"
+                ]
+              }
+            }
           ]
-        }
+        },
+        "when": "!opaqueTerminal.fullWindow && !sideBarVisible && !panelVisible && auxiliaryBarVisible"
       },
       {
-        "command": "opaqueTerminal.toggleFullWindow",
         "key": "ctrl+alt+t",
-        "when": "!opaqueTerminal.fullWindow && !sideBarVisible && panelVisible && auxiliaryBarVisible",
+        "command": "runCommands",
         "args": {
-          "visible": [
-            "panel",
-            "secondarySideBar"
+          "commands": [
+            {
+              "command": "opaqueTerminal.toggleFullWindow",
+              "args": {
+                "visible": [
+                  "sideBar",
+                  "secondarySideBar"
+                ]
+              }
+            }
           ]
-        }
+        },
+        "when": "!opaqueTerminal.fullWindow && sideBarVisible && !panelVisible && auxiliaryBarVisible"
       },
       {
-        "command": "opaqueTerminal.toggleFullWindow",
         "key": "ctrl+alt+t",
-        "when": "!opaqueTerminal.fullWindow && sideBarVisible && panelVisible && auxiliaryBarVisible",
+        "command": "runCommands",
         "args": {
-          "visible": [
-            "sideBar",
-            "panel",
-            "secondarySideBar"
+          "commands": [
+            {
+              "command": "opaqueTerminal.toggleFullWindow",
+              "args": {
+                "visible": [
+                  "panel",
+                  "secondarySideBar"
+                ]
+              }
+            }
           ]
-        }
+        },
+        "when": "!opaqueTerminal.fullWindow && !sideBarVisible && panelVisible && auxiliaryBarVisible"
       },
       {
-        "command": "opaqueTerminal.toggleFullWindow",
         "key": "ctrl+alt+t",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            {
+              "command": "opaqueTerminal.toggleFullWindow",
+              "args": {
+                "visible": [
+                  "sideBar",
+                  "panel",
+                  "secondarySideBar"
+                ]
+              }
+            }
+          ]
+        },
+        "when": "!opaqueTerminal.fullWindow && sideBarVisible && panelVisible && auxiliaryBarVisible"
+      },
+      {
+        "key": "ctrl+alt+t",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "opaqueTerminal.toggleFullWindow"
+          ]
+        },
         "when": "opaqueTerminal.fullWindow"
       },
       {
-        "command": "opaqueTerminal.splitRight",
         "key": "ctrl+shift+d",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "opaqueTerminal.splitRight"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "opaqueTerminal.splitDown",
         "key": "ctrl+shift+e",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "opaqueTerminal.splitDown"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.focusLeftGroup",
         "key": "ctrl+alt+left",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.focusLeftGroup"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.focusRightGroup",
         "key": "ctrl+alt+right",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.focusRightGroup"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.focusAboveGroup",
         "key": "ctrl+alt+up",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.focusAboveGroup"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.focusBelowGroup",
         "key": "ctrl+alt+down",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.focusBelowGroup"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.decreaseViewWidth",
         "key": "ctrl+alt+shift+left",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.decreaseViewWidth"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.increaseViewWidth",
         "key": "ctrl+alt+shift+right",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.increaseViewWidth"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.decreaseViewHeight",
         "key": "ctrl+alt+shift+up",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.decreaseViewHeight"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.increaseViewHeight",
         "key": "ctrl+alt+shift+down",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.increaseViewHeight"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.toggleMaximizeEditorGroup",
         "key": "ctrl+shift+enter",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.toggleMaximizeEditorGroup"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.openEditorAtIndex1",
         "key": "ctrl+1",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.openEditorAtIndex1"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.openEditorAtIndex2",
         "key": "ctrl+2",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.openEditorAtIndex2"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.openEditorAtIndex3",
         "key": "ctrl+3",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.openEditorAtIndex3"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.openEditorAtIndex4",
         "key": "ctrl+4",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.openEditorAtIndex4"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.openEditorAtIndex5",
         "key": "ctrl+5",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.openEditorAtIndex5"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.openEditorAtIndex6",
         "key": "ctrl+6",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.openEditorAtIndex6"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.openEditorAtIndex7",
         "key": "ctrl+7",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.openEditorAtIndex7"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
-        "command": "workbench.action.openEditorAtIndex8",
         "key": "ctrl+8",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "workbench.action.openEditorAtIndex8"
+          ]
+        },
         "when": "terminalFocus"
       },
       {
@@ -242,29 +398,7 @@
       }
     ],
     "configurationDefaults": {
-      "terminal.integrated.defaultLocation": "editor",
-      "terminal.integrated.commandsToSkipShell": [
-        "opaqueTerminal.toggleFullWindow",
-        "opaqueTerminal.splitRight",
-        "opaqueTerminal.splitDown",
-        "workbench.action.focusLeftGroup",
-        "workbench.action.focusRightGroup",
-        "workbench.action.focusAboveGroup",
-        "workbench.action.focusBelowGroup",
-        "workbench.action.decreaseViewWidth",
-        "workbench.action.increaseViewWidth",
-        "workbench.action.decreaseViewHeight",
-        "workbench.action.increaseViewHeight",
-        "workbench.action.toggleMaximizeEditorGroup",
-        "workbench.action.openEditorAtIndex1",
-        "workbench.action.openEditorAtIndex2",
-        "workbench.action.openEditorAtIndex3",
-        "workbench.action.openEditorAtIndex4",
-        "workbench.action.openEditorAtIndex5",
-        "workbench.action.openEditorAtIndex6",
-        "workbench.action.openEditorAtIndex7",
-        "workbench.action.openEditorAtIndex8"
-      ]
+      "terminal.integrated.defaultLocation": "editor"
     },
     "jsonValidation": [
       {

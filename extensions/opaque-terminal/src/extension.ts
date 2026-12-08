@@ -77,8 +77,8 @@ async function readLayouts(folder: vscode.Uri): Promise<readonly Layout[] | unde
 }
 
 /**
- * Lets the user pick a layout from the workspace's layout file and builds it: the first tab beside the open
- * editors, each further tab in a new editor window.
+ * Lets the user pick a layout from the workspace's layout file and builds it: the first tab in this window if it
+ * has no editors, every other tab in a new editor window.
  */
 async function openLayout(): Promise<void> {
 	// shortcut: reads only the first workspace folder; ask which one if multi-root workspaces need layouts.
@@ -100,11 +100,11 @@ async function openLayout(): Promise<void> {
 	if (!runCommands && picked.layout.tabs.some(hasCommands)) {
 		vscode.window.showWarningMessage(vscode.l10n.t('This workspace is not trusted, so the layout\'s startup commands were not run.'));
 	}
+	// A tab gets the whole grid of a window: this one only if it has no editors, so open editors are never squeezed.
+	const windowIsEmpty = vscode.window.tabGroups.all.every(group => group.tabs.length === 0);
 	for (const [i, tab] of picked.layout.tabs.entries()) {
-		if (i > 0) {
+		if (i > 0 || !windowIsEmpty) {
 			await vscode.commands.executeCommand('workbench.action.newEmptyEditorWindow');
-		} else if (vscode.window.tabGroups.activeTabGroup.tabs.length > 0) {
-			await vscode.commands.executeCommand('workbench.action.newGroupRight');
 		}
 		await buildTab(tab, folder, runCommands);
 	}
