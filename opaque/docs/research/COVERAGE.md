@@ -8,7 +8,7 @@ node --liftoff-only extensions/opaque-graph/src/test/coverage.ts --write
 
 A cell is `ok`, `n/a` (the language lacks the feature; `expected.json` says why), or `MISSING (...)` with the conditions the closest box fails (`parameters`, `last`, `kind`, `reads`, `writes`, `exits`). `SAMPLE ERROR` means the sample does not parse.
 
-Languages: 134. Grammars skipped as not programming languages (listed by reason in `expected.json`): 218.
+Languages: 138. Grammars skipped as not programming languages (listed by reason in `expected.json`): 224.
 
 | language | name | params | local | loop | property | exit | lambda | binding | result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ Languages: 134. Grammars skipped as not programming languages (listed by reason 
 | chuck | mix | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | MISSING (writes) | ok | n/a | MISSING (writes) | MISSING (reads) |
 | circom | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
 | clarity | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | n/a | n/a | MISSING (writes) | MISSING (reads) |
+| clojure | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
 | cmake | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | MISSING (exits) | n/a | MISSING (writes) | MISSING (reads) |
 | commonlisp | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
 | cpp | mix | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -45,6 +46,8 @@ Languages: 134. Grammars skipped as not programming languages (listed by reason 
 | enforce | Mix | ok | MISSING (writes) | MISSING (writes) | MISSING (writes) | ok | n/a | MISSING (writes) | MISSING (reads) |
 | erlang | mix | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | n/a | MISSING (kind, reads) | MISSING (writes) | MISSING (reads) |
 | faust | mix | MISSING (writes) | MISSING (writes) | n/a | n/a | n/a | MISSING (kind, reads) | MISSING (writes) | MISSING (reads) |
+| fennel | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
+| fish | mix | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
 | forth | NO GRAPH | MISSING (no graph) | n/a | MISSING (no graph) | n/a | MISSING (no graph) | n/a | n/a | n/a |
 | fortran | (anonymous) | ok | MISSING (writes) | MISSING (kind, reads, writes) | ok | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
 | freebasic | Mix | ok | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
@@ -68,6 +71,7 @@ Languages: 134. Grammars skipped as not programming languages (listed by reason 
 | hlsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | idris | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | n/a | MISSING (kind, reads) | MISSING (writes) | MISSING (reads) |
 | ispc | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
+| janet-simple | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
 | java | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | javascript | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | jq | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
@@ -146,4 +150,4 @@ Languages: 134. Grammars skipped as not programming languages (listed by reason 
 | wgsl | mix | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | MISSING (writes) | ok | n/a | MISSING (writes) | MISSING (reads) |
 | zig | mix | ok | MISSING (writes) | MISSING (writes) | ok | MISSING (exits) | n/a | MISSING (writes) | MISSING (reads) |
 | zsh | mix | MISSING (writes) | ok | MISSING (kind, reads) | n/a | MISSING (exits) | n/a | ok | MISSING (reads) |
-| **ok / MISSING / n/a** | | 53 / 81 / 0 | 44 / 89 / 1 | 32 / 98 / 4 | 44 / 37 / 53 | 60 / 39 / 35 | 31 / 55 / 48 | 39 / 94 / 1 | 37 / 96 / 1 |
+| **ok / MISSING / n/a** | | 53 / 85 / 0 | 44 / 93 / 1 | 32 / 102 / 4 | 44 / 40 / 54 | 60 / 40 / 38 | 31 / 58 / 49 | 39 / 98 / 1 | 37 / 100 / 1 |

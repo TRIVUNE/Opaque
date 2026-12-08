@@ -522,6 +522,25 @@
 			"licenseUrl": "https://raw.githubusercontent.com/xlittlerag/tree-sitter-clarity/1436da3946359fcd7ac2d81917aaa78ef1e01755/LICENSE"
 		},
 		{
+			"name": "clojure",
+			"languageIds": [
+				"clojure"
+			],
+			"fileTypes": [
+				"clj",
+				"cljc",
+				"cljs",
+				"edn"
+			],
+			"repository": "https://github.com/sogaiu/tree-sitter-clojure",
+			"revision": "56a4c9de7940d18bad086cce0815544e0ac2b7f6",
+			"source": "build",
+			"archive": "https://codeload.github.com/sogaiu/tree-sitter-clojure/tar.gz/56a4c9de7940d18bad086cce0815544e0ac2b7f6",
+			"sha256": "4eeee8537471eb86188bfb86c638f4d6240655386689c2be6d1b1905e7ee6fcf",
+			"license": "CC0-1.0",
+			"licenseUrl": "https://raw.githubusercontent.com/sogaiu/tree-sitter-clojure/56a4c9de7940d18bad086cce0815544e0ac2b7f6/COPYING.txt"
+		},
+		{
 			"name": "cmake",
 			"languageIds": [
 				"cmake"
@@ -1260,6 +1279,22 @@
 			"licenseUrl": "https://raw.githubusercontent.com/khiner/tree-sitter-faust/v2.0.1/LICENSE"
 		},
 		{
+			"name": "fennel",
+			"languageIds": [
+				"fennel"
+			],
+			"fileTypes": [
+				"fnl"
+			],
+			"repository": "https://github.com/alexmozaidze/tree-sitter-fennel",
+			"revision": "7221fb4f80dd74669e009c2094d6e03ab8c69836",
+			"source": "build",
+			"archive": "https://codeload.github.com/alexmozaidze/tree-sitter-fennel/tar.gz/7221fb4f80dd74669e009c2094d6e03ab8c69836",
+			"sha256": "1ea8d9e2ca56d6a99fba0e903b77ed17069a64d84972bc9a15028f866f072c4e",
+			"license": "CC0-1.0",
+			"licenseUrl": "https://raw.githubusercontent.com/alexmozaidze/tree-sitter-fennel/7221fb4f80dd74669e009c2094d6e03ab8c69836/LICENSE"
+		},
+		{
 			"name": "fga",
 			"languageIds": [
 				"fga"
@@ -1306,6 +1341,22 @@
 			"sha256": "5bedee83fe71aee742302f01c615fe43c263657d59c871c7142ccb00dceccdab",
 			"license": "Apache-2.0",
 			"licenseUrl": "https://raw.githubusercontent.com/tree-sitter-grammars/tree-sitter-firrtl/8503d3a0fe0f9e427863cb0055699ff2d29ae5f5/LICENSE"
+		},
+		{
+			"name": "fish",
+			"languageIds": [
+				"fish"
+			],
+			"fileTypes": [
+				"fish"
+			],
+			"repository": "https://github.com/ram02z/tree-sitter-fish",
+			"revision": "b7f1d682941e0c62dfcd6bf9ef481638351bab16",
+			"source": "build",
+			"archive": "https://codeload.github.com/ram02z/tree-sitter-fish/tar.gz/b7f1d682941e0c62dfcd6bf9ef481638351bab16",
+			"sha256": "8c0bef0690f2c4d3cd47516789abef00e031763de7cc85157ace3a510c5e4a0b",
+			"license": "Unlicense",
+			"licenseUrl": "https://raw.githubusercontent.com/ram02z/tree-sitter-fish/b7f1d682941e0c62dfcd6bf9ef481638351bab16/LICENSE"
 		},
 		{
 			"name": "flatbuffers",
@@ -2164,6 +2215,24 @@
 			"licenseUrl": "https://raw.githubusercontent.com/antosha417/tree-sitter-hocon/c390f10519ae69fdb03b3e5764f5592fb6924bcc/LICENSE"
 		},
 		{
+			"name": "hosts",
+			"languageIds": [
+				"hosts"
+			],
+			"fileTypes": [
+				"HOSTS",
+				"hosts",
+				"hosts.txt"
+			],
+			"repository": "https://github.com/ath3/tree-sitter-hosts",
+			"revision": "301b9379ce7dfc8bdbe2c2699a6887dcb73953f9",
+			"source": "build",
+			"archive": "https://codeload.github.com/ath3/tree-sitter-hosts/tar.gz/301b9379ce7dfc8bdbe2c2699a6887dcb73953f9",
+			"sha256": "eec655c6ea333cc7e31f62706fb546591eaa6f22bcf0703eaf8a51daaf51f898",
+			"license": "Unlicense",
+			"licenseUrl": "https://raw.githubusercontent.com/ath3/tree-sitter-hosts/301b9379ce7dfc8bdbe2c2699a6887dcb73953f9/LICENSE"
+		},
+		{
 			"name": "html",
 			"languageIds": [
 				"html"
@@ -2319,6 +2388,24 @@
 			"sha256": "eb8b798c6453614bf145b304c0d2d6961281a854665ac2b18a51838a61c670fb",
 			"license": "MIT",
 			"licenseUrl": "https://raw.githubusercontent.com/tree-sitter-grammars/tree-sitter-ispc/ba1bb38ac8ddfa6aa7571cbfe9b4d029f7f77447/LICENSE"
+		},
+		{
+			"name": "janet-simple",
+			"languageIds": [
+				"janet"
+			],
+			"fileTypes": [
+				"cgen",
+				"janet",
+				"jdn"
+			],
+			"repository": "https://github.com/sogaiu/tree-sitter-janet-simple",
+			"revision": "3c1bdcfff374138da03a1db25c75efce623910fe",
+			"source": "build",
+			"archive": "https://codeload.github.com/sogaiu/tree-sitter-janet-simple/tar.gz/3c1bdcfff374138da03a1db25c75efce623910fe",
+			"sha256": "c07ac002449f0b85cdcda7a8217d9cd543fd330425a042fecc90b6484855e966",
+			"license": "CC0-1.0",
+			"licenseUrl": "https://raw.githubusercontent.com/sogaiu/tree-sitter-janet-simple/3c1bdcfff374138da03a1db25c75efce623910fe/COPYING.txt"
 		},
 		{
 			"name": "java",
@@ -3518,6 +3605,20 @@
 			"licenseUrl": "https://raw.githubusercontent.com/Isopod/tree-sitter-pascal/3a274dce7346b7d5e3238ff7450e0a45c0701d78/LICENSE"
 		},
 		{
+			"name": "passwd",
+			"languageIds": [
+				"passwd"
+			],
+			"fileTypes": [],
+			"repository": "https://github.com/ath3/tree-sitter-passwd",
+			"revision": "20239395eacdc2e0923a7e5683ad3605aee7b716",
+			"source": "build",
+			"archive": "https://codeload.github.com/ath3/tree-sitter-passwd/tar.gz/20239395eacdc2e0923a7e5683ad3605aee7b716",
+			"sha256": "e9953b7dc074524df9f2d52a426305a804f610ee234e835909ef97b5f395f3e7",
+			"license": "Unlicense",
+			"licenseUrl": "https://raw.githubusercontent.com/ath3/tree-sitter-passwd/20239395eacdc2e0923a7e5683ad3605aee7b716/LICENSE"
+		},
+		{
 			"name": "pem",
 			"languageIds": [
 				"pem"
@@ -3735,6 +3836,21 @@
 			"repository": "https://github.com/airbus-cert/tree-sitter-powershell",
 			"license": "MIT",
 			"licenseUrl": "https://raw.githubusercontent.com/airbus-cert/tree-sitter-powershell/HEAD/LICENSE"
+		},
+		{
+			"name": "printf",
+			"languageIds": [
+				"printf"
+			],
+			"fileTypes": [],
+			"repository": "https://github.com/tree-sitter-grammars/tree-sitter-printf",
+			"revision": "ec4e5674573d5554fccb87a887c97d4aec489da7",
+			"version": "v0.5.1",
+			"source": "release",
+			"url": "https://github.com/tree-sitter-grammars/tree-sitter-printf/releases/download/v0.5.1/tree-sitter-printf.wasm",
+			"sha256": "63b36c64338ddb324b2a34e0aa2d5068e96ea04fe1ab717b626216cc22d8a48d",
+			"license": "ISC",
+			"licenseUrl": "https://raw.githubusercontent.com/tree-sitter-grammars/tree-sitter-printf/ec4e5674573d5554fccb87a887c97d4aec489da7/LICENSE"
 		},
 		{
 			"name": "prisma",
@@ -4241,6 +4357,23 @@
 			"sha256": "832bd5ae9a903787790ab6c99cd747e29332cce57e8e5fb1a7ce851e2aa829b0",
 			"license": "MIT",
 			"licenseUrl": "https://raw.githubusercontent.com/Ripple-TS/ripple/49762f0a63de0d1845fcd2e6632639c095995336/packages/tree-sitter/LICENSE"
+		},
+		{
+			"name": "robot",
+			"languageIds": [
+				"robotframework"
+			],
+			"fileTypes": [
+				"robot"
+			],
+			"repository": "https://github.com/Hubro/tree-sitter-robot",
+			"revision": "6bacedb56c9716e155b330f6e50084d7999f635e",
+			"version": "v1.5.0",
+			"source": "release",
+			"url": "https://github.com/Hubro/tree-sitter-robot/releases/download/v1.5.0/tree-sitter-robot.wasm",
+			"sha256": "195bf36571df8d963c5c2a6b723bfdae41d72a1c10f74c0c726d114eacc715c7",
+			"license": "ISC",
+			"licenseUrl": "https://raw.githubusercontent.com/Hubro/tree-sitter-robot/6bacedb56c9716e155b330f6e50084d7999f635e/LICENSE"
 		},
 		{
 			"name": "robots-txt",
@@ -4824,6 +4957,20 @@
 			"licenseUrl": "https://raw.githubusercontent.com/manueldiagostino/tree-sitter-strictdoc/bba07bd4d41835e3e5f456a9603ce601b1be1937/LICENSE"
 		},
 		{
+			"name": "styled",
+			"languageIds": [
+				"styled"
+			],
+			"fileTypes": [],
+			"repository": "https://github.com/mskelton/tree-sitter-styled",
+			"revision": "319cdcaa0346ba6db668a222d938e5c3569e2a51",
+			"source": "build",
+			"archive": "https://codeload.github.com/mskelton/tree-sitter-styled/tar.gz/319cdcaa0346ba6db668a222d938e5c3569e2a51",
+			"sha256": "9385a28aa19ede642ed5d10021c422854f5be0d27de5eb15568543caa5af30e4",
+			"license": "ISC",
+			"licenseUrl": "https://raw.githubusercontent.com/mskelton/tree-sitter-styled/319cdcaa0346ba6db668a222d938e5c3569e2a51/LICENSE"
+		},
+		{
 			"name": "superhtml",
 			"languageIds": [
 				"superhtml"
@@ -5089,6 +5236,22 @@
 			"sha256": "2330be1c868fefe3e7bdd2330dff2d8dbb21ceff2ba185a6fa5a6513e6152f5f",
 			"license": "MIT",
 			"licenseUrl": "https://raw.githubusercontent.com/tree-sitter-grammars/tree-sitter-test/66e286145ee4058f2df7d21a789c84342ebfa1b7/LICENSE"
+		},
+		{
+			"name": "textproto",
+			"languageIds": [
+				"textproto"
+			],
+			"fileTypes": [
+				"textproto"
+			],
+			"repository": "https://github.com/PorterAtGoogle/tree-sitter-textproto",
+			"revision": "568471b80fd8793d37ed01865d8c2208a9fefd1b",
+			"source": "build",
+			"archive": "https://codeload.github.com/PorterAtGoogle/tree-sitter-textproto/tar.gz/568471b80fd8793d37ed01865d8c2208a9fefd1b",
+			"sha256": "fcbb491259f4da47a485fff129a0665fc1634420f7b572fab3f6d7932192f6c8",
+			"license": "ISC",
+			"licenseUrl": "https://raw.githubusercontent.com/PorterAtGoogle/tree-sitter-textproto/568471b80fd8793d37ed01865d8c2208a9fefd1b/LICENSE"
 		},
 		{
 			"name": "thrift",

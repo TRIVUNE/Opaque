@@ -43,6 +43,7 @@
 			"hcl",
 			"hjson",
 			"hocon",
+			"hosts",
 			"http",
 			"hurl",
 			"hyprlang",
@@ -63,6 +64,7 @@
 			"nginx",
 			"ninja",
 			"ocaml-interface",
+			"passwd",
 			"pem",
 			"po",
 			"poe-filter",
@@ -90,6 +92,7 @@
 			"tablegen",
 			"task",
 			"terraform",
+			"textproto",
 			"thrift",
 			"todotxt",
 			"toml",
@@ -156,6 +159,7 @@
 			"scss",
 			"slint",
 			"strictdoc",
+			"styled",
 			"superhtml",
 			"svelte",
 			"templ",
@@ -183,6 +187,7 @@
 			"ocamllex",
 			"ohm",
 			"pest",
+			"printf",
 			"promql",
 			"prql",
 			"ql",
@@ -208,6 +213,7 @@
 			"git-rebase",
 			"iex",
 			"log",
+			"robot",
 			"sflog",
 			"strace",
 			"test"
@@ -431,6 +437,23 @@
 				]
 			}
 		},
+		"clojure": {
+			"loop": {
+				"reads": [
+					"input",
+					"gain"
+				],
+				"writes": [
+					"sum"
+				]
+			},
+			"property": {
+				"writes": [
+					"mixer"
+				]
+			},
+			"exit": "n/a: no early return: the result is one expression"
+		},
 		"cmake": {
 			"property": "n/a: no objects",
 			"lambda": "n/a: no function values",
@@ -575,6 +598,24 @@
 			"result": {
 				"reads": [
 					"f",
+					"y"
+				]
+			}
+		},
+		"fennel": {
+			"property": {
+				"writes": [
+					"mixer"
+				]
+			},
+			"exit": "n/a: no early return: the result is one expression"
+		},
+		"fish": {
+			"property": "n/a: no objects: variables are global or local",
+			"lambda": "n/a: no function values",
+			"result": {
+				"last": true,
+				"reads": [
 					"y"
 				]
 			}
@@ -810,6 +851,14 @@
 					"y"
 				]
 			}
+		},
+		"janet-simple": {
+			"property": {
+				"writes": [
+					"mixer"
+				]
+			},
+			"exit": "n/a: no early return: the result is one expression"
 		},
 		"jq": {
 			"loop": {
