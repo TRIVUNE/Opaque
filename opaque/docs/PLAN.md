@@ -28,7 +28,7 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 | D13 | Graph edits | Each edit changes only the text it must and keeps formatting and comments: a cord changes an argument, a new box inserts a line where its inputs exist, deleting a box deletes its statement. |
 | D14 | Languages | **Every language** (user, 2026-12-08). One generic reader works on Tree-sitter syntax trees (MIT; VS Code already ships `@vscode/tree-sitter-wasm`); Tree-sitter has grammars for nearly every language in use. Per language only a small table: which node types are functions, calls, assignments, names, `if`/loops/`try`, `return`, plus the text for "assign a call's result" (used when the graph adds a box). A language without a table gets a graph from node-name rules (`call`, `if`, `for`, `while`, `return`, `assign`, `identifier`); a table makes it exact. A language with no grammar still gets a function-level graph from VS Code's outline and call hierarchy (boxes = functions, cords = calls). Port names and types come from VS Code's language features (hover, signature help), so any language extension improves them. Common grammars ship with Opaque; others download on first use. |
 | D15 | Where | A built-in extension `extensions/opaque-graph`: a custom editor on the same file as the text editor, so code and graph share one document and one undo. **Switching is one key**: Ctrl+Alt+G (and a button in the editor title) swaps the tab between code and graph in place; "Open Graph View to the Side" shows both. The graph shows the function the cursor was last in, and selection follows both ways (line ↔ box). |
-| D16 | Small fork diff | VS Code's own files change only for: product name and icons (`product.json`), Open VSX as the gallery, no Microsoft telemetry, default layout and start screen. Every change outside `extensions/opaque-*` is listed in `OPAQUE_CHANGES.md`. |
+| D16 | Small fork diff | VS Code's own files change only for: product name and icons (`product.json`), Open VSX as the gallery, no Microsoft telemetry, default layout and start screen. Every change outside `opaque/` and `extensions/opaque-*` is listed in `opaque/OPAQUE_CHANGES.md`. |
 | D17 | Upstream | Remote `upstream` = microsoft/vscode; new releases come in by merge only. |
 | D18 | Licences | No Microsoft branding, Marketplace or telemetry. Only permissive code (MIT, BSD, Apache) enters the repo. |
 
@@ -40,7 +40,7 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 ### Step 2: identity
 - [ ] `product.json` and icons: name Opaque, its own data folder, Open VSX, no Microsoft telemetry. *Check:* the
       window says Opaque and installs an extension from Open VSX.
-- [ ] `OPAQUE_CHANGES.md` lists every change outside `extensions/opaque-*`. *Check:* `git diff upstream-tag --stat`
+- [ ] `opaque/OPAQUE_CHANGES.md` lists every change outside `extensions/opaque-*`. *Check:* `git diff upstream-tag --stat`
       outside `extensions/` shows only listed files.
 
 ### Step 3: the graph view, read-only (every language, D14; the full reader of old Step 4 moved in here)
