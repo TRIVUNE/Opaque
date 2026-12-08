@@ -14,7 +14,7 @@ const notWriteTypes = /list|pattern|function_declarator/; // declarator types th
 const readWriteTypes = /augmented|operator_assignment|compound/; // write types whose target is also read
 const blockTypes = /block|body|compound|statements|declaration_list/; // node types that hold statements
 const bodyWrapperTypes = /^statement_list$/; // node types that only wrap the statement list
-const identifierCandidates = ['identifier', 'variable_name', 'variable', 'simple_identifier']; // node types of variable names, never 'name'
+const identifierCandidates = ['identifier', 'variable_name', 'variable', 'simple_identifier', 'this', 'self', 'instance_variable']; // node types of variable names, never 'name'
 const writeFields = ['left', 'name', 'pattern', 'declarator']; // fields of a write node that hold its target
 
 /**

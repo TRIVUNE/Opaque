@@ -852,6 +852,188 @@ test('reads a Rust method with self and match arms', async () => {
 	});
 });
 
+test('reads a Go receiver and a C# this as written objects with compound writes', async () => {
+	const goSource = 'package m\nfunc (m *M) Add(n int) { m.total += n }';
+	const goGraph = readGraph(goSource, await loadLanguage(wasmDirs, 'go'), languages.go, goSource.length - 3);
+	const csharpLanguage = await loadLanguage(wasmDirs, 'c-sharp');
+	const csharpSource = 'class M { void Add(int n) { this.total += n; } }';
+	const csharpGraph = readGraph(csharpSource, csharpLanguage, tableFor('csharp', csharpLanguage), csharpSource.length - 5);
+
+	assert.ok(goGraph && csharpGraph);
+	assert.deepStrictEqual([withoutRanges(goGraph), withoutRanges(csharpGraph)], [
+		{
+			name: 'Add',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['m', 'n'] },
+				{ id: 1, label: 'm.total += n', inlets: ['m', 'n'], outlets: ['m'] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'm' },
+				{ from: 0, to: 1, name: 'n' },
+			],
+		},
+		{
+			name: 'Add',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['n'] },
+				{ id: 1, label: 'this.total += n;', inlets: ['n'], outlets: ['this'] },
+			],
+			cords: [{ from: 0, to: 1, name: 'n' }],
+		},
+	]);
+});
+
+test('reads a branch without braces and counts a decrement as a write', async () => {
+	const source = 'int f(int a) { if (a > 1) return g(a); while (a) a--; return a; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'cpp'), languages.cpp, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+			{
+				id: 1,
+				label: 'if (a > 1) return g(a);',
+				inlets: ['a'],
+				outlets: [],
+				kind: 'control',
+				exits: ['return'],
+				branches: [
+					{
+						name: 'consequence',
+						graph: {
+							name: 'consequence',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+								{ id: 1, label: 'g', inlets: ['a'], outlets: [], exit: 'return' },
+							],
+							cords: [{ from: 0, to: 1, name: 'a' }],
+						},
+					},
+				],
+			},
+			{
+				id: 2,
+				label: 'while (a) a--;',
+				inlets: ['a'],
+				outlets: ['a'],
+				kind: 'control',
+				branches: [
+					{
+						name: 'body',
+						graph: {
+							name: 'body',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+								{ id: 1, label: 'a--;', inlets: ['a'], outlets: ['a'] },
+							],
+							cords: [{ from: 0, to: 1, name: 'a' }],
+						},
+					},
+				],
+			},
+			{ id: 3, label: 'return a;', inlets: ['a'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: 'a' },
+			{ from: 0, to: 2, name: 'a' },
+			{ from: 2, to: 3, name: 'a' },
+		],
+	});
+});
+
+test('reads Bash if branches whose statements sit directly in the if', async () => {
+	const source = 'f() { if [ "$1" -gt 1 ]; then b=1; else b=3; fi; echo "$b"; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'bash'), languages.shellscript, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'f',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['1'] },
+			{
+				id: 1,
+				label: 'if [ "$1" -gt 1 ]; then b=1; else b=3; f',
+				inlets: ['1'],
+				outlets: ['b'],
+				kind: 'control',
+				branches: [
+					{
+						name: 'body',
+						graph: {
+							name: 'body',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: [] },
+								{ id: 1, label: 'b=1', inlets: [], outlets: ['b'] },
+							],
+							cords: [],
+						},
+					},
+					{
+						name: 'else_clause',
+						graph: {
+							name: 'else_clause',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: [] },
+								{ id: 1, label: 'b=3', inlets: [], outlets: ['b'] },
+							],
+							cords: [],
+						},
+					},
+				],
+			},
+			{ id: 2, label: 'echo', inlets: ['b'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 1, name: '1' },
+			{ from: 1, to: 2, name: 'b' },
+		],
+	});
+});
+
+test('reads a PowerShell function: name and body without fields, compound write, return keyword', async () => {
+	const source = 'function Add($n) { $total = 0; $total += $n; if ($total -gt 1) { return $total }; return 0 }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'powershell'), languages.powershell, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'Add',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['$n'] },
+			{ id: 1, label: '$total = 0', inlets: [], outlets: ['$total'] },
+			{ id: 2, label: '$total += $n', inlets: ['$total', '$n'], outlets: ['$total'] },
+			{
+				id: 3,
+				label: 'if ($total -gt 1) { return $total }',
+				inlets: ['$total'],
+				outlets: [],
+				kind: 'control',
+				exits: ['return'],
+				branches: [
+					{
+						name: 'statement_block',
+						graph: {
+							name: 'statement_block',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['$total'] },
+								{ id: 1, label: 'return $total', inlets: ['$total'], outlets: [], exit: 'return' },
+							],
+							cords: [{ from: 0, to: 1, name: '$total' }],
+						},
+					},
+				],
+			},
+			{ id: 4, label: 'return 0', inlets: [], outlets: [] },
+		],
+		cords: [
+			{ from: 1, to: 2, name: '$total' },
+			{ from: 0, to: 2, name: '$n' },
+			{ from: 2, to: 3, name: '$total' },
+		],
+	});
+});
+
 test('writes every name of a destructuring pattern', async () => {
 	const source = 'function f(o) { const { a, b } = split(o); return a + b; }';
 	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);

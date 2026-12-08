@@ -31,11 +31,12 @@ const typescript: LanguageTable = {
 		{ type: 'variable_declarator', field: 'name' },
 		{ type: 'assignment_expression', field: 'left' },
 		{ type: 'augmented_assignment_expression', field: 'left' },
+		{ type: 'update_expression', field: 'argument' },
 	],
 	identifiers: ['identifier', 'shorthand_property_identifier_pattern', 'this'],
 	bodyWrappers: [],
 	blocks: ['statement_block'],
-	readWrites: ['augmented_assignment_expression'],
+	readWrites: ['augmented_assignment_expression', 'update_expression'],
 };
 
 const javascript: LanguageTable = { ...typescript, grammar: 'javascript' };
@@ -65,10 +66,12 @@ const cpp: LanguageTable = {
 	writes: [
 		{ type: 'init_declarator', field: 'declarator' },
 		{ type: 'assignment_expression', field: 'left' },
+		{ type: 'update_expression', field: 'argument' },
 	],
 	identifiers: ['identifier', 'this'],
 	bodyWrappers: [],
 	blocks: ['compound_statement'],
+	readWrites: ['update_expression'],
 };
 
 const rust: LanguageTable = {
@@ -129,7 +132,19 @@ const shellscript: LanguageTable = {
 	writes: [{ type: 'variable_assignment', field: 'name' }],
 	identifiers: ['variable_name'],
 	bodyWrappers: [],
-	blocks: ['compound_statement'],
+	blocks: ['compound_statement', 'do_group'],
+};
+
+const powershell: LanguageTable = {
+	grammar: 'powershell',
+	functions: ['function_statement', 'script_block_expression'],
+	parameterLists: ['parameter_list'],
+	calls: ['command'],
+	callee: 'command_name',
+	writes: [{ type: 'assignment_expression', field: 'left_assignment_expression' }], // the grammar has no field for the target
+	identifiers: ['variable'],
+	bodyWrappers: ['script_block_body', 'statement_list'],
+	blocks: ['script_block', 'statement_block'],
 };
 
 const lua: LanguageTable = {
@@ -170,6 +185,7 @@ export const languages: Record<string, LanguageTable> = {
 	go,
 	java,
 	shellscript,
+	powershell,
 	lua,
 	haskell,
 };

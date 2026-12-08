@@ -25,7 +25,7 @@ const EXIT_KINDS: Record<string, ExitKind> = {
 };
 
 // Fields that hold a property name on a write target, not a variable that is written.
-const PROPERTY_FIELDS = ['property', 'attribute', 'field'];
+const PROPERTY_FIELDS = ['property', 'attribute', 'field', 'name'];
 
 // Fields of a callee that hold the receiver of a method call.
 const RECEIVER_FIELDS = ['object', 'receiver', 'operand', 'value', 'argument', 'expression'];
@@ -121,7 +121,7 @@ function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number)
 
 /** Builds the graph of one function: box 0 holds its parameters and captured variables, then its statements. */
 function buildFunctionGraph(fn: TreeSitter.Node, table: LanguageTable, captured: string[]): Graph {
-	const body = fn.childForFieldName(table.body ?? 'body');
+	const body = functionBody(fn, table);
 	const parameterList = findParameterList(fn, body, table);
 	const parameter = parameterList ? undefined : fn.childForFieldName('parameter');
 	const parameters = parameterList
@@ -129,7 +129,11 @@ function buildFunctionGraph(fn: TreeSitter.Node, table: LanguageTable, captured:
 		: parameter
 			? parameterNames(parameter, table)
 			: collectPositionalParameters(fn, body, table);
-	const outlets = parameters.slice();
+	// A method receiver written before the name (Go's (m *M)) is an input like self.
+	const receiver = fn.childForFieldName('receiver');
+	const outlets = receiver && receiver.id !== parameterList?.id && table.parameterLists.includes(receiver.type)
+		? collectParameterNames(receiver, table).concat(parameters)
+		: parameters.slice();
 	captured.forEach(name => pushUnique(outlets, name));
 
 	const boxes: Box[] = [{
@@ -252,7 +256,7 @@ function controlNode(statement: TreeSitter.Node, table: LanguageTable): TreeSitt
 	const children = namedChildren(statement);
 	const candidates = children.length === 1 ? [statement, children[0]] : [statement];
 	for (const candidate of candidates) {
-		if (CONTROL_TYPES.test(candidate.type) && containsBranch(candidate, table)) {
+		if (CONTROL_TYPES.test(candidate.type) && (containsBranch(candidate, table) || looseStatements(candidate, table).length > 0)) {
 			return candidate;
 		}
 	}
@@ -260,10 +264,31 @@ function controlNode(statement: TreeSitter.Node, table: LanguageTable): TreeSitt
 }
 
 function containsBranch(node: TreeSitter.Node, table: LanguageTable): boolean {
-	return namedChildren(node).some(child =>
+	return namedChildren(node).some((child, index) =>
 		!table.functions.includes(child.type)
-		&& (table.blocks.includes(child.type) || isBranchClause(child, table) || containsBranch(child, table))
+		&& (table.blocks.includes(child.type) || isBranchClause(child, table) || isStatementBranch(node, index, table) || containsBranch(child, table))
 	);
+}
+
+/** Statements sitting directly in a control node, with no block and no field (Bash's if ...; then a; b; fi). */
+function looseStatements(control: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
+	const children = namedChildren(control);
+	if (children.some(child => table.blocks.includes(child.type))) {
+		return [];
+	}
+	return children.filter((child, index) => control.fieldNameForNamedChild(index) === null
+		&& !BRANCH_CLAUSE_TYPES.test(child.type) && !table.functions.includes(child.type));
+}
+
+// Fields of a control node that hold what runs, as opposed to its condition or header.
+const BRANCH_FIELDS = ['consequence', 'alternative', 'body'];
+
+/** A single statement without braces in a branch field: if (x) return; or Ruby's return x if y. */
+function isStatementBranch(parent: TreeSitter.Node, index: number, table: LanguageTable): boolean {
+	const child = parent.namedChild(index);
+	const field = parent.fieldNameForNamedChild(index);
+	return child !== null && field !== null && BRANCH_FIELDS.includes(field)
+		&& !table.blocks.includes(child.type) && !BRANCH_CLAUSE_TYPES.test(child.type) && !containsBlock(child, table);
 }
 
 function isBranchClause(node: TreeSitter.Node, table: LanguageTable): boolean {
@@ -298,15 +323,24 @@ interface BranchNode {
 	name: string;
 	node: TreeSitter.Node;
 	clause?: TreeSitter.Node;
+	statements?: TreeSitter.Node[];
 }
 
 function collectBranchNodes(control: TreeSitter.Node, table: LanguageTable): BranchNode[] {
 	const branches: BranchNode[] = [];
+	const loose = looseStatements(control, table);
+	if (loose.length > 0) {
+		branches.push({ name: 'body', node: control, statements: loose });
+	}
+	const looseIds = new Set(loose.map(statement => statement.id));
 	const walk = (parent: TreeSitter.Node, name?: string, clause?: TreeSitter.Node): void => {
 		const children = namedChildren(parent);
 		// A control node with a block branch has blocks, not clauses: its other children are its header.
 		const hasBlockChild = children.some(child => table.blocks.includes(child.type));
 		children.forEach((child, index) => {
+			if (table.functions.includes(child.type) || looseIds.has(child.id)) {
+				return;
+			}
 			const outerName = name ?? parent.fieldNameForNamedChild(index) ?? undefined;
 			const childClause = BRANCH_CLAUSE_TYPES.test(child.type) ? child : clause;
 			if (!hasBlockChild && isBranchClause(child, table)) {
@@ -317,6 +351,8 @@ function collectBranchNodes(control: TreeSitter.Node, table: LanguageTable): Bra
 			} else if (namedChildren(child).some(grandchild => isBranchClause(grandchild, table))) {
 				// A list of clauses (a match block) is not a nested control statement, even when its type name says match.
 				walk(child, outerName, childClause);
+			} else if (isStatementBranch(parent, index, table)) {
+				branches.push({ name: outerName ?? child.type, node: child, clause });
 			} else {
 				const nested = controlNode(child, table);
 				if (nested && containsBlock(nested, table)) {
@@ -393,11 +429,11 @@ function collectExits(boxes: Box[]): ExitKind[] {
 }
 
 function readBranch(branch: BranchNode, table: LanguageTable, known: Set<string>, loopVariables: string[]): Branch {
-	const statements = table.blocks.includes(branch.node.type)
+	const statements = branch.statements ?? (table.blocks.includes(branch.node.type)
 		? collectStatements(branch.node, table)
 		: isBranchClause(branch.node, table)
 			? clauseStatements(branch.node, table)
-			: [branch.node];
+			: [branch.node]);
 	const ownVariables = branch.clause ? clauseVariables(branch.clause, table) : [];
 	const outlets = ownVariables.concat(collectBranchInlets(statements, table, loopVariables, known));
 	const boxes: Box[] = [{ id: 0, label: 'in', start: branch.node.startIndex, end: branch.node.startIndex, inlets: [], outlets }];
@@ -428,7 +464,9 @@ function exitKind(statement: TreeSitter.Node): ExitKind | undefined {
 			return EXIT_KINDS[match[1]];
 		}
 	}
-	return undefined;
+	// Some grammars wrap every exit in one node type and tell them apart by the keyword (PowerShell's flow_control_statement).
+	const keyword = statement.child(0);
+	return keyword && !keyword.isNamed && Object.hasOwn(EXIT_KINDS, keyword.text) ? EXIT_KINDS[keyword.text] : undefined;
 }
 
 function collectBranchInlets(statements: TreeSitter.Node[], table: LanguageTable, loopVariables: string[], known: Set<string>): string[] {
@@ -469,6 +507,10 @@ function selectFunction(functions: TreeSitter.Node[], offset: number): TreeSitte
 }
 
 function findParameterList(fn: TreeSitter.Node, body: TreeSitter.Node | null, table: LanguageTable): TreeSitter.Node | undefined {
+	const named = fn.childForFieldName('parameters');
+	if (named && table.parameterLists.includes(named.type)) {
+		return named;
+	}
 	let result: TreeSitter.Node | undefined;
 	const visit = (node: TreeSitter.Node): void => {
 		for (const child of namedChildren(node)) {
@@ -564,7 +606,9 @@ function functionName(fn: TreeSitter.Node, table: LanguageTable): string {
 			return resolved;
 		}
 	}
-	return '(anonymous)';
+	// Grammars without a name field keep the name in a node of its own (PowerShell's function_name).
+	const nameNode = namedChildren(fn).find(child => child.type.endsWith('_name'));
+	return nameNode?.text ?? '(anonymous)';
 }
 
 /**
@@ -600,7 +644,18 @@ function collectStatements(body: TreeSitter.Node, table: LanguageTable): TreeSit
 	while (statements.length === 1 && table.bodyWrappers.includes(statements[0].type)) {
 		statements = namedChildren(statements[0]);
 	}
-	return statements.filter(statement => !statement.type.includes('comment'));
+	return statements.filter(statement => !statement.type.includes('comment') && statement.type !== 'empty_statement');
+}
+
+/** The body of a function: its body field, or else its last block child (grammars without a body field). */
+function functionBody(fn: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | null {
+	return fn.childForFieldName(table.body ?? 'body') ?? namedChildren(fn).reverse().find(child => table.blocks.includes(child.type)) ?? null;
+}
+
+/** The targets of a write: the children in the table's field, or else its children of that node type (grammars without fields). */
+function writeTargetNodes(node: TreeSitter.Node, field: string): TreeSitter.Node[] {
+	const targets = node.childrenForFieldName(field).filter((child): child is TreeSitter.Node => child !== null);
+	return targets.length > 0 ? targets : namedChildren(node).filter(child => child.type === field);
 }
 
 interface CallTree {
@@ -715,7 +770,7 @@ function containingCall(fn: TreeSitter.Node, calls: CallTrees): TreeSitter.Node 
 
 /** Builds the box of a function used as a value; its body is the inner graph and its captured variables are the inlets. */
 function readFunctionBox(id: number, fn: TreeSitter.Node, table: LanguageTable, known: Set<string>): Box {
-	const body = fn.childForFieldName(table.body ?? 'body');
+	const body = functionBody(fn, table);
 	const parameterList = findParameterList(fn, body, table);
 	const parameter = parameterList ? undefined : fn.childForFieldName('parameter') ?? undefined;
 	const captured = collectCapturedInlets(fn, table, known, parameterList ?? parameter);
@@ -855,8 +910,12 @@ function collectPropertyWriteInlets(statement: TreeSitter.Node, table: LanguageT
 
 function writeTargetIdentifiers(target: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
 	const identifiers = collectTargetIdentifiers(target, table);
-	// A property target writes only the object at the root of the chain.
-	return isPropertyTarget(target, table) ? identifiers.slice(0, 1) : identifiers;
+	if (!isPropertyTarget(target, table)) {
+		return identifiers;
+	}
+	// A property target writes only the object at the root of the chain; a keyword object (C#'s this) is a bare token.
+	const root = target.child(0);
+	return identifiers.length === 0 && root && root.childCount === 0 && /^\w+$/.test(root.text) ? [root] : identifiers.slice(0, 1);
 }
 
 /** A write target that changes a property of an object rather than a set of variables. */
@@ -893,11 +952,7 @@ function collectWriteTargets(statement: TreeSitter.Node, table: LanguageTable): 
 			if (node.type !== write.type) {
 				continue;
 			}
-			for (const target of node.childrenForFieldName(write.field)) {
-				if (target) {
-					targets.push(target);
-				}
-			}
+			targets.push(...writeTargetNodes(node, write.field));
 		}
 	});
 	return targets;
@@ -910,16 +965,12 @@ function collectWrittenIdentifiers(node: TreeSitter.Node, table: LanguageTable):
 		if (writes.length === 0) {
 			return;
 		}
-		const operator = current.childForFieldName('operator')?.text;
-		const isReadWrite = table.readWrites?.includes(current.type) || (operator !== undefined && operator.endsWith('=') && operator !== '=' && operator !== ':=');
-		if (isReadWrite) {
+		if (table.readWrites?.includes(current.type) || hasCompoundOperator(current)) {
 			return;
 		}
 		for (const write of writes) {
-			for (const target of current.childrenForFieldName(write.field)) {
-				if (target) {
-					writeTargetIdentifiers(target, table).forEach(child => written.add(child.id));
-				}
+			for (const target of writeTargetNodes(current, write.field)) {
+				writeTargetIdentifiers(target, table).forEach(child => written.add(child.id));
 			}
 		}
 	});
@@ -1003,6 +1054,14 @@ function pushUnique(names: string[], name: string): void {
 	if (!names.includes(name)) {
 		names.push(name);
 	}
+}
+
+// An assignment operator that also reads its target: +=, -=, ??=, <<=; not =, := or a comparison.
+const COMPOUND_OPERATOR = /^[^=:<>!]+=$|^(<<|>>|>>>)=$/;
+
+/** Whether a write node's own operator token (named or not, with or without a field) is a compound one like +=. */
+function hasCompoundOperator(node: TreeSitter.Node): boolean {
+	return node.children.some(child => child !== null && (child.childCount === 0 || /operator/.test(child.type)) && COMPOUND_OPERATOR.test(child.text));
 }
 
 function namedChildren(node: TreeSitter.Node): TreeSitter.Node[] {
