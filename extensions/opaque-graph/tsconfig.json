@@ -1,7 +1,9 @@
 {
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
-		"rootDir": "./src",
+		"rootDir": ".",
+		"module": "preserve",
+		"resolveJsonModule": true,
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
 		"types": [
@@ -10,6 +12,7 @@
 	},
 	"include": [
 		"src/**/*",
+		"grammars.json",
 		"../../src/vscode-dts/vscode.d.ts",
 	]
 }

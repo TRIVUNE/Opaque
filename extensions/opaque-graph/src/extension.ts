@@ -144,7 +144,7 @@ export function activate(context: vscode.ExtensionContext): void {
 					path.join(vscode.env.appRoot, 'node_modules', '@vscode', 'tree-sitter-wasm', 'wasm'),
 					vscode.Uri.joinPath(context.extensionUri, 'grammars').fsPath
 				];
-				const grammar = grammarFor(document.languageId);
+				const grammar = grammarFor(document.languageId, document.fileName);
 				let lang;
 				try {
 					lang = await loadLanguage(folders, grammar);
@@ -152,7 +152,7 @@ export function activate(context: vscode.ExtensionContext): void {
 					post({ type: 'message', text: vscode.l10n.t('No graph view for {0} yet.', document.languageId) });
 					return;
 				}
-				const table = tableFor(document.languageId, lang);
+				const table = tableFor(document.languageId, lang, document.fileName);
 				const offset = offsetByUri.get(document.uri.toString()) ?? 0;
 				const graph = readGraph(document.getText(), lang, table, offset);
 				if (!graph) {

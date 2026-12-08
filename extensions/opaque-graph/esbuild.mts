@@ -4,6 +4,8 @@
 import * as path from 'node:path';
 import { run } from '../esbuild-extension-common.mts';
 
+await import('./build/fetch-grammars.mts');
+
 const srcDir = path.join(import.meta.dirname, 'src');
 const outDir = path.join(import.meta.dirname, 'dist');
 
