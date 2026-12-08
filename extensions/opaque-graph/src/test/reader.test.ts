@@ -697,7 +697,7 @@ test('puts a lambda in its own box with its body graph', async () => {
 				id: 1,
 				label: 'i => i.price * tax',
 				inlets: ['tax'],
-				outlets: ['i => i.price * tax'],
+				outlets: ['fn1'],
 				kind: 'function',
 				branches: [
 					{
@@ -716,14 +716,138 @@ test('puts a lambda in its own box with its body graph', async () => {
 					},
 				],
 			},
-			{ id: 2, label: 'items.map', inlets: ['items', 'i => i.price * tax'], outlets: ['prices'] },
+			{ id: 2, label: 'items.map', inlets: ['items', 'fn1'], outlets: ['prices'] },
 			{ id: 3, label: 'return prices;', inlets: ['prices'], outlets: [] },
 		],
 		cords: [
 			{ from: 0, to: 1, name: 'tax' },
 			{ from: 0, to: 2, name: 'items' },
-			{ from: 1, to: 2, name: 'i => i.price * tax' },
+			{ from: 1, to: 2, name: 'fn1' },
 			{ from: 2, to: 3, name: 'prices' },
+		],
+	});
+});
+
+test('reads a C++ method with a qualified name, reference parameter, compound write and this', async () => {
+	const source = 'int Mixer::mix(const std::vector<int>& in, int gain) { int sum = 0; for (auto& s : in) { sum += s * gain; } auto id = [](int x) { return x; }; this->last = id(sum); return sum; }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'cpp'), languages.cpp, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'Mixer::mix',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['in', 'gain'] },
+			{ id: 1, label: 'int sum = 0;', inlets: [], outlets: ['sum'] },
+			{
+				id: 2,
+				label: 'for (auto& s : in) { sum += s * gain; }',
+				inlets: ['in', 'sum', 'gain'],
+				outlets: ['sum'],
+				kind: 'control',
+				branches: [
+					{
+						name: 'body',
+						graph: {
+							name: 'body',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['sum', 'gain'] },
+								{ id: 1, label: 'sum += s * gain;', inlets: ['sum', 'gain'], outlets: ['sum'] },
+							],
+							cords: [
+								{ from: 0, to: 1, name: 'sum' },
+								{ from: 0, to: 1, name: 'gain' },
+							],
+						},
+					},
+				],
+			},
+			{
+				id: 3,
+				label: '[](int x) { return x; }',
+				inlets: [],
+				outlets: ['fn3'],
+				kind: 'function',
+				branches: [
+					{
+						name: 'body',
+						graph: {
+							name: '(anonymous)',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['x'] },
+								{ id: 1, label: 'return x;', inlets: ['x'], outlets: [] },
+							],
+							cords: [{ from: 0, to: 1, name: 'x' }],
+						},
+					},
+				],
+			},
+			{ id: 4, label: 'auto id = [](int x) { return x; };', inlets: ['fn3'], outlets: ['id'] },
+			{ id: 5, label: 'id', inlets: ['id', 'sum', 'this'], outlets: ['this'] },
+			{ id: 6, label: 'return sum;', inlets: ['sum'], outlets: [] },
+		],
+		cords: [
+			{ from: 0, to: 2, name: 'in' },
+			{ from: 1, to: 2, name: 'sum' },
+			{ from: 0, to: 2, name: 'gain' },
+			{ from: 3, to: 4, name: 'fn3' },
+			{ from: 4, to: 5, name: 'id' },
+			{ from: 2, to: 5, name: 'sum' },
+			{ from: 2, to: 6, name: 'sum' },
+		],
+	});
+});
+
+test('reads a Rust method with self and match arms', async () => {
+	const source = 'impl Mixer { fn mix(&mut self, input: Option<i32>, gain: i32) -> i32 { let mut sum = 0; self.last = scale(sum); match input { Some(n) => return n, _ => { log(gain); } } sum } }';
+	const graph = readGraph(source, await loadLanguage(wasmDirs, 'rust'), languages.rust, source.indexOf('sum'));
+
+	assert.ok(graph);
+	assert.deepStrictEqual(withoutRanges(graph), {
+		name: 'mix',
+		boxes: [
+			{ id: 0, label: 'in', inlets: [], outlets: ['self', 'input', 'gain'] },
+			{ id: 1, label: 'let mut sum = 0;', inlets: [], outlets: ['sum'] },
+			{ id: 2, label: 'scale', inlets: ['sum', 'self'], outlets: ['self'] },
+			{
+				id: 3,
+				label: 'match input { Some(n) => return n, _ => ',
+				inlets: ['input', 'gain'],
+				outlets: [],
+				kind: 'control',
+				exits: ['return'],
+				branches: [
+					{
+						name: 'match_arm',
+						graph: {
+							name: 'match_arm',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['n'] },
+								{ id: 1, label: 'return n', inlets: ['n'], outlets: [], exit: 'return' },
+							],
+							cords: [{ from: 0, to: 1, name: 'n' }],
+						},
+					},
+					{
+						name: 'match_arm',
+						graph: {
+							name: 'match_arm',
+							boxes: [
+								{ id: 0, label: 'in', inlets: [], outlets: ['gain'] },
+								{ id: 1, label: 'log', inlets: ['gain'], outlets: [] },
+							],
+							cords: [{ from: 0, to: 1, name: 'gain' }],
+						},
+					},
+				],
+			},
+			{ id: 4, label: 'sum', inlets: ['sum'], outlets: [] },
+		],
+		cords: [
+			{ from: 1, to: 2, name: 'sum' },
+			{ from: 0, to: 2, name: 'self' },
+			{ from: 0, to: 3, name: 'input' },
+			{ from: 0, to: 3, name: 'gain' },
+			{ from: 1, to: 4, name: 'sum' },
 		],
 	});
 });

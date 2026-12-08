@@ -267,14 +267,31 @@ function containsBranch(node: TreeSitter.Node, table: LanguageTable): boolean {
 }
 
 function isBranchClause(node: TreeSitter.Node, table: LanguageTable): boolean {
-	return BRANCH_CLAUSE_TYPES.test(node.type) && clauseStatements(node).some(statement => !table.blocks.includes(statement.type));
+	return BRANCH_CLAUSE_TYPES.test(node.type)
+		&& (labelBody(node) !== undefined || clauseStatements(node, table).some(statement => !table.blocks.includes(statement.type)));
 }
 
-function clauseStatements(clause: TreeSitter.Node): TreeSitter.Node[] {
+/** Children of a clause outside its label fields. */
+function directStatements(clause: TreeSitter.Node): TreeSitter.Node[] {
 	return namedChildren(clause).filter((_child, index) => {
 		const field = clause.fieldNameForNamedChild(index);
 		return field === null || !CLAUSE_LABEL_FIELDS.includes(field);
 	});
+}
+
+/** The body of a clause that keeps it in a label field after its pattern (a match arm's value); undefined otherwise. */
+function labelBody(clause: TreeSitter.Node): TreeSitter.Node | undefined {
+	const children = namedChildren(clause);
+	return directStatements(clause).length === 0 && children.length >= 2 ? children[children.length - 1] : undefined;
+}
+
+/** Returns the statements of a branch clause, unwrapping a label-field body when the clause carries no direct statements. */
+function clauseStatements(clause: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
+	const body = labelBody(clause);
+	if (!body) {
+		return directStatements(clause);
+	}
+	return table.blocks.includes(body.type) ? collectStatements(body, table) : [body];
 }
 
 interface BranchNode {
@@ -297,6 +314,9 @@ function collectBranchNodes(control: TreeSitter.Node, table: LanguageTable): Bra
 				branches.push({ name: child.type, node: child, clause: child });
 			} else if (table.blocks.includes(child.type)) {
 				branches.push({ name: outerName ?? child.type, node: child, clause });
+			} else if (namedChildren(child).some(grandchild => isBranchClause(grandchild, table))) {
+				// A list of clauses (a match block) is not a nested control statement, even when its type name says match.
+				walk(child, outerName, childClause);
 			} else {
 				const nested = controlNode(child, table);
 				if (nested && containsBlock(nested, table)) {
@@ -376,7 +396,7 @@ function readBranch(branch: BranchNode, table: LanguageTable, known: Set<string>
 	const statements = table.blocks.includes(branch.node.type)
 		? collectStatements(branch.node, table)
 		: isBranchClause(branch.node, table)
-			? clauseStatements(branch.node)
+			? clauseStatements(branch.node, table)
 			: [branch.node];
 	const ownVariables = branch.clause ? clauseVariables(branch.clause, table) : [];
 	const outlets = ownVariables.concat(collectBranchInlets(statements, table, loopVariables, known));
@@ -390,7 +410,10 @@ function clauseVariables(clause: TreeSitter.Node, table: LanguageTable): string[
 	namedChildren(clause).forEach((child, index) => {
 		const field = clause.fieldNameForNamedChild(index);
 		if (field !== null && CLAUSE_VARIABLE_FIELDS.includes(field)) {
-			collectIdentifiers(child, table).forEach(identifier => pushUnique(names, identifier.text));
+			collectIdentifiers(child, table)
+				// The type in a pattern (Some in Some(n)) is not a variable.
+				.filter(identifier => identifier.parent?.childForFieldName('type')?.id !== identifier.id)
+				.forEach(identifier => pushUnique(names, identifier.text));
 		}
 	});
 	return names;
@@ -498,11 +521,13 @@ function parameterNames(parameter: TreeSitter.Node, table: LanguageTable): strin
 	if (table.identifiers.includes(parameter.type)) {
 		return [parameter.text];
 	}
+	let hasField = false;
 	for (const field of ['pattern', 'name', 'declarator']) {
 		const candidates = parameter.childrenForFieldName(field).filter((child): child is TreeSitter.Node => child !== null);
 		if (candidates.length === 0) {
 			continue;
 		}
+		hasField = true;
 		const names: string[] = [];
 		for (const candidate of candidates) {
 			const name = declaratorName(candidate, table);
@@ -512,6 +537,16 @@ function parameterNames(parameter: TreeSitter.Node, table: LanguageTable): strin
 		}
 		if (names.length > 0) {
 			return names;
+		}
+	}
+	if (!hasField) {
+		const children = namedChildren(parameter);
+		const last = children[children.length - 1];
+		if (last) {
+			const name = declaratorName(last, table);
+			if (name) {
+				return [name];
+			}
 		}
 	}
 	return [];
@@ -532,13 +567,30 @@ function functionName(fn: TreeSitter.Node, table: LanguageTable): string {
 	return '(anonymous)';
 }
 
+/**
+ * Resolves the variable or function name held by a declarator node by following `declarator` fields.
+ * When a node has no `declarator` field, continues with its only named child, unless that child is a parameter list.
+ * When no identifier type is found, returns the text of the innermost node reached, unless that node is the starting node.
+ */
 function declaratorName(node: TreeSitter.Node, table: LanguageTable): string | undefined {
 	let candidate: TreeSitter.Node | null = node;
+	let innermost = node;
 	while (candidate) {
 		if (table.identifiers.includes(candidate.type)) {
 			return candidate.text;
 		}
-		candidate = candidate.childForFieldName('declarator');
+		innermost = candidate;
+		const next = candidate.childForFieldName('declarator');
+		if (next) {
+			candidate = next;
+			continue;
+		}
+		const children = namedChildren(candidate);
+		// A lambda's declarator holds only its parameter list: a parameter is not the lambda's name.
+		candidate = children.length === 1 && !table.parameterLists.includes(children[0].type) ? children[0] : null;
+	}
+	if (innermost !== node) {
+		return innermost.text;
 	}
 	return undefined;
 }
@@ -675,7 +727,7 @@ function readFunctionBox(id: number, fn: TreeSitter.Node, table: LanguageTable, 
 		start: fn.startIndex,
 		end: fn.endIndex,
 		inlets: captured,
-		outlets: [name === '(anonymous)' ? label : name],
+		outlets: [name === '(anonymous)' ? `fn${id}` : name],
 		kind: 'function',
 		branches: [{ name: 'body', graph: buildFunctionGraph(fn, table, captured) }],
 	};
@@ -855,7 +907,12 @@ function collectWrittenIdentifiers(node: TreeSitter.Node, table: LanguageTable):
 	const written = new Set<number>();
 	forEachNode(node, table, current => {
 		const writes = table.writes.filter(entry => entry.type === current.type);
-		if (writes.length === 0 || table.readWrites?.includes(current.type)) {
+		if (writes.length === 0) {
+			return;
+		}
+		const operator = current.childForFieldName('operator')?.text;
+		const isReadWrite = table.readWrites?.includes(current.type) || (operator !== undefined && operator.endsWith('=') && operator !== '=' && operator !== ':=');
+		if (isReadWrite) {
 			return;
 		}
 		for (const write of writes) {
