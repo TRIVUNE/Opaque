@@ -95,7 +95,7 @@ function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number)
 	}
 
 	return {
-		name: fn.childForFieldName('name')?.text ?? '(anonymous)',
+		name: functionName(fn, table),
 		boxes,
 		cords: collectCords(boxes),
 	};
@@ -144,32 +144,64 @@ function findParameterList(fn: TreeSitter.Node, body: TreeSitter.Node | null, ta
 function collectParameterNames(parameterList: TreeSitter.Node, table: LanguageTable): string[] {
 	const names: string[] = [];
 	for (const parameter of namedChildren(parameterList)) {
-		const name = parameterName(parameter, table);
-		if (name) {
+		for (const name of parameterNames(parameter, table)) {
 			names.push(name);
 		}
 	}
 	return names;
 }
 
-function parameterName(parameter: TreeSitter.Node, table: LanguageTable): string | undefined {
+function parameterNames(parameter: TreeSitter.Node, table: LanguageTable): string[] {
 	if (table.identifiers.includes(parameter.type)) {
-		return parameter.text;
+		return [parameter.text];
 	}
 	for (const field of ['pattern', 'name', 'declarator']) {
-		let candidate = parameter.childForFieldName(field);
-		while (candidate) {
-			if (table.identifiers.includes(candidate.type)) {
-				return candidate.text;
-			}
-			candidate = candidate.childForFieldName('declarator');
+		const candidates = parameter.childrenForFieldName(field).filter((child): child is TreeSitter.Node => child !== null);
+		if (candidates.length === 0) {
+			continue;
 		}
+		const names: string[] = [];
+		for (const candidate of candidates) {
+			const name = declaratorName(candidate, table);
+			if (name) {
+				names.push(name);
+			}
+		}
+		if (names.length > 0) {
+			return names;
+		}
+	}
+	return [];
+}
+
+function functionName(fn: TreeSitter.Node, table: LanguageTable): string {
+	const name = fn.childForFieldName('name');
+	if (name) {
+		return declaratorName(name, table) ?? name.text;
+	}
+	const declarator = fn.childForFieldName('declarator');
+	if (declarator) {
+		const resolved = declaratorName(declarator, table);
+		if (resolved) {
+			return resolved;
+		}
+	}
+	return '(anonymous)';
+}
+
+function declaratorName(node: TreeSitter.Node, table: LanguageTable): string | undefined {
+	let candidate: TreeSitter.Node | null = node;
+	while (candidate) {
+		if (table.identifiers.includes(candidate.type)) {
+			return candidate.text;
+		}
+		candidate = candidate.childForFieldName('declarator');
 	}
 	return undefined;
 }
 
 function collectStatements(body: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
-	let statements = body.type.includes('block') ? namedChildren(body) : [body];
+	let statements = table.blocks.includes(body.type) ? namedChildren(body) : [body];
 	while (statements.length === 1 && table.bodyWrappers.includes(statements[0].type)) {
 		statements = namedChildren(statements[0]);
 	}
@@ -215,7 +247,7 @@ function collectInlets(statement: TreeSitter.Node, table: LanguageTable, known: 
 	const written = new Set<number>();
 	forEachNode(statement, table, node => {
 		const write = table.writes.find(entry => entry.type === node.type);
-		if (!write || write.type.includes('augmented')) {
+		if (!write || table.readWrites?.includes(write.type)) {
 			return;
 		}
 		const target = node.childForFieldName(write.field);
@@ -264,11 +296,11 @@ function collectCords(boxes: Box[]): Cord[] {
 }
 
 function forEachNode(node: TreeSitter.Node, table: LanguageTable, visit: (node: TreeSitter.Node) => void): void {
+	visit(node);
 	for (const child of namedChildren(node)) {
 		if (table.functions.includes(child.type)) {
 			continue;
 		}
-		visit(child);
 		forEachNode(child, table, visit);
 	}
 }

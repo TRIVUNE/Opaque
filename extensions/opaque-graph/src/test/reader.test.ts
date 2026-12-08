@@ -27,6 +27,29 @@ test('reads the same graph from TypeScript and Python', async () => {
 	items = loadItems(cartId)
 	sum = total(items, 0.2)
 	return render(sum)`;
+	const cppSource = `auto checkout(int cartId) {
+	auto items = loadItems(cartId);
+	auto sum = total(items, 0.2);
+	return render(sum);
+}`;
+	const rustSource = `fn checkout(cartId: i32) -> i32 {
+    let items = loadItems(cartId);
+    let sum = total(items, 0.2);
+    render(sum)
+}`;
+	const goSource = `package main
+func checkout(cartId int) int {
+	items := loadItems(cartId)
+	sum := total(items, 0.2)
+	return render(sum)
+}`;
+	const javaSource = `class A {
+	int checkout(int cartId) {
+		var items = loadItems(cartId);
+		var sum = total(items, 0.2);
+		return render(sum);
+	}
+}`;
 	const expected = {
 		name: 'checkout',
 		boxes: [
@@ -44,10 +67,22 @@ test('reads the same graph from TypeScript and Python', async () => {
 
 	const typescriptGraph = readGraph(typescriptSource, await loadLanguage(wasmDir, 'typescript'), languages.typescript, 0);
 	const pythonGraph = readGraph(pythonSource, await loadLanguage(wasmDir, 'python'), languages.python, 0);
+	const cppGraph = readGraph(cppSource, await loadLanguage(wasmDir, 'cpp'), languages.cpp, 0);
+	const rustGraph = readGraph(rustSource, await loadLanguage(wasmDir, 'rust'), languages.rust, 0);
+	const goGraph = readGraph(goSource, await loadLanguage(wasmDir, 'go'), languages.go, 0);
+	const javaGraph = readGraph(javaSource, await loadLanguage(wasmDir, 'java'), languages.java, 0);
 
 	assert.ok(typescriptGraph);
 	assert.ok(pythonGraph);
+	assert.ok(cppGraph);
+	assert.ok(rustGraph);
+	assert.ok(goGraph);
+	assert.ok(javaGraph);
 	assert.deepStrictEqual(withoutRanges(pythonGraph), withoutRanges(typescriptGraph));
+	assert.deepStrictEqual(withoutRanges(cppGraph), expected);
+	assert.deepStrictEqual(withoutRanges(rustGraph), expected);
+	assert.deepStrictEqual(withoutRanges(goGraph), expected);
+	assert.deepStrictEqual(withoutRanges(javaGraph), expected);
 	assert.deepStrictEqual(withoutRanges(typescriptGraph), expected);
 });
 
@@ -80,4 +115,12 @@ test('returns undefined when the file has no function', async () => {
 	const graph = readGraph('const answer = 42;', await loadLanguage(wasmDir, 'typescript'), languages.typescript, 0);
 
 	assert.strictEqual(graph, undefined);
+});
+
+test('reads Go parameters with several names', async () => {
+	const source = 'package main\nfunc f(a, b int) int { return a + b }';
+	const graph = readGraph(source, await loadLanguage(wasmDir, 'go'), languages.go, 0);
+
+	assert.ok(graph);
+	assert.deepStrictEqual(graph.boxes[0].outlets, ['a', 'b']);
 });
