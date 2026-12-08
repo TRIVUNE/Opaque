@@ -68,15 +68,15 @@ licences allow taking code: keep their copyright headers, and list each taken fi
 Each box is one worker task, all inside `extensions/opaque-graph/` (no VS Code file changes).
 - [ ] 1. Skeleton: custom editor `opaqueGraph.graph` for any file; Ctrl+Alt+G and an editor-title button swap
       code ⇄ graph in place; "Open Graph View to the Side" (D15). *Check:* by hand in the dev build.
-- [ ] 2. Generic reader on Tree-sitter, tables for TypeScript and Python: one box per statement plus a parameter
+- [x] 2. Generic reader on Tree-sitter, tables for TypeScript and Python: one box per statement plus a parameter
       box, cords from writer to reader, order numbers (D4–D6, D11). *Check:* unit tests.
-- [ ] 3. Tables for C++, Rust, Go, Java. *Check:* the same program in all 6 languages gives the same graph.
-- [ ] 4. Bash, with `$1`, `$2` as inlets. *Check:* unit test.
-- [ ] 5. Lua and Haskell: MIT grammars in `grammars/` with a licence note, tables, tests.
-- [ ] 6. Node-name rules for languages without a table (D14). *Check:* Ruby opens as a graph.
-- [ ] 7. Nested calls as their own boxes (D4). *Check:* unit tests.
-- [ ] 8. `if`, `switch`, loops, `try` as boxes with inner graphs (D7). *Check:* unit tests.
-- [ ] 9. Early exits (D8), changes through properties (D9), functions as values (D10), several outlets (D5).
+- [x] 3. Tables for C++, Rust, Go, Java. *Check:* the same program in all 6 languages gives the same graph.
+- [x] 4. Bash, with `$1`, `$2` as inlets. *Check:* unit test.
+- [x] 5. Lua and Haskell: MIT grammars in `grammars/` with a licence note, tables, tests.
+- [x] 6. Node-name rules for languages without a table (D14). *Check:* Ruby opens as a graph.
+- [x] 7. Nested calls as their own boxes (D4). *Check:* unit tests.
+- [x] 8. `if`, `switch`, loops, `try` as boxes with inner graphs (D7). *Check:* unit tests.
+- [x] 9. Early exits (D8), changes through properties (D9), functions as values (D10), several outlets (D5).
 - [ ] 10. Automatic layout and drawing (D12); live update; follows the cursor's function. *Check:* a 10-box
       function draws without overlaps; by hand.
 - [ ] 11. Selection both ways; double-click opens an inner graph or the called function (go to definition);
