@@ -29,7 +29,7 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 | D14 | Languages | **Every language** (user, 2026-12-08). One generic reader works on Tree-sitter syntax trees (MIT; VS Code already ships `@vscode/tree-sitter-wasm`); Tree-sitter has grammars for nearly every language in use. Per language only a small table: which node types are functions, calls, assignments, names, `if`/loops/`try`, `return`, plus the text for "assign a call's result" (used when the graph adds a box). A language without a table gets a graph from node-name rules (`call`, `if`, `for`, `while`, `return`, `assign`, `identifier`); a table makes it exact. A language with no grammar still gets a function-level graph from VS Code's outline and call hierarchy (boxes = functions, cords = calls). Port names and types come from VS Code's language features (hover, signature help), so any language extension improves them. Common grammars ship with Opaque; others download on first use. |
 | D15 | Where | A built-in extension `extensions/opaque-graph`: a custom editor on the same file as the text editor, so code and graph share one document and one undo. **Switching is one key**: Ctrl+Alt+G (and a button in the editor title) swaps the tab between code and graph in place; "Open Graph View to the Side" shows both. The graph shows the function the cursor was last in, and selection follows both ways (line ↔ box). |
 | D16 | Small fork diff | VS Code's own files change only for: product name and icons (`product.json`), Open VSX as the gallery, no Microsoft telemetry, default layout and start screen. Every change outside `opaque/` and `extensions/opaque-*` is listed in `opaque/OPAQUE_CHANGES.md`. |
-| D17 | Upstream | Remote `upstream` = microsoft/vscode; new releases come in by merge only. |
+| D17 | Upstream | Remote `upstream` = microsoft/vscode; every official VS Code release comes in by `git merge` (user, 2026-12-08: always the official VS Code; no VSCodium-style patch files). |
 | D18 | Licences | No Microsoft branding, Marketplace or telemetry. Only permissive code (MIT, BSD, Apache) enters the repo. |
 
 ## Order
@@ -49,7 +49,7 @@ licences allow taking code: keep their copyright headers, and list each taken fi
 `opaque/THIRD_PARTY.md` (Apache 2.0 also needs its NOTICE text kept).
 - [x] VSCodium: how it builds from a clean VS Code release with patch files instead of merges; its
       `product.json`, Open VSX and telemetry removal; its release and update scripts. Findings in
-      `opaque/docs/research/VSCODIUM.md`. *Recommended 2026-12-08, waiting for the user's yes:* keep merging upstream while Opaque's changes to VS
+      `opaque/docs/research/VSCODIUM.md`. *Decided by the user 2026-12-08:* keep merging official VS Code releases while Opaque's changes to VS
       Code's files stay tiny; switch to patch files only if they grow. Taken: Open VSX `controlUrl` (blocks
       malicious extensions). Still to take in Step 2: `00-telemetry-disable.patch` as the telemetry checklist,
       the product-key list of `prepare_vscode.sh` for branding, `undo_telemetry.sh`'s idea as a check.
