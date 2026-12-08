@@ -4,7 +4,7 @@
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { LanguageTable } from '../languages.ts';
-import { firstLineText, forEachNode, namedChildren, pushUnique } from './tree.ts';
+import { firstLineText, forEachNode, isFunction, namedChildren, pushUnique } from './tree.ts';
 import { collectReadInlets, collectWriteTargets } from './writes.ts';
 
 // Fields of a callee that hold the receiver of a method call.
@@ -86,7 +86,7 @@ export function collectCalls(statement: TreeSitter.Node, table: LanguageTable): 
 export function collectFunctionNodes(statement: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
 	const functions: TreeSitter.Node[] = [];
 	const visit = (node: TreeSitter.Node): void => {
-		if (table.functions.includes(node.type)) {
+		if (isFunction(node, table)) {
 			functions.push(node);
 			return;
 		}
@@ -138,7 +138,7 @@ function hasNamedLeafOutside(node: TreeSitter.Node, excluded: Set<number>, table
 		return true;
 	}
 	for (const child of children) {
-		if (table.functions.includes(child.type)) {
+		if (isFunction(child, table)) {
 			continue;
 		}
 		if (node.childrenForFieldName('type').some(typeChild => typeChild?.id === child.id)) {
@@ -160,7 +160,7 @@ export function statementLabel(statement: TreeSitter.Node, table: LanguageTable)
 	return callee ? callee.text : firstLineText(statement);
 }
 
-function callCallee(call: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | undefined {
+export function callCallee(call: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | undefined {
 	const named = call.childForFieldName(table.callee);
 	if (named) {
 		return named;

@@ -10,7 +10,7 @@
 
 import * as path from 'node:path';
 import manifest from '../../grammars.json' with { type: 'json' };
-import { guessTable } from '../guess.ts';
+import { guessedTable } from '../languages.ts';
 import { loadLanguage, readGraph } from '../reader.ts';
 
 const wasmDirs = [path.resolve('node_modules/@vscode/tree-sitter-wasm/wasm'), path.resolve('extensions/opaque-graph/grammars')];
@@ -88,7 +88,7 @@ for (const { name } of manifest.grammars) {
 	try {
 		const language = await loadLanguage(wasmDirs, name);
 		const source = samples[name] ?? 'add(n)\n';
-		const graph = readGraph(source, language, guessTable(language, name), Math.max(0, source.toLowerCase().indexOf('add')));
+		const graph = readGraph(source, language, guessedTable(language, name), Math.max(0, source.toLowerCase().indexOf('add')));
 		if (samples[name] && !graph) {
 			noGraph.push(name);
 		}

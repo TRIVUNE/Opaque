@@ -5,17 +5,28 @@
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { LanguageTable } from './languages.ts';
 
-const functionTypes = /(^|_)(function|method|lambda|closure)(_|$)|^(method|singleton_method|func_literal|arrow_function)$/; // named node types that define a function
-const notFunctionTypes = /call|invocation|parameter|type|name|static|use_clause|pointer|default|signature/; // types that look like functions but are not
-const parameterListTypes = /(^|_)parameters$|^parameter_list$/; // node types that hold a parameter list
+const functionTypes = /(^|_)(function|method|lambda|closure|defun|procedure|proc|subroutine|subprogram|routine|fn|fun|func|funcdef)(_|$)|^(method|singleton_method|func_literal|arrow_function)$/; // named node types that define a function
+const notFunctionTypes = /call|invocation|param|arg|type|name|static|use_|pointer|default|signature|(function|func|fn|fun|method|lambda|closure|proc|procedure|routine)_body|modifier|left|header|specification|identifier|keyword|argument|result|return|attribute|spec|ref|locals|export|desc|op_|bind|mark|_ty$|pattern|alias|external|internal|kind|qualifier|control|flow|declarator/; // types that look like functions but are not
+// Node types that hold a parameter list; a call's argument list never sits in a function's header, so 'arguments' counts too.
+const parameterListTypes = /(^|_)(parameters|params|param_list|parameter_list|parameterlist|parameter_declarations|formal_part|formal_arguments|args|arguments|argument_list|lambda_list|port_list|patterns)$/;
+const parameterTypes = /(^|_)(parameter|param|arg)$/; // node types of one parameter, never a type parameter
 const callTypes = /(^|_)(call|invocation)(_expression)?$/; // node types that call something
-const writeTypes = /assignment$|assignment_expression$|declarator$/; // node types that write a variable
-const notWriteTypes = /list|pattern|function_declarator/; // declarator types that are not writes
+// Node types that write a variable: assignments, declarations and bindings.
+const writeTypes = /assignment$|assignment_expression$|declarator$|(^|_)(assignment|assign|assign_stmt|declaration|decl|definition|binding|bind|valbind|let|var|set|local|dim|mut)(_|$)/;
+// Write-like node types that define something other than a variable, or only part of a write.
+const notWriteTypes = /(^|_)(list|pattern|function|method|class|struct|type|enum|interface|module|import|use|package|namespace|trait|impl|field|parameter|param|macro|extern|export|signature|template|attribute|annotation|alias|label|constructor|procedure|proc|fn|func|fun|lambda|closure|record|union|protocol|generic|spec|constraint|data|instance|ffi|exception|event|modifier|contract|library|component|subprogram)(_|$)|^object_definition$/;
+// Node types of binding forms: a where, or a let ... in whose bindings come before its value.
+const bindingTypes = /(^|_)(where|binds|let_in)(_|$)|^(let|local)_(expression|expr|exp|bind)$|^declarations$/;
 const readWriteTypes = /augmented|operator_assignment|compound/; // write types whose target is also read
-const blockTypes = /block|body|compound|statements|declaration_list/; // node types that hold statements
+// Node types that hold statements: blocks, bodies, and plural sequences (Crystal's expressions, Elvish's chunk); not block_item_declaration.
+const blockTypes = /(^|_)(block|body|statements|expressions|chunk)$|^(block|body|compound|braced)_|declaration_list/;
 const bodyWrapperTypes = /^statement_list$/; // node types that only wrap the statement list
-const identifierCandidates = ['identifier', 'variable_name', 'variable', 'simple_identifier', 'this', 'self', 'instance_variable']; // node types of variable names, never 'name'
-const writeFields = ['left', 'name', 'pattern', 'declarator']; // fields of a write node that hold its target
+// Node types of variable names, never 'name' (often a type or property name) nor 'word' (any shell argument).
+const identifierCandidates = [
+	'identifier', 'variable_name', 'variable', 'simple_identifier', 'this', 'self', 'instance_variable',
+	'ident', 'id', 'varid', 'vid', 'symbol', 'sym_name', 'value_name', 'loname', 'varname', 'local_var',
+	'lower_case_identifier', 'lowercase_identifier', 'value_identifier', 'variable_identifier', 'regular_identifier', 'mutable_identifier',
+];
 
 /**
  * Builds a language table from the named node types of a Tree-sitter grammar.
@@ -30,24 +41,26 @@ export function guessTable(language: TreeSitter.Language, grammar: string): Lang
 		}
 	}
 
-	const writeNodes = [...types].filter(type => writeTypes.test(type) && !notWriteTypes.test(type));
-	const writes: { type: string; field: string }[] = [];
-	for (const type of writeNodes) {
-		for (const field of writeFields) {
-			writes.push({ type, field });
-		}
-	}
+	// A node type's words, so camelCase grammars match too: defProc reads as def_proc.
+	const named = (pattern: RegExp, not?: RegExp) => [...types].filter(type => {
+		const words = type.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+		return pattern.test(words) && !not?.test(words);
+	});
+	const bindings = named(bindingTypes);
+	const writeNodes = named(writeTypes, notWriteTypes);
 
 	return {
 		grammar,
-		functions: [...types].filter(type => functionTypes.test(type) && !notFunctionTypes.test(type)),
-		parameterLists: [...types].filter(type => parameterListTypes.test(type)),
-		calls: [...types].filter(type => callTypes.test(type)),
+		functions: named(functionTypes, notFunctionTypes),
+		parameterLists: named(parameterListTypes, /(^|_)(type|attribute)(_|$)/),
+		parameterTypes: named(parameterTypes, /(^|_)type(_|$)/),
+		calls: named(callTypes),
 		callee: 'function',
-		writes,
+		writes: writeNodes.map(type => ({ type })), // the reader finds each target (writes.ts)
 		identifiers: identifierCandidates.filter(type => types.has(type)),
-		bodyWrappers: [...types].filter(type => bodyWrapperTypes.test(type)),
-		blocks: [...types].filter(type => blockTypes.test(type)),
+		bodyWrappers: named(bodyWrapperTypes),
+		blocks: named(blockTypes),
 		readWrites: writeNodes.filter(type => readWriteTypes.test(type)),
+		bindings,
 	};
 }

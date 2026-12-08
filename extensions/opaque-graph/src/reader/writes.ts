@@ -4,15 +4,37 @@
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { LanguageTable } from '../languages.ts';
-import { forEachNode, namedChildren, pushUnique } from './tree.ts';
+import { firstNamingChild, forEachNode, isFunction, namedChildren, pushUnique } from './tree.ts';
 
 // Fields that hold a property name on a write target, not a variable that is written.
 const PROPERTY_FIELDS = ['property', 'attribute', 'field', 'name'];
 
-/** The targets of a write: the children in the table's field, or else its children of that node type (grammars without fields). */
-function writeTargetNodes(node: TreeSitter.Node, field: string): TreeSitter.Node[] {
+// Fields that hold the target of a write, most specific first, for write entries that name no field.
+const TARGET_FIELDS = ['left', 'lhs', 'target', 'name', 'pattern', 'pat', 'declarator', 'variable', 'var_name', 'attrpath'];
+
+/**
+ * The targets of a write: the children in the table's field, or else its children of that node type (grammars without fields).
+ * An entry without a field takes the node's first target field, else its first named child that holds a variable name.
+ */
+function writeTargetNodes(node: TreeSitter.Node, field: string | undefined, table: LanguageTable): TreeSitter.Node[] {
+	if (field === undefined) {
+		return guessedTargetNodes(node, table);
+	}
 	const targets = node.childrenForFieldName(field).filter((child): child is TreeSitter.Node => child !== null);
 	return targets.length > 0 ? targets : namedChildren(node).filter(child => child.type === field);
+}
+
+/** A target that is itself a write (C's declaration > init_declarator) is read as that write, so its value is not a target. */
+function guessedTargetNodes(node: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
+	const isWrite = (child: TreeSitter.Node) => table.writes.some(write => write.type === child.type);
+	for (const field of TARGET_FIELDS) {
+		const targets = node.childrenForFieldName(field).filter((child): child is TreeSitter.Node => child !== null);
+		if (targets.length > 0) {
+			return targets.filter(target => !isWrite(target));
+		}
+	}
+	const first = firstNamingChild(node, table);
+	return first && !isWrite(first) ? [first] : [];
 }
 
 export function collectOutlets(statement: TreeSitter.Node, table: LanguageTable): string[] {
@@ -76,37 +98,38 @@ function collectTargetIdentifiers(node: TreeSitter.Node, table: LanguageTable): 
 
 export function collectWriteTargets(statement: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
 	const targets: TreeSitter.Node[] = [];
-	forEachNode(statement, table, node => {
-		for (const write of table.writes) {
-			if (node.type !== write.type) {
-				continue;
-			}
-			targets.push(...writeTargetNodes(node, write.field));
-		}
-	});
+	forEachNode(statement, table, node => targets.push(...nodeWriteTargets(node, table)));
 	return targets;
+}
+
+/** The targets a node writes: by its table entries, else by an assignment operator between two operands. */
+function nodeWriteTargets(node: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
+	const writes = table.writes.filter(write => write.type === node.type);
+	if (writes.length > 0) {
+		return writes.flatMap(write => writeTargetNodes(node, write.field, table));
+	}
+	const operands = namedChildren(node).filter((_child, index) => node.fieldNameForNamedChild(index) !== 'operator');
+	const operator = node.childForFieldName('operator') ?? node.children.find(child => child !== null && !child.isNamed && child.startIndex >= operands[0]?.endIndex);
+	// A tested = compares (Pascal's if X = 1 then), it does not write.
+	const tested = operator?.text === '=' && node.parent?.childForFieldName('condition')?.id === node.id;
+	return operands.length === 2 && operator && ASSIGNMENT_OPERATOR.test(operator.text) && !tested ? [operands[0]] : [];
 }
 
 function collectWrittenIdentifiers(node: TreeSitter.Node, table: LanguageTable): Set<number> {
 	const written = new Set<number>();
 	forEachNode(node, table, current => {
-		const writes = table.writes.filter(entry => entry.type === current.type);
-		if (writes.length === 0) {
-			return;
-		}
 		if (table.readWrites?.includes(current.type) || hasCompoundOperator(current)) {
 			return;
 		}
-		for (const write of writes) {
-			for (const target of writeTargetNodes(current, write.field)) {
-				writeTargetIdentifiers(target, table).forEach(child => written.add(child.id));
-			}
+		for (const target of nodeWriteTargets(current, table)) {
+			writeTargetIdentifiers(target, table).forEach(child => written.add(child.id));
 		}
 	});
 	return written;
 }
 
-export function collectReadInlets(node: TreeSitter.Node, table: LanguageTable, known: Set<string>, skip: (node: TreeSitter.Node) => boolean): string[] {
+/** The known names a node reads, in first-read order; inside nested functions too when `intoFunctions` is set. */
+export function collectReadInlets(node: TreeSitter.Node, table: LanguageTable, known: Set<string>, skip: (node: TreeSitter.Node) => boolean, intoFunctions = false): string[] {
 	const written = collectWrittenIdentifiers(node, table);
 	const inlets: string[] = [];
 	const visit = (current: TreeSitter.Node): void => {
@@ -117,7 +140,7 @@ export function collectReadInlets(node: TreeSitter.Node, table: LanguageTable, k
 			pushUnique(inlets, current.text);
 		}
 		for (const child of namedChildren(current)) {
-			if (table.functions.includes(child.type)) {
+			if (isFunction(child, table) && !intoFunctions) {
 				continue;
 			}
 			visit(child);
@@ -126,6 +149,9 @@ export function collectReadInlets(node: TreeSitter.Node, table: LanguageTable, k
 	visit(node);
 	return inlets;
 }
+
+// An operator token that writes its left operand (Hack's $x = 1, R's x <- 1, Bash's (( x += 1 ))): =, :=, <-, <<- or a compound one.
+const ASSIGNMENT_OPERATOR = /^(=|:=|<-|<<-)$|^[^=:<>!]+=$|^(<<|>>|>>>)=$/;
 
 // An assignment operator that also reads its target: +=, -=, ??=, <<=; not =, := or a comparison.
 const COMPOUND_OPERATOR = /^[^=:<>!]+=$|^(<<|>>|>>>)=$/;

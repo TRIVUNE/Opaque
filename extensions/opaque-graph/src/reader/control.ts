@@ -5,11 +5,12 @@
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { Box, ExitKind } from '../graph.ts';
 import type { LanguageTable } from '../languages.ts';
-import { collectIdentifiers, collectStatements, namedChildren, pushUnique } from './tree.ts';
+import { collectIdentifiers, collectStatements, isFunction, namedChildren, pushUnique } from './tree.ts';
+import { callCallee } from './calls.ts';
 import { collectReadInlets } from './writes.ts';
 
 // Node type names of statements that hold branches, matched generically in every language.
-const CONTROL_TYPES = /(^|_)(if|unless|for|foreach|while|until|do|loop|repeat|switch|match|case|select|try|begin)(_|$)|^conditional$/;
+const CONTROL_TYPES = /(^|_)(if|unless|for|foreach|while|until|do|loop|repeat|switch|match|case|select|try|begin|conditional|condition)(_|$)/;
 
 // Node type names of statements that leave the current place early.
 const EXIT_TYPES = /^(return|throw|raise|break|continue|next)(_statement|_expression)?$/;
@@ -23,6 +24,9 @@ const EXIT_KINDS: Record<string, ExitKind> = {
 	continue: 'continue',
 	next: 'continue',
 };
+
+// Names of commands and calls that leave the function: return in shells and R, Exit in Pascal.
+const EXIT_CALLS = new Set(['return', 'exit']);
 
 // Fields of a branch clause that hold the branch's own variables.
 const CLAUSE_VARIABLE_FIELDS = ['parameter', 'pattern', 'name'];
@@ -52,7 +56,7 @@ export function controlNode(statement: TreeSitter.Node, table: LanguageTable): T
 
 function containsBranch(node: TreeSitter.Node, table: LanguageTable): boolean {
 	return namedChildren(node).some((child, index) =>
-		!table.functions.includes(child.type)
+		!isFunction(child, table)
 		&& (table.blocks.includes(child.type) || isBranchClause(child, table) || isStatementBranch(node, index, table) || containsBranch(child, table))
 	);
 }
@@ -60,11 +64,12 @@ function containsBranch(node: TreeSitter.Node, table: LanguageTable): boolean {
 /** Statements sitting directly in a control node, with no block and no field (Bash's if ...; then a; b; fi). */
 function looseStatements(control: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
 	const children = namedChildren(control);
-	if (children.some(child => table.blocks.includes(child.type))) {
+	// A lone child is a wrapper around the statement (Leo's conditional_statement > branch), not its body.
+	if (children.length === 1 || children.some(child => table.blocks.includes(child.type))) {
 		return [];
 	}
 	return children.filter((child, index) => control.fieldNameForNamedChild(index) === null
-		&& !BRANCH_CLAUSE_TYPES.test(child.type) && !table.functions.includes(child.type));
+		&& !BRANCH_CLAUSE_TYPES.test(child.type) && !isFunction(child, table));
 }
 
 // Fields of a control node that hold what runs, as opposed to its condition or header.
@@ -125,7 +130,7 @@ export function collectBranchNodes(control: TreeSitter.Node, table: LanguageTabl
 		// A control node with a block branch has blocks, not clauses: its other children are its header.
 		const hasBlockChild = children.some(child => table.blocks.includes(child.type));
 		children.forEach((child, index) => {
-			if (table.functions.includes(child.type) || looseIds.has(child.id)) {
+			if (isFunction(child, table) || looseIds.has(child.id)) {
 				return;
 			}
 			const outerName = name ?? parent.fieldNameForNamedChild(index) ?? undefined;
@@ -156,7 +161,7 @@ export function collectBranchNodes(control: TreeSitter.Node, table: LanguageTabl
 
 function containsBlock(node: TreeSitter.Node, table: LanguageTable): boolean {
 	return namedChildren(node).some(child =>
-		!table.functions.includes(child.type) && (table.blocks.includes(child.type) || containsBlock(child, table))
+		!isFunction(child, table) && (table.blocks.includes(child.type) || containsBlock(child, table))
 	);
 }
 
@@ -206,7 +211,7 @@ export function clauseVariables(clause: TreeSitter.Node, table: LanguageTable): 
 	return names;
 }
 
-export function exitKind(statement: TreeSitter.Node): ExitKind | undefined {
+export function exitKind(statement: TreeSitter.Node, table: LanguageTable): ExitKind | undefined {
 	const children = namedChildren(statement);
 	const candidates = children.length === 1 ? [statement, children[0]] : [statement];
 	for (const candidate of candidates) {
@@ -214,10 +219,17 @@ export function exitKind(statement: TreeSitter.Node): ExitKind | undefined {
 		if (match) {
 			return EXIT_KINDS[match[1]];
 		}
+		// An exit written as a command or call: Bash's return, R's return(x), Pascal's Exit(x).
+		const callee = table.calls.includes(candidate.type) ? callCallee(candidate, table)?.text.toLowerCase() : undefined;
+		if (callee && EXIT_CALLS.has(callee)) {
+			return 'return';
+		}
 	}
-	// Some grammars wrap every exit in one node type and tell them apart by the keyword (PowerShell's flow_control_statement).
+	// Some grammars wrap every exit in one node type and tell them apart by the keyword (PowerShell's flow_control_statement),
+	// or start a command with it (Tcl's return [clamp $sum], CMake's return()).
 	const keyword = statement.child(0);
-	return keyword && !keyword.isNamed && Object.hasOwn(EXIT_KINDS, keyword.text) ? EXIT_KINDS[keyword.text] : undefined;
+	const word = keyword && keyword.childCount === 0 ? keyword.text.toLowerCase() : '';
+	return Object.hasOwn(EXIT_KINDS, word) ? EXIT_KINDS[word] : EXIT_CALLS.has(word) ? 'return' : undefined;
 }
 
 export function collectBranchInlets(statements: TreeSitter.Node[], table: LanguageTable, loopVariables: string[], known: Set<string>): string[] {
@@ -226,7 +238,8 @@ export function collectBranchInlets(statements: TreeSitter.Node[], table: Langua
 	const outerInlets: string[] = [];
 	for (const statement of statements) {
 		collectReadInlets(statement, table, loopNames, () => false).forEach(name => pushUnique(loopInlets, name));
-		for (const name of collectReadInlets(statement, table, known, () => false)) {
+		// A function value inside the branch captures names from outside it, so the branch needs them too.
+		for (const name of collectReadInlets(statement, table, known, () => false, true)) {
 			if (!loopNames.has(name)) {
 				pushUnique(outerInlets, name);
 			}

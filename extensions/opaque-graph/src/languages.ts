@@ -12,15 +12,17 @@ export interface LanguageTable {
 	grammar: string;                 // wasm file stem: 'typescript' loads 'tree-sitter-typescript.wasm'
 	functions: string[];             // node types of function definitions
 	parameterLists: string[];        // node types of parameter lists
+	parameterTypes?: string[];       // node types of one parameter, for functions whose parameters sit directly in them
 	calls: string[];                 // node types of calls
 	callee: string;                  // field of a call node that holds the called name
-	writes: { type: string; field: string }[]; // node type + field whose identifiers are written
+	writes: { type: string; field?: string }[]; // node type + field whose identifiers are written; no field: guessed (see writes.ts)
 	identifiers: string[];           // node types of variable names
 	bodyWrappers: string[];          // node types that only wrap the statement list (descend into them)
 	blocks: string[];                // node types of statement blocks
 	readWrites?: string[];           // write node types whose target is also read
 	body?: string;                   // field of a function node that holds its body (default 'body')
 	positionalParameters?: string;   // regex source: when set and there is no parameter list, box 0 outlets are matching identifiers in the body
+	bindings?: string[];             // node types of binding forms (where, let ... in): one box defining names, then the in expression
 }
 
 const typescript: LanguageTable = {
@@ -45,8 +47,8 @@ const javascript: LanguageTable = { ...typescript, grammar: 'javascript' };
 
 const python: LanguageTable = {
 	grammar: 'python',
-	functions: ['function_definition'],
-	parameterLists: ['parameters'],
+	functions: ['function_definition', 'lambda'],
+	parameterLists: ['parameters', 'lambda_parameters'],
 	calls: ['call'],
 	callee: 'function',
 	writes: [
@@ -164,7 +166,7 @@ const lua: LanguageTable = {
 const haskell: LanguageTable = {
 	grammar: 'haskell',
 	body: 'match',
-	functions: ['function'],
+	functions: ['function', 'lambda'],
 	parameterLists: ['patterns'],
 	calls: ['apply'],
 	callee: 'function',
@@ -172,6 +174,7 @@ const haskell: LanguageTable = {
 	identifiers: ['variable'],
 	bodyWrappers: ['do'],
 	blocks: ['match'],
+	bindings: ['local_binds', 'let_in'],
 };
 
 /** Language tables keyed by VS Code language id. */
@@ -190,6 +193,19 @@ export const languages: Record<string, LanguageTable> = {
 	powershell,
 	lua,
 	haskell,
+};
+
+/**
+ * Corrections to a guessed table, keyed by grammar, for grammars whose node type names mislead the guess.
+ * Each field replaces the guessed one.
+ */
+const guessOverrides: Record<string, Partial<LanguageTable>> = {
+	// The method is a signature and a function_body side by side; no node holds both.
+	dart: { functions: ['lambda_expression', 'function_expression', 'local_function_declaration', 'function_body'] },
+	// A block literal ^(double x) { ... } is Objective-C's function value.
+	objc: { functions: ['function_definition', 'method_definition', 'block_literal'] },
+	// function_body_declaration holds the name, ports and statements; function_statement is a statement.
+	systemverilog: { functions: ['function_body_declaration', 'task_body_declaration'] },
 };
 
 /** The part of a grammars.json entry that matches a file to its grammar. */
@@ -221,5 +237,10 @@ export function grammarFor(languageId: string, fileName?: string): string {
 /** Returns the hand-written table for a language, or one guessed from its grammar. */
 export function tableFor(languageId: string, language: TreeSitter.Language, fileName?: string): LanguageTable {
 	const id = resolveLanguageId(languageId, fileName);
-	return languages[id] ?? guessTable(language, grammarFor(id));
+	return languages[id] ?? guessedTable(language, grammarFor(id));
+}
+
+/** The table guessed from a grammar's node type names, with that grammar's corrections. */
+export function guessedTable(language: TreeSitter.Language, grammar: string): LanguageTable {
+	return { ...guessTable(language, grammar), ...guessOverrides[grammar] };
 }

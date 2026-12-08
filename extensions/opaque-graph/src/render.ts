@@ -59,7 +59,7 @@ export function renderGraph(graph: Graph, layout: Layout): string {
 			continue;
 		}
 		const classes = ['box-rect'];
-		if (box.kind === 'control' || box.kind === 'function') {
+		if (box.kind) {
 			classes.push(box.kind);
 		}
 		const right = place.x + place.width;

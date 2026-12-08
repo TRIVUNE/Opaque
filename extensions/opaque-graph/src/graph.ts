@@ -13,8 +13,8 @@ export interface Box {
 	end: number;
 	inlets: string[];    // variable names this box reads, in first-seen order, no duplicates
 	outlets: string[];   // variable names this box writes, in first-seen order, no duplicates
-	kind?: 'control' | 'function'; // set only on a control box or a function box
-	branches?: Branch[]; // the control box's branches or the function's body, one inner graph each
+	kind?: 'control' | 'function' | 'binding'; // set only on a control box, a function box or a binding box (where, let ... in)
+	branches?: Branch[]; // the control box's branches, the function's body or the binding's definitions, one inner graph each
 	exit?: ExitKind;     // set only on a statement box that leaves early
 	exits?: ExitKind[];  // set only on a control box: the exit kinds of everything inside it
 }
