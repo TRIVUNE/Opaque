@@ -34,8 +34,8 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 
 ## Order
 ### Step 1: set up
-- [ ] Node.js 24.22.3 (from `.nvmrc`), `pnpm install`. *Check:* `node --version`; the dev build starts (`scripts\code.bat`).
-- [ ] `.workers/` in `.gitignore`.
+- [x] Node.js 24.22.3 (from `.nvmrc`), pnpm through corepack (`corepack enable pnpm`; `scripts\code.bat` needs `pnpm.cmd`), Visual Studio's Spectre-mitigated libraries, `pnpm install`. *Check:* `node --version`; the dev build starts (`scripts\code.bat`). Done 2026-12-08.
+- [x] `.workers/` ignored through `.git/info/exclude` (no change to VS Code's `.gitignore`).
 
 ### Step 2: identity
 - [ ] `product.json` and icons: name Opaque, its own data folder, Open VSX, no Microsoft telemetry. *Check:* the
@@ -47,9 +47,9 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 - [ ] `extensions/opaque-graph` skeleton: a command and an editor-title button "Open Graph View" for any file; a
       web view opens beside the editor. *Check:* the dev build opens an empty graph view.
 - [ ] Generic reader on Tree-sitter: one function → a graph (boxes, ports, cords, order numbers) for calls,
-      variables, parameters and returns (D4–D6, D11), with tables for 8 very different languages first:
-      TypeScript, Python, C++, Rust, Go, Lua, Bash, Haskell. *Check:* unit tests compare the same small program
-      in all 8 languages with the same expected graph.
+      variables, parameters and returns (D4–D6, D11), with tables for 6 very different languages whose grammars
+      VS Code already ships: TypeScript, Python, C++, Rust, Go, Java. *Check:* unit tests compare the same small
+      program in all 6 languages with the same expected graph.
 - [ ] Node-name rules for languages without a table, and the outline/call-hierarchy fallback for languages
       without a grammar (D14). *Check:* a file in a ninth language opens as a graph.
 - [ ] Automatic layout and drawing (D12). *Check:* a 10-box test function draws without overlaps.
@@ -68,7 +68,7 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 
 ### Step 6: later
 - [ ] Hand-placed box positions in a hidden file (D12).
-- [ ] Tables for more languages; grammars downloaded on first use (D14).
+- [ ] Tables for more languages (Bash, Lua, Haskell next); grammars downloaded on first use (D14).
 - [ ] Changing the order by dragging a box's number (D11).
 - [ ] An audio engine (notes in `opaque/docs/`).
 - [ ] A visual engine, with TouchDesigner as the reference.
