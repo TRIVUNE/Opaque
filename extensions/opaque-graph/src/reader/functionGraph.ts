@@ -5,10 +5,11 @@
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { Box, Branch, Cord, Graph } from '../graph.ts';
 import type { LanguageTable } from '../languages.ts';
+import { type BindingParts, bindingForm } from './bindings.ts';
 import { callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.ts';
 import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, isBranchClause } from './control.ts';
-import { collectLooseParameters, collectParameterNames, findParameterList, functionName, isValueDefinition, looseParameterNodes } from './names.ts';
-import { collectStatements, firstLineText, functionBody, headerlessStatements, isFunction, namedChildren, pushUnique } from './tree.ts';
+import { collectLooseParameters, collectParameterNames, findParameterList, functionName, graphName, isValueDefinition, looseParameterNodes } from './names.ts';
+import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, namedChildren, pushUnique } from './tree.ts';
 import { collectOutlets, collectPropertyWriteInlets, collectReadInlets } from './writes.ts';
 
 export function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number): Graph | undefined {
@@ -16,7 +17,49 @@ export function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: 
 	if (functions.length === 0) {
 		return undefined;
 	}
-	return buildFunctionGraph(selectFunction(functions, offset, table), table, []);
+	let fn = selectFunction(functions, offset, table);
+	// The graph of a curried function starts at its outermost function.
+	for (let outer = curriedOuter(fn, table); outer; outer = curriedOuter(fn, table)) {
+		fn = outer;
+	}
+	return { ...buildFunctionGraph(fn, table, []), name: graphName(fn, table) };
+}
+
+/** The statements of a function: its body's, else the children after its header. */
+function functionStatements(fn: TreeSitter.Node, body: TreeSitter.Node | null, parameterList: TreeSitter.Node | undefined, table: LanguageTable): TreeSitter.Node[] {
+	const form = formFunction(fn, table);
+	if (form) {
+		return form.statements;
+	}
+	// A body field that repeats holds the statements themselves (GAP).
+	const bodyField = fn.childrenForFieldName(table.body ?? 'body').filter((child): child is TreeSitter.Node => child !== null);
+	return bodyField.length > 1 ? bodyField.filter(statement => !isKeywordLeaf(statement, table)) : body ? collectStatements(body, table) : headerlessStatements(fn, parameterList ? [parameterList] : looseParameterNodes(fn, body, table), table);
+}
+
+/**
+ * The function that is the whole body of `fn`, when that body is an expression and not a block: a curried function
+ * (Nix's m: input: gain: ..., Dhall's \(input) -> \(gain) -> ...) is one graph with the parameters of all of them.
+ */
+function curriedInner(fn: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | undefined {
+	const body = functionBody(fn, table);
+	if (body && table.blocks.includes(body.type)) {
+		return undefined;
+	}
+	const statements = functionStatements(fn, body, findParameterList(fn, body, table), table);
+	let inner: TreeSitter.Node | undefined = statements.length === 1 ? statements[0] : undefined;
+	while (inner && !isFunction(inner, table)) {
+		inner = inner.namedChildCount === 1 ? namedChildren(inner)[0] : undefined;
+	}
+	return inner && functionName(inner, table) === '(anonymous)' ? inner : undefined;
+}
+
+/** The function whose whole body is `fn`, when `fn` is the inner part of a curried function. */
+function curriedOuter(fn: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | undefined {
+	let parent = fn.parent;
+	while (parent && !isFunction(parent, table) && parent.namedChildCount === 1) {
+		parent = parent.parent;
+	}
+	return parent && isFunction(parent, table) && curriedInner(parent, table)?.id === fn.id ? parent : undefined;
 }
 
 /** Builds the graph of one function: box 0 holds its parameters and captured variables, then its statements. */
@@ -25,6 +68,19 @@ function buildFunctionGraph(fn: TreeSitter.Node, table: LanguageTable, captured:
 	const parameterList = findParameterList(fn, body, table);
 	const parameter = parameterList ? undefined : fn.childForFieldName('parameter');
 	const parameters = parameterList ? collectParameterNames(parameterList, table) : collectLooseParameters(fn, body, table);
+	let statements = functionStatements(fn, body, parameterList, table);
+	for (let inner = curriedInner(fn, table); inner; inner = curriedInner(inner, table)) {
+		const innerBody = functionBody(inner, table);
+		const innerList = findParameterList(inner, innerBody, table);
+		parameters.push(...(innerList ? collectParameterNames(innerList, table) : collectLooseParameters(inner, innerBody, table)));
+		statements = functionStatements(inner, innerBody, innerList, table);
+	}
+	// A first statement that unpacks the argument array is the parameter list (Perl's my ($input, $gain) = @_).
+	const unpacking = !parameterList && parameters.length === 0 && statements[0] && collectIdentifiers(statements[0], table).some(identifier => identifier.text === table.parameterArray);
+	if (unpacking) {
+		parameters.push(...collectOutlets(statements[0], table));
+		statements = statements.slice(1);
+	}
 	// A method receiver written before the name (Go's (m *M)) is an input like self.
 	const receiver = fn.childForFieldName('receiver');
 	const outlets = receiver && receiver.id !== parameterList?.id && table.parameterLists.includes(receiver.type)
@@ -42,9 +98,6 @@ function buildFunctionGraph(fn: TreeSitter.Node, table: LanguageTable, captured:
 	}];
 	const known = new Set(boxes[0].outlets);
 
-	// A body field that repeats holds the statements themselves (GAP).
-	const bodyField = fn.childrenForFieldName(table.body ?? 'body').filter((child): child is TreeSitter.Node => child !== null);
-	const statements = bodyField.length > 1 ? bodyField : body ? collectStatements(body, table) : headerlessStatements(fn, parameterList ? [parameterList] : looseParameterNodes(fn, body, table));
 	// A where beside the body (Haskell) defines names the body reads, so its box comes first.
 	const wheres = namedChildren(fn).filter(child => table.bindings?.includes(child.type));
 	boxes.push(...readStatements(wheres.concat(statements.filter(statement => !wheres.includes(statement))), table, known, false));
@@ -61,15 +114,14 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 	const boxes: Box[] = [];
 	const queue = statements.slice();
 	for (let statement = queue.shift(); statement; statement = queue.shift()) {
-		const parts = table.bindings?.includes(statement.type) ? bindingParts(statement, table) : undefined;
-		if (parts) {
-			const box = readBindingBox(boxes.length + 1, statement, parts.bindings, table, known);
+		const binding = bindingForm(statement, table);
+		if (binding) {
+			const { form, parts } = binding;
+			const box = readBindingBox(boxes.length + 1, form, parts, table, known);
 			boxes.push(box);
 			box.outlets.forEach(name => known.add(name));
 			// The value of a let ... in follows its bindings, as the next statement.
-			if (parts.body) {
-				queue.unshift(parts.body);
-			}
+			queue.unshift(...(parts.body ?? []).flatMap(body => collectStatements(body, table)));
 			continue;
 		}
 
@@ -140,7 +192,7 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 		}
 
 		if (!value) {
-			const inlets = collectExpressionInlets(statement, table, known, calls.roots);
+			const inlets = collectExpressionInlets(statement, table, known, calls);
 			propertyInlets.forEach(name => pushUnique(inlets, name));
 			freeFunctionResults.forEach(name => pushUnique(inlets, name));
 			boxes.push({
@@ -165,27 +217,21 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 	return boxes;
 }
 
-/**
- * A binding form's definitions, and the expression it gives (the in of let ... in; none for a where).
- * Undefined when it holds no definition node: then it is one declaration (MoonBit's let x = v), read as a write.
- */
-function bindingParts(form: TreeSitter.Node, table: LanguageTable): { bindings: TreeSitter.Node[]; body?: TreeSitter.Node } | undefined {
-	// A named function or a write that is not itself a binding form; a lambda value (let f = fn(x) ...) defines nothing.
-	const isDefinition = (node: TreeSitter.Node) => isFunction(node, table)
-		? functionName(node, table) !== '(anonymous)'
-		: !table.bindings?.includes(node.type) && table.writes.some(write => write.type === node.type);
-	const children = namedChildren(form).filter(child => !child.type.includes('comment'));
-	const last = children[children.length - 1];
-	const body = form.childForFieldName('body') ?? (children.length > 1 && !isDefinition(last) ? last : undefined);
-	const bindings = children.filter(child => child.id !== body?.id);
-	return bindings.some(isDefinition) ? { bindings, body } : undefined;
-}
-
 /** The box of a binding form (D20): its definitions are its inner graph, the names they define are its outlets, what they read from outside its inlets. */
-function readBindingBox(id: number, form: TreeSitter.Node, bindings: TreeSitter.Node[], table: LanguageTable, known: Set<string>): Box {
+function readBindingBox(id: number, form: TreeSitter.Node, { bindings, outputs }: BindingParts, table: LanguageTable, known: Set<string>): Box {
 	const branch = readBranch({ name: form.type, node: form, statements: bindings }, table, known, []);
 	const outlets: string[] = [];
-	for (const binding of bindings) {
+	// The last box of each value gives the names it is bound to.
+	const valueBoxes = branch.graph.boxes;
+	for (const { value, names } of outputs ?? []) {
+		const last = valueBoxes.findLast(box => box.id > 0 && value.startIndex <= box.start && box.end <= value.endIndex) ?? valueBoxes[0];
+		names.forEach(name => {
+			pushUnique(last.outlets, name);
+			pushUnique(outlets, name);
+		});
+	}
+	branch.graph.cords = collectCords(valueBoxes);
+	for (const binding of outputs ? [] : bindings) {
 		const names = isFunction(binding, table) ? [functionName(binding, table)] : collectOutlets(binding, table);
 		names.forEach(name => pushUnique(outlets, name));
 	}
@@ -284,7 +330,8 @@ function readFunctionBox(id: number, fn: TreeSitter.Node, table: LanguageTable, 
 }
 
 function collectCapturedInlets(fn: TreeSitter.Node, table: LanguageTable, known: Set<string>, parameters: TreeSitter.Node | undefined): string[] {
-	return collectReadInlets(fn, table, known, node => node.id === parameters?.id);
+	// What a function inside it captures, it captures too (Nix's acc: s: acc + s * gain).
+	return collectReadInlets(fn, table, known, node => node.id === parameters?.id, true);
 }
 
 function collectCords(boxes: Box[]): Cord[] {

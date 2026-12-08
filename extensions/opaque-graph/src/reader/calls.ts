@@ -4,7 +4,7 @@
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { LanguageTable } from '../languages.ts';
-import { firstLineText, forEachNode, isFunction, namedChildren, pushUnique } from './tree.ts';
+import { firstLineText, forEachNode, formHead, formRole, isFunction, isKeywordLeaf, namedChildren, pushUnique } from './tree.ts';
 import { collectReadInlets, collectWriteTargets } from './writes.ts';
 
 // Fields of a callee that hold the receiver of a method call.
@@ -30,7 +30,7 @@ interface Component {
 export function collectCalls(statement: TreeSitter.Node, table: LanguageTable): CallTrees {
 	const calls: TreeSitter.Node[] = [];
 	forEachNode(statement, table, node => {
-		if (table.calls.includes(node.type)) {
+		if (table.calls.includes(node.type) && !isOperatorCall(node, table) && !STRUCTURE_ROLES.has(formRole(node, table) ?? '')) {
 			calls.push(node);
 		}
 	});
@@ -80,6 +80,12 @@ export function collectCalls(statement: TreeSitter.Node, table: LanguageTable): 
 	};
 	roots.forEach(flatten);
 	return { order, roots, boxed: new Set(boxed.map(call => call.id)) };
+}
+
+/** An operator written as a method call (Crystal's s * gain calls *): an expression, not a box. */
+function isOperatorCall(call: TreeSitter.Node, table: LanguageTable): boolean {
+	const callee = callCallee(call, table);
+	return callee !== undefined && callee.namedChildCount === 0 && /^[^\w$@'"]+$/.test(callee.text);
 }
 
 /** Collects the function nodes a statement holds, without descending into each function's own body. */
@@ -135,7 +141,7 @@ function hasNamedLeafOutside(node: TreeSitter.Node, excluded: Set<number>, table
 	}
 	const children = namedChildren(node);
 	if (children.length === 0) {
-		return true;
+		return !isKeywordLeaf(node, table);
 	}
 	for (const child of children) {
 		if (isFunction(child, table)) {
@@ -171,8 +177,12 @@ export function callCallee(call: TreeSitter.Node, table: LanguageTable): TreeSit
 			return fallback;
 		}
 	}
-	return undefined;
+	// A form calls its head: (f y).
+	return formHead(call, table);
 }
+
+// Form roles that are structure (a function, a binding, a loop, a branch), never a call box.
+const STRUCTURE_ROLES = new Set(['function', 'lambda', 'binding', 'loop', 'when', 'if']);
 
 /** The variable at the root of a callee's receiver chain, e.g. cart for cart.items.push. */
 export function callReceiverRoot(call: TreeSitter.Node, table: LanguageTable): string | undefined {
@@ -218,9 +228,9 @@ export function collectCallInlets(call: CallTree, table: LanguageTable, known: S
 	return inlets;
 }
 
-export function collectExpressionInlets(statement: TreeSitter.Node, table: LanguageTable, known: Set<string>, roots: CallTree[]): string[] {
-	const inlets = collectReadInlets(statement, table, known, node => table.calls.includes(node.type));
-	for (const root of roots) {
+export function collectExpressionInlets(statement: TreeSitter.Node, table: LanguageTable, known: Set<string>, calls: CallTrees): string[] {
+	const inlets = collectReadInlets(statement, table, known, node => calls.boxed.has(node.id));
+	for (const root of calls.roots) {
 		pushUnique(inlets, firstLineText(root.node));
 	}
 	return inlets;

@@ -12,8 +12,8 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 
 | language | name | params | local | loop | property | exit | lambda | binding | result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ada | (anonymous) | ok | ok | ok | ok | ok | n/a | ok | ok |
-| agda | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | n/a | MISSING (reads) | MISSING (writes) | MISSING (reads) |
+| ada | Mix | ok | ok | ok | ok | ok | n/a | ok | ok |
+| agda | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | amber | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | apex | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | arduino | mix | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -23,37 +23,37 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | batch | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | MISSING (no graph) | n/a | MISSING (no graph) | MISSING (no graph) |
 | c-sharp | Mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | c | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
-| c3 | (anonymous) | ok | ok | ok | ok | ok | n/a | ok | ok |
+| c3 | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | cairo | mix | ok | ok | MISSING (kind, reads) | ok | ok | n/a | ok | ok |
 | chuck | mix | MISSING (writes) | ok | MISSING (kind, reads) | MISSING (writes) | ok | n/a | ok | ok |
 | circom | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
-| clarity | (anonymous) | ok | ok | ok | n/a | n/a | n/a | ok | ok |
-| clojure | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
+| clarity | mix | ok | ok | ok | n/a | n/a | n/a | ok | ok |
+| clojure | mix | ok | ok | ok | ok | n/a | ok | ok | ok |
 | cmake | (anonymous) | MISSING (writes) | ok | MISSING (reads) | n/a | ok | n/a | ok | MISSING (reads) |
-| commonlisp | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | MISSING (writes) | MISSING (kind, exits) | MISSING (reads) | MISSING (writes) | MISSING (reads) |
+| commonlisp | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | cpp | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| crystal | mix | ok | ok | MISSING (reads) | MISSING (writes) | MISSING (kind, exits) | ok | ok | ok |
+| crystal | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | cuda | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| cython | (anonymous) | ok | ok | ok | ok | ok | ok | ok | ok |
-| d | mix | ok | ok | ok | ok | ok | ok | ok | MISSING (reads) |
-| dart | (anonymous) | MISSING (writes) | ok | MISSING (reads) | ok | ok | MISSING (reads) | ok | ok |
-| dhall | (anonymous) | MISSING (writes) | ok | MISSING (reads) | n/a | n/a | MISSING (reads) | MISSING (writes) | MISSING (reads) |
-| eiffel | (anonymous) | ok | MISSING (writes) | MISSING (kind, reads, writes) | MISSING (writes) | n/a | n/a | MISSING (writes) | MISSING (reads) |
-| elisp | mix | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | MISSING (writes) | n/a | MISSING (kind, reads) | MISSING (writes) | MISSING (reads) |
+| cython | mix | ok | ok | ok | ok | ok | ok | ok | ok |
+| d | mix | ok | ok | ok | ok | ok | ok | ok | ok |
+| dart | mix | ok | ok | ok | ok | ok | ok | ok | ok |
+| dhall | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
+| eiffel | mix | ok | ok | MISSING (kind, reads) | ok | n/a | n/a | ok | MISSING (reads) |
+| elisp | mix | ok | ok | ok | ok | n/a | ok | ok | ok |
 | elixir | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | n/a | MISSING (kind, reads) | MISSING (writes) | MISSING (reads) |
 | elm | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
-| elvish | (anonymous) | ok | ok | ok | n/a | ok | ok | ok | ok |
+| elvish | mix | ok | ok | ok | n/a | ok | ok | ok | ok |
 | enforce | Mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | erlang | mix | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | n/a | MISSING (reads) | MISSING (writes) | MISSING (reads) |
 | faust | mix | ok | ok | n/a | n/a | n/a | ok | ok | MISSING (reads) |
-| fennel | mix | MISSING (writes) | ok | MISSING (kind, reads) | MISSING (writes) | n/a | MISSING (reads) | MISSING (writes) | MISSING (reads) |
-| fish | mix | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | ok | n/a | MISSING (writes) | MISSING (reads) |
+| fennel | mix | ok | ok | ok | ok | n/a | ok | ok | MISSING (reads) |
+| fish | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | forth | NO GRAPH | MISSING (no graph) | n/a | MISSING (no graph) | n/a | MISSING (no graph) | n/a | n/a | n/a |
-| fortran | (anonymous) | ok | ok | ok | ok | ok | n/a | ok | ok |
+| fortran | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | freebasic | Mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | fsharp | sum | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | MISSING (writes) | n/a | MISSING (kind, reads) | MISSING (writes) | MISSING (reads) |
 | func | mix | ok | ok | MISSING (writes) | n/a | ok | n/a | ok | ok |
-| gap | (anonymous) | ok | ok | ok | ok | ok | ok | ok | MISSING (reads) |
+| gap | Mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | gdscript | mix | ok | ok | ok | ok | ok | ok | MISSING (writes) | MISSING (reads) |
 | gdshader | mix | ok | ok | MISSING (kind) | ok | ok | n/a | ok | ok |
 | gleam | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
@@ -62,74 +62,74 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | glsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | go | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | gren | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
-| groovy | (anonymous) | MISSING (writes) | ok | MISSING (kind, reads) | MISSING (writes) | MISSING (kind, exits) | MISSING (reads) | ok | ok |
+| groovy | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | hack | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | hare | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | haskell-literate | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
 | haskell | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | haxe | mix | ok | ok | n/a | MISSING (writes) | MISSING (exits) | n/a | ok | ok |
 | hlsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
-| idris | mix | ok | MISSING (writes) | ok | n/a | n/a | MISSING (kind) | ok | ok |
+| idris | mix | ok | MISSING (writes) | ok | n/a | n/a | ok | ok | ok |
 | ispc | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
-| janet-simple | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
+| janet-simple | mix | ok | ok | ok | ok | n/a | ok | ok | ok |
 | java | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | javascript | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| jq | (anonymous) | MISSING (writes) | ok | MISSING (reads) | n/a | n/a | MISSING (reads) | MISSING (writes) | MISSING (reads) |
+| jq | mix | ok | ok | MISSING (reads) | n/a | n/a | ok | MISSING (writes) | MISSING (reads) |
 | jsonnet | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
-| julia | (anonymous) | ok | ok | ok | ok | ok | ok | ok | ok |
-| kcl | (anonymous) | ok | ok | ok | n/a | n/a | ok | ok | ok |
+| julia | mix | ok | ok | ok | ok | ok | ok | ok | ok |
+| kcl | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | koka | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
-| kotlin | mix | ok | ok | ok | MISSING (writes) | ok | ok | ok | ok |
-| koto | (anonymous) | ok | ok | ok | ok | ok | ok | ok | ok |
+| kotlin | mix | ok | ok | ok | ok | ok | ok | ok | ok |
+| koto | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | leo | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
-| llvm | (anonymous) | ok | ok | n/a | n/a | n/a | n/a | ok | ok |
+| llvm | @mix | ok | ok | n/a | n/a | n/a | n/a | ok | ok |
 | lua | Mixer:mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| luau | Mixer:mix | ok | ok | ok | MISSING (writes) | ok | ok | ok | ok |
+| luau | Mixer:mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | matlab | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | mojo | mix | ok | ok | ok | n/a | ok | ok | ok | ok |
-| moonbit | (anonymous) | ok | ok | ok | ok | ok | ok | ok | ok |
+| moonbit | Mixer::mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | move | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| nickel | (anonymous) | MISSING (writes) | ok | MISSING (reads) | n/a | n/a | MISSING (reads) | ok | MISSING (reads) |
-| nix | (anonymous) | MISSING (writes) | ok | MISSING (kind, reads) | MISSING (writes) | MISSING (kind, exits) | MISSING (reads) | ok | ok |
+| nickel | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
+| nix | mix | ok | ok | MISSING (kind) | MISSING (writes) | MISSING (kind, exits) | ok | ok | ok |
 | nqc | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | nu | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | MISSING (kind, reads) | MISSING (writes) | MISSING (reads) |
 | objc | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | ocaml | mix | ok | ok | ok | ok | n/a | ok | ok | ok |
-| odin | (anonymous) | ok | ok | ok | ok | ok | n/a | ok | ok |
+| odin | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | opencl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
-| openscad | mix | ok | ok | MISSING (writes) | n/a | n/a | ok | ok | MISSING (reads) |
-| pascal | (anonymous) | ok | ok | ok | ok | MISSING (exits) | ok | ok | MISSING (reads) |
-| perl | mix | MISSING (writes) | ok | MISSING (reads) | ok | ok | MISSING (reads) | ok | ok |
+| openscad | mix | ok | ok | ok | n/a | n/a | ok | ok | MISSING (reads) |
+| pascal | TMixer.Mix | ok | ok | ok | ok | MISSING (exits) | ok | ok | ok |
+| perl | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | php-only | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | php | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | picat | mix | ok | ok | MISSING (kind) | n/a | n/a | MISSING (kind) | ok | MISSING (reads) |
-| pkl | (anonymous) | ok | ok | ok | n/a | n/a | ok | ok | MISSING (reads) |
+| pkl | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | pony | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | powershell | Mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| purescript | mix | ok | ok | ok | n/a | n/a | MISSING (kind) | ok | ok |
+| purescript | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | python | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | qmljs | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| quint | mix | ok | ok | ok | n/a | n/a | ok | ok | MISSING (reads) |
+| quint | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | r | function | ok | ok | ok | ok | ok | ok | ok | ok |
-| racket | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
-| rescript | (anonymous) | ok | ok | ok | ok | n/a | ok | ok | ok |
+| racket | mix | ok | ok | MISSING (reads) | n/a | n/a | ok | ok | ok |
+| rescript | mix | ok | ok | ok | ok | n/a | ok | ok | ok |
 | ripple | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| roc | (anonymous) | ok | ok | ok | n/a | n/a | ok | ok | ok |
+| roc | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | ruby | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | rust | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | scala | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| scheme | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
+| scheme | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | slang | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| sml | (anonymous) | MISSING (writes) | ok | MISSING (reads) | n/a | n/a | MISSING (reads) | ok | MISSING (reads) |
+| sml | mix | MISSING (writes) | ok | MISSING (reads) | n/a | n/a | MISSING (reads) | ok | MISSING (reads) |
 | snakemake | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| snl | (anonymous) | MISSING (writes) | ok | MISSING (reads) | n/a | ok | n/a | ok | ok |
+| snl | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | solidity | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | sourcepawn | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | spade | mix | ok | ok | n/a | n/a | n/a | n/a | ok | ok |
 | squirrel | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | starlark | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | sway | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
-| swift | mix | ok | ok | ok | MISSING (writes) | ok | ok | ok | ok |
+| swift | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | systemtap | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | systemverilog | mix | ok | ok | MISSING (kind, reads) | MISSING (writes) | MISSING (kind, exits) | n/a | ok | MISSING (reads) |
 | tact | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
@@ -141,13 +141,13 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | typescript | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | unison | mix | ok | ok | ok | n/a | n/a | ok | ok | MISSING (reads) |
 | v | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| vhdl | (anonymous) | MISSING (writes) | ok | MISSING (kind, reads) | n/a | MISSING (kind, exits) | n/a | ok | MISSING (reads) |
-| vim | (anonymous) | ok | ok | MISSING (reads) | ok | ok | MISSING (reads) | ok | ok |
-| wast | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
-| wat | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
-| wesl | (anonymous) | ok | ok | ok | ok | ok | n/a | ok | ok |
+| vhdl | mix | ok | ok | MISSING (reads) | n/a | ok | n/a | ok | ok |
+| vim | Mixer.Mix | ok | ok | MISSING (reads) | ok | ok | MISSING (reads) | ok | ok |
+| wast | $mix | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
+| wat | $mix | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
+| wesl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | wgsl-bevy | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | wgsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | zig | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
-| zsh | mix | MISSING (writes) | ok | MISSING (kind, reads) | n/a | MISSING (exits) | n/a | ok | MISSING (reads) |
-| **ok / MISSING / n/a** | | 105 / 33 / 0 | 117 / 20 / 1 | 91 / 43 / 4 | 68 / 16 / 54 | 85 / 15 / 38 | 61 / 28 / 49 | 114 / 23 / 1 | 98 / 39 / 1 |
+| zsh | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
+| **ok / MISSING / n/a** | | 124 / 14 / 0 | 126 / 11 / 1 | 108 / 26 / 4 | 79 / 5 / 54 | 90 / 10 / 38 | 78 / 11 / 49 | 125 / 12 / 1 | 115 / 22 / 1 |

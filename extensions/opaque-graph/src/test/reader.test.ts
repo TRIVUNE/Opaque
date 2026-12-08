@@ -149,7 +149,9 @@ test('reads the same graph from Lua and Haskell', async () => {
   local sum = total(items, 0.2)
   return render(sum)
 end`;
-	const haskellSource = `checkout cartId = do
+	// Offset 0 is on the signature, whose function type must not be taken for the function.
+	const haskellSource = `checkout :: Int -> IO ()
+checkout cartId = do
   let items = loadItems cartId
   let sum = total items 0.2
   render sum`;
@@ -1087,4 +1089,10 @@ test('puts a nested function declaration in its own box before its call', async 
 		],
 		cords: [{ from: 1, to: 2, name: 'g' }],
 	});
+});
+
+test('loads a grammar after a failed load of it', async () => {
+	// Zig is only in the grammars folder, so the first load fails; the second must not get the cached failure.
+	await assert.rejects(loadLanguage([vsCodeWasmDir], 'zig'));
+	assert.ok(await loadLanguage(wasmDirs, 'zig'));
 });

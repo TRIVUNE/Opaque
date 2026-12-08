@@ -4,13 +4,22 @@
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { LanguageTable } from '../languages.ts';
-import { firstNamingChild, forEachNode, isFunction, namedChildren, pushUnique } from './tree.ts';
+import { firstNamingChild, forEachNode, formArguments, formRole, isFunction, namedChildren, pushUnique } from './tree.ts';
 
 // Fields that hold a property name on a write target, not a variable that is written.
-const PROPERTY_FIELDS = ['property', 'attribute', 'field', 'name'];
+const PROPERTY_FIELDS = ['property', 'attribute', 'field', 'name', 'member'];
+
+// Node types that hold a property name after an object.
+const PROPERTY_TYPES = /(^|_)(navigation_suffix|selector)$/;
+
+// Keywords that name the object a method runs on.
+const OBJECT_KEYWORD = /^(this|self|Self|me|Me)$/;
+
+// Node types of a variable that belongs to the object (Ruby's @x and @@x).
+const INSTANCE_VARIABLE = /(^|_)(instance|class)_var(iable)?$/;
 
 // Fields that hold the target of a write, most specific first, for write entries that name no field.
-const TARGET_FIELDS = ['left', 'lhs', 'target', 'name', 'pattern', 'pat', 'declarator', 'variable', 'var_name', 'attrpath'];
+const TARGET_FIELDS = ['left', 'lhs', 'target', 'name', 'pattern', 'pat', 'declarator', 'variable', 'variables', 'var_name', 'attrpath'];
 
 /**
  * The targets of a write: the children in the table's field, or else its children of that node type (grammars without fields).
@@ -45,10 +54,20 @@ export function collectOutlets(statement: TreeSitter.Node, table: LanguageTable)
 	return outlets;
 }
 
+/** The names one write node writes itself, not those of the writes inside it. */
+export function collectOwnWriteNames(node: TreeSitter.Node, table: LanguageTable): string[] {
+	const names: string[] = [];
+	for (const target of nodeWriteTargets(node, table)) {
+		writeTargetIdentifiers(target, table).forEach(identifier => pushUnique(names, identifier.text));
+	}
+	return names;
+}
+
 export function collectPropertyWriteInlets(statement: TreeSitter.Node, table: LanguageTable): string[] {
 	const inlets: string[] = [];
 	for (const target of collectWriteTargets(statement, table)) {
-		if (!isPropertyTarget(target, table)) {
+		// An instance variable (Ruby's @x) is a property of self: writing it changes the object, as this.x = v does.
+		if (!isPropertyTarget(target, table) && !INSTANCE_VARIABLE.test(target.type)) {
 			continue;
 		}
 		const root = collectTargetIdentifiers(target, table)[0];
@@ -60,7 +79,16 @@ export function collectPropertyWriteInlets(statement: TreeSitter.Node, table: La
 }
 
 function writeTargetIdentifiers(target: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
+	// A target that starts with a this or self keyword token (Groovy's this.last) changes that object.
+	const first = target.child(0);
+	if (first && !first.isNamed && target.childCount > 1 && OBJECT_KEYWORD.test(first.text)) {
+		return [first];
+	}
 	const identifiers = collectTargetIdentifiers(target, table);
+	// A form's target can be a plain word (Fish's set sum).
+	if (identifiers.length === 0 && formRole(target.parent ?? target, table) && /^[A-Za-z_]\w*$/.test(target.text)) {
+		return [target];
+	}
 	if (!isPropertyTarget(target, table)) {
 		return identifiers;
 	}
@@ -69,15 +97,23 @@ function writeTargetIdentifiers(target: TreeSitter.Node, table: LanguageTable): 
 	return identifiers.length === 0 && root && root.childCount === 0 && /^\w+$/.test(root.text) ? [root] : identifiers.slice(0, 1);
 }
 
+/**
+ * Whether a target's child names a property: a leaf in a property field after the object (not Luau's name: self.last),
+ * or a suffix or selector (Kotlin's navigation_suffix .last).
+ */
+function isPropertyName(target: TreeSitter.Node, index: number): boolean {
+	const child = target.namedChild(index);
+	const field = target.fieldNameForNamedChild(index);
+	// A property follows its object: Move's module_access > member: sum alone is a variable.
+	return child !== null && index > 0 && ((field !== null && PROPERTY_FIELDS.includes(field) && child.namedChildCount === 0) || PROPERTY_TYPES.test(child.type));
+}
+
 /** A write target that changes a property of an object rather than a set of variables. */
 function isPropertyTarget(target: TreeSitter.Node, table: LanguageTable): boolean {
 	if (table.identifiers.includes(target.type) || target.type.includes('pattern')) {
 		return false;
 	}
-	return namedChildren(target).some((_child, index) => {
-		const field = target.fieldNameForNamedChild(index);
-		return field !== null && PROPERTY_FIELDS.includes(field);
-	});
+	return namedChildren(target).some((_child, index) => isPropertyName(target, index));
 }
 
 /** Notably identifiers of a write target, skipping property names under a property field. */
@@ -87,8 +123,7 @@ function collectTargetIdentifiers(node: TreeSitter.Node, table: LanguageTable): 
 		identifiers.push(node);
 	}
 	namedChildren(node).forEach((child, index) => {
-		const field = node.fieldNameForNamedChild(index);
-		if (field !== null && PROPERTY_FIELDS.includes(field)) {
+		if (isPropertyName(node, index)) {
 			return;
 		}
 		identifiers.push(...collectTargetIdentifiers(child, table));
@@ -103,7 +138,15 @@ export function collectWriteTargets(statement: TreeSitter.Node, table: LanguageT
 }
 
 /** The targets a node writes: by its table entries, else by an assignment operator between two operands. */
-function nodeWriteTargets(node: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
+export function nodeWriteTargets(node: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
+	const role = formRole(node, table);
+	if (role) {
+		// (setq sum v), (define sum v); a form target writes its object: (setf (slot-value mixer 'last) v) writes mixer.
+		// Options before the target are not it: Fish's set -l sum 0.
+		const target = role === 'write' || role === 'update' || (role === 'function' && !isFunction(node, table)) ? formArguments(node, table).find(argument => !argument.text.startsWith('-')) : undefined;
+		const object = target && table.forms?.lists.includes(target.type) ? formArguments(target, table)[0] : target;
+		return object ? [object] : [];
+	}
 	const writes = table.writes.filter(write => write.type === node.type);
 	if (writes.length > 0) {
 		return writes.flatMap(write => writeTargetNodes(node, write.field, table));
@@ -115,10 +158,10 @@ function nodeWriteTargets(node: TreeSitter.Node, table: LanguageTable): TreeSitt
 	return operands.length === 2 && operator && ASSIGNMENT_OPERATOR.test(operator.text) && !tested ? [operands[0]] : [];
 }
 
-function collectWrittenIdentifiers(node: TreeSitter.Node, table: LanguageTable): Set<number> {
+export function collectWrittenIdentifiers(node: TreeSitter.Node, table: LanguageTable): Set<number> {
 	const written = new Set<number>();
 	forEachNode(node, table, current => {
-		if (table.readWrites?.includes(current.type) || hasCompoundOperator(current)) {
+		if (table.readWrites?.includes(current.type) || hasCompoundOperator(current) || formRole(current, table) === 'update') {
 			return;
 		}
 		for (const target of nodeWriteTargets(current, table)) {

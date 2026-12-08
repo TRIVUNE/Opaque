@@ -12,7 +12,7 @@ import { loadLanguage } from '../reader.ts';
 const wasmDirs = [path.resolve('node_modules/@vscode/tree-sitter-wasm/wasm'), path.resolve('extensions/opaque-graph/grammars')];
 
 /** Programming languages whose tiny function the guessed table does not read yet. */
-const noGraphYet = ['elixir', 'nix', 'racket', 'scheme'];
+const noGraphYet = ['elixir', 'nix'];
 
 test('every grammar in grammars.json loads and reads a function without throwing', () => {
 	// Its own process: V8 flags cannot change once this one has started (see readAllGrammars.ts).

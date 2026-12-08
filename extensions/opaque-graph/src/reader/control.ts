@@ -5,12 +5,15 @@
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { Box, ExitKind } from '../graph.ts';
 import type { LanguageTable } from '../languages.ts';
-import { collectIdentifiers, collectStatements, isFunction, namedChildren, pushUnique } from './tree.ts';
+import { collectIdentifiers, collectStatements, formArguments, formRole, isFunction, namedChildren, pushUnique } from './tree.ts';
 import { callCallee } from './calls.ts';
-import { collectReadInlets } from './writes.ts';
+import { collectReadInlets, collectWrittenIdentifiers } from './writes.ts';
 
 // Node type names of statements that hold branches, matched generically in every language.
-const CONTROL_TYPES = /(^|_)(if|unless|for|foreach|while|until|do|loop|repeat|switch|match|case|select|try|begin|conditional|condition)(_|$)/;
+const CONTROL_TYPES = /(^|_)(if|unless|for|foreach|each|while|until|do|loop|repeat|switch|match|case|select|try|begin|conditional|condition)(_|$)/;
+
+// Form roles that hold branches.
+const CONTROL_ROLES = new Set(['loop', 'when', 'if']);
 
 // Node type names of statements that leave the current place early.
 const EXIT_TYPES = /^(return|throw|raise|break|continue|next)(_statement|_expression)?$/;
@@ -35,7 +38,10 @@ const CLAUSE_VARIABLE_FIELDS = ['parameter', 'pattern', 'name'];
 const BRANCH_CLAUSE_TYPES = /(^|_)(case|default|when|arm|catch|except|rescue|else|elif)(_|$)|_clause$/;
 
 // Fields that hold a loop's variable names, so those identifiers are not inlets or outlets.
-const LOOP_VARIABLE_FIELDS = ['left', 'pattern', 'name'];
+const LOOP_VARIABLE_FIELDS = ['left', 'pattern', 'name', 'binding'];
+
+// Write node types that declare a new variable rather than assign an existing one.
+const DECLARATION_TYPES = /(^|_)(declaration|declarator|decl)(_|$)/;
 
 // Fields that hold the expression a control statement tests, not a loop variable binding.
 const TESTED_FIELDS = ['condition', 'value'];
@@ -47,6 +53,9 @@ export function controlNode(statement: TreeSitter.Node, table: LanguageTable): T
 	const children = namedChildren(statement);
 	const candidates = children.length === 1 ? [statement, children[0]] : [statement];
 	for (const candidate of candidates) {
+		if (CONTROL_ROLES.has(formRole(candidate, table) ?? '')) {
+			return candidate;
+		}
 		if (CONTROL_TYPES.test(candidate.type) && (containsBranch(candidate, table) || looseStatements(candidate, table).length > 0)) {
 			return candidate;
 		}
@@ -73,7 +82,7 @@ function looseStatements(control: TreeSitter.Node, table: LanguageTable): TreeSi
 }
 
 // Fields of a control node that hold what runs, as opposed to its condition or header.
-const BRANCH_FIELDS = ['consequence', 'alternative', 'body'];
+const BRANCH_FIELDS = ['consequence', 'alternative', 'body', 'then', 'else', 'item'];
 
 /** A single statement without braces in a branch field: if (x) return; or Ruby's return x if y. */
 function isStatementBranch(parent: TreeSitter.Node, index: number, table: LanguageTable): boolean {
@@ -119,6 +128,15 @@ export interface BranchNode {
 }
 
 export function collectBranchNodes(control: TreeSitter.Node, table: LanguageTable): BranchNode[] {
+	// A form: (if condition then else) has a branch per form; a loop or a when has one body after its header.
+	const [, ...rest] = formArguments(control, table);
+	const role = formRole(control, table);
+	if (role === 'if') {
+		return rest.map((branch, index) => ({ name: index === 0 ? 'then' : 'else', node: branch, statements: [branch] }));
+	}
+	if (role && rest.length > 0) {
+		return [{ name: 'body', node: rest[0], statements: rest }];
+	}
 	const branches: BranchNode[] = [];
 	const loose = looseStatements(control, table);
 	if (loose.length > 0) {
@@ -166,6 +184,13 @@ function containsBlock(node: TreeSitter.Node, table: LanguageTable): boolean {
 }
 
 export function collectLoopVariables(control: TreeSitter.Node, table: LanguageTable, excluded: Set<number>): TreeSitter.Node[] {
+	// A loop form's header names its variables, then what it walks: (dolist (s input) ...), (each [_ s (ipairs input)] ...).
+	const role = formRole(control, table);
+	if (role) {
+		const header = role === 'loop' ? formArguments(control, table)[0] : undefined;
+		const parts = header ? (table.identifiers.includes(header.type) || header.namedChildCount <= 1 ? [header] : namedChildren(header).slice(0, -1)) : [];
+		return parts.flatMap(part => part.namedChildCount <= 1 ? collectIdentifiers(part, table) : []);
+	}
 	const variables: TreeSitter.Node[] = [];
 	const visit = (node: TreeSitter.Node, underLoopField: boolean): void => {
 		if (excluded.has(node.id)) {
@@ -173,6 +198,11 @@ export function collectLoopVariables(control: TreeSitter.Node, table: LanguageTa
 		}
 		if (underLoopField && table.identifiers.includes(node.type)) {
 			variables.push(node);
+		}
+		// A declaration in the header (C's for (int i = 0; ...)) lives only inside the control statement.
+		if (DECLARATION_TYPES.test(node.type) && table.writes.some(write => write.type === node.type)) {
+			const declared = collectWrittenIdentifiers(node, table);
+			variables.push(...collectIdentifiers(node, table).filter(identifier => declared.has(identifier.id)));
 		}
 		namedChildren(node).forEach((child, index) => {
 			const field = node.fieldNameForNamedChild(index);
@@ -215,6 +245,9 @@ export function exitKind(statement: TreeSitter.Node, table: LanguageTable): Exit
 	const children = namedChildren(statement);
 	const candidates = children.length === 1 ? [statement, children[0]] : [statement];
 	for (const candidate of candidates) {
+		if (formRole(candidate, table) === 'exit') {
+			return 'return';
+		}
 		const match = EXIT_TYPES.exec(candidate.type);
 		if (match) {
 			return EXIT_KINDS[match[1]];

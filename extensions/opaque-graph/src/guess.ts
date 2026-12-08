@@ -6,11 +6,11 @@ import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { LanguageTable } from './languages.ts';
 
 const functionTypes = /(^|_)(function|method|lambda|closure|defun|procedure|proc|subroutine|subprogram|routine|fn|fun|func|funcdef)(_|$)|^(method|singleton_method|func_literal|arrow_function)$/; // named node types that define a function
-const notFunctionTypes = /call|invocation|param|arg|type|name|static|use_|pointer|default|signature|(function|func|fn|fun|method|lambda|closure|proc|procedure|routine)_body|modifier|left|header|specification|identifier|keyword|argument|result|return|attribute|spec|ref|locals|export|desc|op_|bind|mark|_ty$|pattern|alias|external|internal|kind|qualifier|control|flow|declarator/; // types that look like functions but are not
+const notFunctionTypes = /call|invocation|param|arg|type|name|static|use_|pointer|default|signature|(function|func|fn|fun|method|lambda|closure|proc|procedure|routine)_body|modifier|left|head|specification|identifier|keyword|argument|result|return|attribute|spec|ref|locals|export|desc|op_|bind|mark|_ty$|pattern|alias|external|internal|kind|qualifier|control|flow|declarator/; // types that look like functions but are not
 // Node types that hold a parameter list; a call's argument list never sits in a function's header, so 'arguments' counts too.
 const parameterListTypes = /(^|_)(parameters|params|param_list|parameter_list|parameterlist|parameter_declarations|formal_part|formal_arguments|args|arguments|argument_list|lambda_list|port_list|patterns)$/;
-const parameterTypes = /(^|_)(parameter|param|arg)$/; // node types of one parameter, never a type parameter
-const callTypes = /(^|_)(call|invocation)(_expression)?$/; // node types that call something
+const parameterTypes = /(^|_)(parameter|param|arg)(_decl|_declaration)?$/; // node types of one parameter, never a type parameter
+const callTypes = /(^|_)(call|invocation|apply|application)(_expression|_expr)?$/; // node types that call something, Nix's apply_expression too
 // Node types that write a variable: assignments, declarations and bindings.
 const writeTypes = /assignment$|assignment_expression$|declarator$|(^|_)(assignment|assign|assign_stmt|declaration|decl|definition|binding|bind|valbind|let|var|set|local|dim|mut)(_|$)/;
 // Write-like node types that define something other than a variable, or only part of a write.
@@ -20,10 +20,10 @@ const bindingTypes = /(^|_)(where|binds|let_in)(_|$)|^(let|local)_(expression|ex
 const readWriteTypes = /augmented|operator_assignment|compound/; // write types whose target is also read
 // Node types that hold statements: blocks, bodies, and plural sequences (Crystal's expressions, Elvish's chunk); not block_item_declaration.
 const blockTypes = /(^|_)(block|body|statements|expressions|chunk)$|^(block|body|compound|braced)_|declaration_list/;
-const bodyWrapperTypes = /^statement_list$/; // node types that only wrap the statement list
+const bodyWrapperTypes = /^statement_list$|(^|_)sequence_(expression|expr)$/; // node types that only wrap statements: OCaml's a; b too
 // Node types of variable names, never 'name' (often a type or property name) nor 'word' (any shell argument).
 const identifierCandidates = [
-	'identifier', 'variable_name', 'variable', 'simple_identifier', 'this', 'self', 'instance_variable',
+	'identifier', 'variable_name', 'variable', 'simple_identifier', 'this', 'self', 'instance_variable', 'this_expression', 'self_expression', 'instance_var',
 	'ident', 'id', 'varid', 'vid', 'symbol', 'sym_name', 'value_name', 'loname', 'varname', 'local_var',
 	'lower_case_identifier', 'lowercase_identifier', 'value_identifier', 'variable_identifier', 'regular_identifier', 'mutable_identifier',
 ];
@@ -54,12 +54,12 @@ export function guessTable(language: TreeSitter.Language, grammar: string): Lang
 		functions: named(functionTypes, notFunctionTypes),
 		parameterLists: named(parameterListTypes, /(^|_)(type|attribute)(_|$)/),
 		parameterTypes: named(parameterTypes, /(^|_)type(_|$)/),
-		calls: named(callTypes),
+		calls: named(callTypes, /(^|_)type(_|$)/),
 		callee: 'function',
 		writes: writeNodes.map(type => ({ type })), // the reader finds each target (writes.ts)
 		identifiers: identifierCandidates.filter(type => types.has(type)),
 		bodyWrappers: named(bodyWrapperTypes),
-		blocks: named(blockTypes),
+		blocks: named(blockTypes, /comment/),
 		readWrites: writeNodes.filter(type => readWriteTypes.test(type)),
 		bindings,
 	};

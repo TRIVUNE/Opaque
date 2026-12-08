@@ -26,6 +26,8 @@ export async function loadLanguage(wasmDirs: string[], grammar: string): Promise
 	}
 	const loading = loadGrammar(wasmDirs, grammar);
 	loadedLanguages.set(grammar, loading);
+	// A failed load is not cached, so a grammar fetched later still loads.
+	loading.catch(() => loadedLanguages.delete(grammar));
 	return loading;
 }
 

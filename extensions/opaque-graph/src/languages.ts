@@ -23,6 +23,23 @@ export interface LanguageTable {
 	body?: string;                   // field of a function node that holds its body (default 'body')
 	positionalParameters?: string;   // regex source: when set and there is no parameter list, box 0 outlets are matching identifiers in the body
 	bindings?: string[];             // node types of binding forms (where, let ... in): one box defining names, then the in expression
+	forms?: Forms;                   // Lisp-like languages: what a parenthesized form is, by its first symbol
+	parameterFlags?: string[];       // options of a function header that the parameter names follow (Fish's --argument-names)
+	parameterArray?: string;         // the variable that holds a function's arguments, unpacked by its first statement (Perl's @_)
+}
+
+/**
+ * What a form (head ...) is, by its head: a function (head name params body..., or head (name params...) body...;
+ * without params it is a write), a lambda (head [name] params body...),
+ * a write or an update (head target value...; an update also reads the target), a binding (head bindings body...),
+ * a loop (head header body...), a when (head condition body...), an if (head condition branch...), or an exit.
+ */
+export type FormRole = 'function' | 'lambda' | 'write' | 'update' | 'binding' | 'loop' | 'when' | 'if' | 'exit';
+
+/** The forms of a Lisp-like language: the node types of a list, and the role of each head symbol. */
+export interface Forms {
+	lists: string[];
+	heads: Record<string, FormRole>;
 }
 
 const typescript: LanguageTable = {
@@ -195,17 +212,73 @@ export const languages: Record<string, LanguageTable> = {
 	haskell,
 };
 
+/** The heads of Lisp-like forms, shared by the Lisp dialects whose grammars parse every form as a plain list. */
+const lispHeads: Record<string, FormRole> = {
+	'defn': 'function', 'defn-': 'function', 'defun': 'function', 'defmacro': 'function', 'define': 'function',
+	'fn': 'lambda', 'lambda': 'lambda', 'λ': 'lambda',
+	'def': 'write', 'defvar': 'write', 'defparameter': 'write', 'var': 'write', 'set': 'write', 'set!': 'write', 'setq': 'write', 'setf': 'write', 'reset!': 'write',
+	'incf': 'update', 'decf': 'update', '+=': 'update', '-=': 'update', '*=': 'update', '++': 'update', '--': 'update', 'swap!': 'update', 'put': 'update', 'push': 'update',
+	'let': 'binding', 'let*': 'binding', 'letrec': 'binding', 'letrec*': 'binding', 'let-values': 'binding', 'flet': 'binding', 'labels': 'binding',
+	'dolist': 'loop', 'dotimes': 'loop', 'doseq': 'loop', 'each': 'loop', 'for': 'loop', 'for/fold': 'loop', 'for/list': 'loop', 'for-each': 'loop', 'loop': 'loop', 'while': 'when',
+	'when': 'when', 'unless': 'when', 'if': 'if',
+	'return': 'exit', 'return-from': 'exit',
+};
+
+/** A table correction for a Lisp-like grammar: its list node types are forms, and calls. */
+function lisp(lists: string[], identifiers: string[]): Partial<LanguageTable> {
+	return { forms: { lists, heads: lispHeads }, calls: lists, identifiers };
+}
+
 /**
  * Corrections to a guessed table, keyed by grammar, for grammars whose node type names mislead the guess.
  * Each field replaces the guessed one.
  */
 const guessOverrides: Record<string, Partial<LanguageTable>> = {
+	// Lisp dialects whose grammars parse every form as a list: what a form is comes from its head (see lispHeads).
+	clojure: lisp(['list_lit'], ['sym_name']),
+	scheme: lisp(['list'], ['symbol']),
+	racket: lisp(['list'], ['symbol']),
+	'janet-simple': lisp(['par_tup_lit'], ['sym_lit']),
+	commonlisp: lisp(['list_lit'], ['sym_lit']),
+	// A special_form (let ...) has a keyword head; defun's parameters are a list.
+	elisp: { ...lisp(['list', 'special_form'], ['symbol']), parameterLists: ['list'] },
+	// Fennel's forms have node types of their own; a bound name is a symbol_binding, a.b is a multi_symbol of fragments.
+	fennel: {
+		identifiers: ['symbol', 'symbol_binding', 'symbol_fragment'],
+		writes: [{ type: 'var_form' }, { type: 'set_form' }, { type: 'local_form' }, { type: 'binding_pair' }],
+		bindings: ['let_form'],
+		blocks: ['for_iter_body'],
+		calls: ['list'],
+		callee: 'call',
+	},
+	// A sub takes its parameters by unpacking @_, whose name is _.
+	perl: { parameterArray: '_' },
+	// set [options] name value... is Fish's write.
+	fish: { forms: { lists: ['command'], heads: { set: 'write' } }, parameterFlags: ['--argument-names', '-a'] },
+	// Zsh's grammar is Bash's with other name types; a name inside (( )) is a word.
+	zsh: { ...shellscript, grammar: 'zsh', identifiers: ['variable_name', 'simple_variable_name', 'special_variable_name', 'word'] },
+	// Every name is a qid; the guess knows none of Agda's node types as a variable name.
+	agda: { identifiers: ['qid'] },
+	// A body is the rhs expr { ... }; each local definition holds the expression after it, as let ... in does; a call is an operator_application.
+	quint: { body: 'rhs', blocks: ['braced_and', 'braced_or', 'braced_all', 'braced_any', 'expr'], calls: ['operator_application'], callee: 'operator', bindings: ['local_operator_definition'] },
+	// A name is a label, also a lambda's parameter (\(input : T) -> body); the \ and builtins are not functions.
+	dhall: { functions: ['lambda_expression'], identifiers: ['label'], parameterTypes: ['label'], body: 'expression' },
+	// A call is an applicative, curried through its t1 field.
+	nickel: { calls: ['applicative'], callee: 't1' },
+	// The routine's statements sit in attribute_or_routine > feature_body > effective_routine > internal.
+	eiffel: { functions: ['conversion_procedure'], blocks: ['attribute_or_routine', 'feature_body', 'quantifier_loop_body', 'loop_body'], bodyWrappers: ['effective_routine', 'internal'] },
+	// A closure { ... } is also every body: of a method, a loop, an if.
+	groovy: { blocks: ['switch_block', 'closure'] },
+	// The parameters are a funcdefargs list.
+	jq: { parameterLists: ['funcdefargs'] },
 	// The method is a signature and a function_body side by side; no node holds both.
 	dart: { functions: ['lambda_expression', 'function_expression', 'local_function_declaration', 'function_body'] },
 	// A block literal ^(double x) { ... } is Objective-C's function value.
 	objc: { functions: ['function_definition', 'method_definition', 'block_literal'] },
 	// function_body_declaration holds the name, ports and statements; function_statement is a statement.
 	systemverilog: { functions: ['function_body_declaration', 'task_body_declaration'] },
+	// The parameters sit in an interface_list inside parameter_list_specification.
+	vhdl: { parameterLists: ['interface_list'] },
 };
 
 /** The part of a grammars.json entry that matches a file to its grammar. */
