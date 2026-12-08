@@ -31,7 +31,8 @@ step is done and tested.
 - Ask once per session before opening windows (the dev build of Opaque, worker terminals, other apps); a yes
   covers the session.
 - Reuse before writing: search for an existing helper, service or type first, in VS Code's `src/` too. Add a
-  dependency only when it is really needed. TypeScript's compiler API is already in `extensions/package.json`.
+  dependency only when it is really needed. The graph view reads every language through Tree-sitter
+  (`@vscode/tree-sitter-wasm` is already a dependency); never add a reader that works for one language only.
 
 ## Build and test (Windows)
 - Node.js from `.nvmrc`; pnpm only (version pinned in `package.json`), never npm or yarn. `pnpm install` once.
