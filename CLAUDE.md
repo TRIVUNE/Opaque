@@ -28,7 +28,7 @@ step is done and tested.
   an extension API or a contribution point; if the edit is unavoidable, keep it to a few lines.
 - **Upstream:** remote `upstream` = microsoft/vscode. Take new VS Code releases by merge only.
 - No Microsoft branding, Marketplace or telemetry: Code - OSS is MIT, the Microsoft product around it is not.
-- Only permissive code (MIT, BSD, Apache) enters the repo.
+- Only permissive code (MIT, BSD, Apache, ISC, Unlicense, CC0; user, 2026-12-08) enters the repo.
 - Opaque code here is TypeScript. Throwaway scripts go in the scratchpad, not the repo.
 - Ask once per session before opening windows (the dev build of Opaque, worker terminals, other apps); a yes
   covers the session.
