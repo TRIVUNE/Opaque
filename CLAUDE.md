@@ -2,7 +2,8 @@
 
 Opaque is a **fork of Code - OSS (as Cursor is) that adds a graph view of code**: any function can be seen and
 edited as boxes joined by cords, beside the normal text editor, for any kind of project. The code is the only
-truth; the graph is drawn from it and graph edits are text edits. No audio, video, engine or opx for now
+truth; the graph is drawn from it and graph edits are text edits. The app is named **OPX** (title bar, product
+name; user, 2026-12-08); Opaque is the project. No audio, video, engine or the earlier, separate "opx" idea for now
 (user, 2026-12-08): do not bring them into plans, tasks or reviews. Later: an audio engine (its notes are kept
 in `opaque/docs/`) and a visual engine (reference: TouchDesigner).
 The plan, its decisions (D1–D18) and checkboxes: `opaque/docs/PLAN.md` (the only plan). Tick a box only when the

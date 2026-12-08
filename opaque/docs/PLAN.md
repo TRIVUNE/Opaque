@@ -41,8 +41,8 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 - [x] `.workers/` ignored through `.git/info/exclude` (no change to VS Code's `.gitignore`).
 
 ### Step 2: identity
-- [ ] `product.json` and icons: name Opaque, its own data folder, Open VSX, no Microsoft telemetry. *Check:* the
-      window says Opaque and installs an extension from Open VSX.
+- [ ] `product.json` and icons: name OPX (done 2026-12-09: title bar, welcome page, `OPX.exe`, `.opx` folders; VS Code's own strings that say "VS Code" stay, so its code is not edited), its own data folder, Open VSX, no Microsoft telemetry. *Check:* the
+      window says OPX and installs an extension from Open VSX.
 - [ ] `opaque/OPAQUE_CHANGES.md` lists every change outside `extensions/opaque-*`. *Check:* `git diff upstream-tag --stat`
       outside `extensions/` shows only listed files.
 
