@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "Saved terminal layouts for Opaque.",
+  "type": "object",
+  "required": ["layouts"],
+  "additionalProperties": false,
+  "properties": {
+    "layouts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "tabs"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "description": "The name shown in the layout picker." },
+          "tabs": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/pane" } }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "pane": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Two or more panes side by side or stacked.",
+          "required": ["split", "panes"],
+          "additionalProperties": false,
+          "properties": {
+            "split": { "enum": ["right", "down"] },
+            "panes": { "type": "array", "minItems": 2, "items": { "$ref": "#/definitions/pane" } }
+          }
+        },
+        {
+          "type": "object",
+          "description": "One terminal.",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "cwd": { "type": "string", "minLength": 1, "description": "Working folder, relative to the workspace folder." },
+            "commands": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Lines sent to the shell when the terminal opens (only in a trusted workspace)." }
+          }
+        }
+      ]
+    }
+  }
+}

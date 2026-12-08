@@ -1,0 +1,10 @@
+{
+  "displayName": "Opaque Terminal",
+  "description": "Terminal tabs and split panes in the editor area, a full-window terminal and saved terminal layouts.",
+  "untrustedWorkspaces": "In an untrusted workspace, terminal layouts open without running their startup commands.",
+  "command.toggleFullWindow": "Toggle Full-Window Terminal",
+  "command.splitRight": "Split Terminal Right",
+  "command.splitDown": "Split Terminal Down",
+  "command.openLayout": "Open Terminal Layout",
+  "command.sendToAll": "Send Text to All Terminals"
+}

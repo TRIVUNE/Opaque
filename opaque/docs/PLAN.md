@@ -103,7 +103,7 @@ Each unit ends in its check and its own commit. A and B touch disjoint files and
       edit; formatting and comments stay unchanged.
 
 ### Step 4.b: terminal (user, 2026-12-08)
-- [ ] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's public behaviour only; its binary is not read. *Check:* by hand in the dev build.
+- [x] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's behaviour and a look at its binary's strings (user); nothing copied. Terminals open as editor tabs; Ctrl+Alt+T full window; Ctrl+Shift+D / Ctrl+Shift+E split; layouts in `.opaque/terminals.json`; send text to all terminals; long-command alerts. *Check:* by hand in the dev build (2026-12-08: full window and restore, both splits, a 3-pane layout with `cwd` and commands, send to 6 terminals).
 
 ### Step 6: later
 - [ ] Hand-placed box positions in a hidden file (D12).
