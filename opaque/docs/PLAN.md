@@ -97,9 +97,13 @@ Each unit ends in its check and its own commit. A and B touch disjoint files and
 - [ ] G. Download a grammar that is not in the list: the user picks a grammar repository, Opaque builds or fetches its `.wasm`, checks the licence, keeps it in the extension's storage. *Check:* by hand with a grammar outside the list.
 
 ### Step 5: editing in the graph
+- User, 2026-12-08: the graph is a place to build, not only to look: add boxes (modules), pick an inlet or outlet and drag a cord to another box, and open a box to see the code inside it or the graph of the function it calls, like a node editor (D3, D13).
 - [ ] Connect and disconnect cords; add a box (completion from the workspace's functions); delete a box (D13).
 - [ ] Every graph edit is one undo step in the text editor. *Check:* tests compare text before and after each
       edit; formatting and comments stay unchanged.
+
+### Step 4.b: terminal (user, 2026-12-08)
+- [ ] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's public behaviour only; its binary is not read. *Check:* by hand in the dev build.
 
 ### Step 6: later
 - [ ] Hand-placed box positions in a hidden file (D12).
