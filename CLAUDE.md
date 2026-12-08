@@ -12,6 +12,8 @@ step is done and tested.
 - `opaque/docs/PLAN.md`: the plan. The other files in `opaque/docs/` are kept for the later audio engine: do
   not use them for the graph view.
 - `extensions/opaque-*`: all Opaque features, as built-in extensions (`extensions/opaque-graph` first).
+- `C:\Users\Theodor\Desktop\Inspiration\`: `vscodium-master` (MIT) and `void-main` (Apache 2.0), forks to learn
+  from (Step 2.b). Their code may be taken: keep its headers and list it in `opaque/THIRD_PARTY.md`.
 - Everything else is upstream VS Code. For its layout and coding rules read `.github/copilot-instructions.md`
   before changing `src/`, `build/` or an upstream extension.
 - Skip unless the task needs them: `node_modules/`, `out*/`, `.build/`, `extensions/*/node_modules/`,

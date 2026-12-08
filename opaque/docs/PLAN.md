@@ -43,6 +43,19 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 - [ ] `opaque/OPAQUE_CHANGES.md` lists every change outside `extensions/opaque-*`. *Check:* `git diff upstream-tag --stat`
       outside `extensions/` shows only listed files.
 
+### Step 2.b: learn from VSCodium and Void (user, 2026-12-08)
+Sources: `C:\Users\Theodor\Desktop\Inspiration\vscodium-master` (MIT) and `...\void-main` (Apache 2.0). Both
+licences allow taking code: keep their copyright headers, and list each taken file with its licence in
+`opaque/THIRD_PARTY.md` (Apache 2.0 also needs its NOTICE text kept).
+- [ ] VSCodium: how it builds from a clean VS Code release with patch files instead of merges; its
+      `product.json`, Open VSX and telemetry removal; its release and update scripts. Findings in
+      `opaque/docs/research/VSCODIUM.md`. *Decide:* keep merging upstream, or switch Opaque's VS Code changes to
+      patch files in `opaque/patches/` applied at build time.
+- [ ] Void: how a VS Code fork adds a large feature (its AI chat, inline edit and agent) — which parts are a
+      built-in extension, which change `src/`, and how it keeps up with VS Code. Findings in
+      `opaque/docs/research/VOID.md`. *Decide:* what Opaque takes for the graph view and later features.
+- [ ] Take what the decisions approve, each change checked like any worker change.
+
 ### Step 3: the graph view, read-only (every language, D14; the full reader of old Step 4 moved in here)
 Each box is one worker task, all inside `extensions/opaque-graph/` (no VS Code file changes).
 - [ ] 1. Skeleton: custom editor `opaqueGraph.graph` for any file; Ctrl+Alt+G and an editor-title button swap
