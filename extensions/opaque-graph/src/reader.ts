@@ -15,28 +15,42 @@ let parserInitialization: Promise<void> | undefined;
 const loadedLanguages = new Map<string, Promise<TreeSitter.Language>>();
 
 /**
- * Initializes the Tree-sitter parser once and loads a grammar from `wasmDir`.
+ * Initializes the Tree-sitter parser once and loads a grammar from the first folder in `wasmDirs` that has it.
  * Parser.init and Language.load mutate process-global WASM state, so both are cached by grammar.
  */
-export async function loadLanguage(wasmDir: string, grammar: string): Promise<TreeSitter.Language> {
+export async function loadLanguage(wasmDirs: string[], grammar: string): Promise<TreeSitter.Language> {
 	const cached = loadedLanguages.get(grammar);
 	if (cached) {
 		return cached;
 	}
-	const loading = loadGrammar(wasmDir, grammar);
+	const loading = loadGrammar(wasmDirs, grammar);
 	loadedLanguages.set(grammar, loading);
 	return loading;
 }
 
-async function loadGrammar(wasmDir: string, grammar: string): Promise<TreeSitter.Language> {
+async function loadGrammar(wasmDirs: string[], grammar: string): Promise<TreeSitter.Language> {
 	const { default: TreeSitterRuntime } = await import('@vscode/tree-sitter-wasm');
 	parserConstructor ??= TreeSitterRuntime.Parser;
 	parserInitialization ??= TreeSitterRuntime.Parser.init({
-		locateFile: () => path.join(wasmDir, 'tree-sitter.wasm')
+		locateFile: () => path.join(wasmDirs[0], 'tree-sitter.wasm')
 	});
 	await parserInitialization;
-	const grammarWasm = await fs.promises.readFile(path.join(wasmDir, `tree-sitter-${grammar}.wasm`));
+	const grammarPath = await resolveGrammarPath(wasmDirs, grammar);
+	const grammarWasm = await fs.promises.readFile(grammarPath);
 	return TreeSitterRuntime.Language.load(new Uint8Array(grammarWasm.buffer, grammarWasm.byteOffset, grammarWasm.byteLength));
+}
+
+async function resolveGrammarPath(wasmDirs: string[], grammar: string): Promise<string> {
+	for (const dir of wasmDirs) {
+		const candidate = path.join(dir, `tree-sitter-${grammar}.wasm`);
+		try {
+			await fs.promises.access(candidate);
+			return candidate;
+		} catch {
+			// try next folder
+		}
+	}
+	return path.join(wasmDirs[0], `tree-sitter-${grammar}.wasm`);
 }
 
 /**
@@ -66,7 +80,7 @@ function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number)
 		return undefined;
 	}
 	const fn = selectFunction(functions, offset);
-	const body = fn.childForFieldName('body');
+	const body = fn.childForFieldName(table.body ?? 'body');
 	const parameterList = findParameterList(fn, body, table);
 
 	const boxes: Box[] = [{
@@ -75,7 +89,7 @@ function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number)
 		start: parameterList?.startIndex ?? fn.startIndex,
 		end: parameterList?.endIndex ?? fn.startIndex,
 		inlets: [],
-		outlets: parameterList ? collectParameterNames(parameterList, table) : [],
+		outlets: parameterList ? collectParameterNames(parameterList, table) : collectPositionalParameters(fn, body, table),
 	}];
 	const known = new Set(boxes[0].outlets);
 
@@ -151,6 +165,27 @@ function collectParameterNames(parameterList: TreeSitter.Node, table: LanguageTa
 	return names;
 }
 
+function collectPositionalParameters(fn: TreeSitter.Node, body: TreeSitter.Node | null, table: LanguageTable): string[] {
+	if (!table.positionalParameters || !body) {
+		return [];
+	}
+	const pattern = new RegExp(table.positionalParameters);
+	const names: string[] = [];
+	const visit = (node: TreeSitter.Node): void => {
+		if (node.id !== fn.id && table.functions.includes(node.type)) {
+			return;
+		}
+		if (table.identifiers.includes(node.type) && pattern.test(node.text)) {
+			pushUnique(names, node.text);
+		}
+		for (const child of namedChildren(node)) {
+			visit(child);
+		}
+	};
+	visit(body);
+	return names;
+}
+
 function parameterNames(parameter: TreeSitter.Node, table: LanguageTable): string[] {
 	if (table.identifiers.includes(parameter.type)) {
 		return [parameter.text];
@@ -210,7 +245,10 @@ function collectStatements(body: TreeSitter.Node, table: LanguageTable): TreeSit
 
 function statementLabel(statement: TreeSitter.Node, table: LanguageTable): string {
 	const call = findCall(statement, table);
-	const callee = call?.childForFieldName(table.callee);
+	let callee = call?.childForFieldName(table.callee) ?? undefined;
+	while (callee && table.calls.includes(callee.type)) {
+		callee = callee.childForFieldName(table.callee) ?? undefined;
+	}
 	return callee ? callee.text : statement.text.split('\n')[0].slice(0, 40);
 }
 
@@ -234,9 +272,10 @@ function collectOutlets(statement: TreeSitter.Node, table: LanguageTable): strin
 			if (node.type !== write.type) {
 				continue;
 			}
-			const target = node.childForFieldName(write.field);
-			if (target) {
-				collectIdentifierNames(target, table).forEach(name => pushUnique(outlets, name));
+			for (const target of node.childrenForFieldName(write.field)) {
+				if (target) {
+					collectIdentifierNames(target, table).forEach(name => pushUnique(outlets, name));
+				}
 			}
 		}
 	});
@@ -250,9 +289,10 @@ function collectInlets(statement: TreeSitter.Node, table: LanguageTable, known: 
 		if (!write || table.readWrites?.includes(write.type)) {
 			return;
 		}
-		const target = node.childForFieldName(write.field);
-		if (target) {
-			collectIdentifiers(target, table).forEach(child => written.add(child.id));
+		for (const target of node.childrenForFieldName(write.field)) {
+			if (target) {
+				collectIdentifiers(target, table).forEach(child => written.add(child.id));
+			}
 		}
 	});
 

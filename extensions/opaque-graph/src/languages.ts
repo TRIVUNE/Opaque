@@ -14,6 +14,8 @@ export interface LanguageTable {
 	bodyWrappers: string[];          // node types that only wrap the statement list (descend into them)
 	blocks: string[];                // node types of statement blocks
 	readWrites?: string[];           // write node types whose target is also read
+	body?: string;                   // field of a function node that holds its body (default 'body')
+	positionalParameters?: string;   // regex source: when set and there is no parameter list, box 0 outlets are matching identifiers in the body
 }
 
 const typescript: LanguageTable = {
@@ -114,6 +116,44 @@ const java: LanguageTable = {
 	blocks: ['block', 'constructor_body'],
 };
 
+const shellscript: LanguageTable = {
+	grammar: 'bash',
+	functions: ['function_definition'],
+	parameterLists: [],
+	positionalParameters: '^[1-9][0-9]*$', // $0 is the script name, not a parameter
+	calls: ['command'],
+	callee: 'name',
+	writes: [{ type: 'variable_assignment', field: 'name' }],
+	identifiers: ['variable_name'],
+	bodyWrappers: [],
+	blocks: ['compound_statement'],
+};
+
+const lua: LanguageTable = {
+	grammar: 'lua',
+	functions: ['function_declaration', 'function_definition'],
+	parameterLists: ['parameters'],
+	calls: ['function_call'],
+	callee: 'name',
+	writes: [{ type: 'variable_list', field: 'name' }],
+	identifiers: ['identifier'],
+	bodyWrappers: [],
+	blocks: ['block'],
+};
+
+const haskell: LanguageTable = {
+	grammar: 'haskell',
+	body: 'match',
+	functions: ['function'],
+	parameterLists: ['patterns'],
+	calls: ['apply'],
+	callee: 'function',
+	writes: [{ type: 'bind', field: 'name' }],
+	identifiers: ['variable'],
+	bodyWrappers: ['do'],
+	blocks: ['match'],
+};
+
 /** Language tables keyed by VS Code language id. */
 export const languages: Record<string, LanguageTable> = {
 	typescript,
@@ -126,4 +166,7 @@ export const languages: Record<string, LanguageTable> = {
 	rust,
 	go,
 	java,
+	shellscript,
+	lua,
+	haskell,
 };
