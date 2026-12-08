@@ -47,10 +47,12 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 Sources: `C:\Users\Theodor\Desktop\Inspiration\vscodium-master` (MIT) and `...\void-main` (Apache 2.0). Both
 licences allow taking code: keep their copyright headers, and list each taken file with its licence in
 `opaque/THIRD_PARTY.md` (Apache 2.0 also needs its NOTICE text kept).
-- [ ] VSCodium: how it builds from a clean VS Code release with patch files instead of merges; its
+- [x] VSCodium: how it builds from a clean VS Code release with patch files instead of merges; its
       `product.json`, Open VSX and telemetry removal; its release and update scripts. Findings in
-      `opaque/docs/research/VSCODIUM.md`. *Decide:* keep merging upstream, or switch Opaque's VS Code changes to
-      patch files in `opaque/patches/` applied at build time.
+      `opaque/docs/research/VSCODIUM.md`. *Recommended 2026-12-08, waiting for the user's yes:* keep merging upstream while Opaque's changes to VS
+      Code's files stay tiny; switch to patch files only if they grow. Taken: Open VSX `controlUrl` (blocks
+      malicious extensions). Still to take in Step 2: `00-telemetry-disable.patch` as the telemetry checklist,
+      the product-key list of `prepare_vscode.sh` for branding, `undo_telemetry.sh`'s idea as a check.
 - [ ] Void: how a VS Code fork adds a large feature (its AI chat, inline edit and agent) — which parts are a
       built-in extension, which change `src/`, and how it keeps up with VS Code. Findings in
       `opaque/docs/research/VOID.md`. *Decide:* what Opaque takes for the graph view and later features.
