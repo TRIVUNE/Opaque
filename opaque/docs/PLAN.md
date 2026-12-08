@@ -53,10 +53,16 @@ licences allow taking code: keep their copyright headers, and list each taken fi
       Code's files stay tiny; switch to patch files only if they grow. Taken: Open VSX `controlUrl` (blocks
       malicious extensions). Still to take in Step 2: `00-telemetry-disable.patch` as the telemetry checklist,
       the product-key list of `prepare_vscode.sh` for branding, `undo_telemetry.sh`'s idea as a check.
-- [ ] Void: how a VS Code fork adds a large feature (its AI chat, inline edit and agent) — which parts are a
-      built-in extension, which change `src/`, and how it keeps up with VS Code. Findings in
-      `opaque/docs/research/VOID.md`. *Decide:* what Opaque takes for the graph view and later features.
-- [ ] Take what the decisions approve, each change checked like any worker change.
+- [x] Void: how a VS Code fork adds a large feature (its AI chat, inline edit and agent). Findings in
+      `opaque/docs/research/VOID.md`. Void compiles its code into the workbench and changes 24 VS Code files, so
+      it must replay them on every rebase; Opaque keeps its code in `extensions/opaque-*` instead (D16, D17).
+      Taken as rules for Step 5: the text document is the only writer, one graph gesture is one undo step, and
+      box ranges are moved along when the user types above them (as Void's `_realignAllDiffAreasLines` does;
+      rewrite it, do not copy Apache code). Not taken: React inside the workbench, whole-file undo snapshots,
+      fuzzy search/replace edits, edits to VS Code's keybinding weights.
+- [x] Telemetry (2026-12-08): Code - OSS sends none, because VS Code sends telemetry only when `product.json`
+      has Microsoft's `aiConfig` key and ours has none. VSCodium's telemetry patch is not needed.
+- [ ] Branding keys from VSCodium's `prepare_vscode.sh` list: done with Step 2 identity.
 
 ### Step 3: the graph view, read-only (every language, D14; the full reader of old Step 4 moved in here)
 Each box is one worker task, all inside `extensions/opaque-graph/` (no VS Code file changes).
