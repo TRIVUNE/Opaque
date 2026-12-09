@@ -204,7 +204,7 @@ Craft rules (from the apple-design skill, inside Cursor's look):
 - Reduced motion gives cross-fades only, when the OS or `workbench.reduceMotion` asks for it.
 
 Units:
-- [ ] UI1. Colours in Opaque Classic built from Cursor's system, plus Cursor's syntax colours (D26). *Check:* screenshot pairs for the editor, explorer, tabs and status bar.
+- [x] UI1. Colours in Opaque Classic built from Cursor's system, plus Cursor's syntax colours (D26). VS Code 1.151's experimental modern UI is off by default in OPX (a theme extension default; anyone can turn it on): Cursor has none of it, and it brings frosted glass. Done 2026-12-09: pixels of the dev build match Cursor's values (editor `#191919`; title bar, tab bar, side bar and status bar `#141414`; line highlight `#2A2A2A`). *Check:* screenshot pairs for the editor, explorer, tabs and status bar.
 - [ ] UI2. `look/tokens.css` and the merge guard test. *Check:* `look.test.ts` passes; screenshot pairs.
 - [ ] UI3. Part rules, one part per commit, in the order of the spec's section 2. *Check:* a screenshot pair per part.
 - [ ] UI4. Motion for pop-ups, and reduced motion. *Check:* by hand with reduced motion on and off.
@@ -218,7 +218,7 @@ Units:
 - [ ] UI6. Graph pane controls, from Warp's blueprint (D29): zoom out, zoom in and fit in a corner; a graph/code switch button in the pane; `if` and loop bodies drawn inside their box as group boxes, so they read without opening. *Check:* by hand; unit tests for the group box layout.
 - [ ] UI7. Later: an OPX light theme after Cursor Light; an outline side panel listing every box.
 
-Screenshot pairs: a script in the scratchpad opens the same folder in two apps.
+Screenshot pairs: a script in the scratchpad opens the same folder in two apps. Cursor's release build refuses remote debugging, so its side is a screenshot taken by hand or the measured values in `CURSOR_UI.md`; OPX's side is sampled by pixel.
 - OPX starts through the launch skill.
 - Cursor starts with a throwaway profile (`--user-data-dir` in the scratchpad), so the user's own Cursor is not touched.
 - The script saves 8 views side by side: editor with explorer, tabs, search, settings, command palette, context menu, notifications and terminal.

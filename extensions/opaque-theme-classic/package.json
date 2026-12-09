@@ -26,6 +26,7 @@
       "workbench.preferredDarkColorTheme": "Opaque Classic",
       "workbench.activityBar.location": "top",
       "window.density.layout": "compact",
+      "workbench.experimental.modernUI": false,
       "editor.guides.indentation": false,
       "editor.guides.highlightActiveIndentation": false
     }
