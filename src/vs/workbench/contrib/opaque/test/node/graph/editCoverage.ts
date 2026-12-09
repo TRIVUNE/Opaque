@@ -3,7 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 /**
- * The edit coverage lever: runs the three graph edits (add a call, connect a cord, delete a box) on the function `mix`
+ * The edit coverage lever: runs the three graph edits (add a code box, connect a cord, delete a box) on the function `mix`
  * in every sample of fixtures/coverage-samples/ and checks that the graph read from the new text shows the change.
  * Prints opaque/docs/research/EDIT_COVERAGE.md, or writes it with --write. Run in its own process with --liftoff-only,
  * as coverage.ts is, because optimizing the lexers of many grammars in one process runs V8 out of memory:
@@ -13,11 +13,11 @@
 import * as fs from 'fs';
 import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, deleteBox, insertCall, type TextEdit } from '../../../common/graph/edit.js';
+import { addArgument, deleteBox, insertLine, type TextEdit } from '../../../common/graph/edit.js';
 import type { Box, Graph } from '../../../common/graph/graph.js';
 import type { LanguageTable } from '../../../common/graph/languages.js';
 import { withTree } from './graphLoader.js';
-import { applyEdits, collectCandidates, includesAll, loadSample, readMix, sampleFiles, type Sample } from './samples.js';
+import { applyEdits, includesAll, loadSample, readMix, sampleFiles, type Sample } from './samples.js';
 
 const editCoveragePath = path.join(process.cwd(), 'opaque/docs/research/EDIT_COVERAGE.md');
 
@@ -31,17 +31,16 @@ interface Lever {
 const levers = {
 	add: {
 		boxes: graph => graph.boxes.filter(box => box.id > 0).slice(0, 1),
-		edits: (source, root, table, box) => insertCall(source, root, table, box, box, 'clamp', box.outlets, 'z'),
-		missing: (_graph, _box, changed) => {
-			let closest = ['clamp', 'z'];
-			for (const { box } of collectCandidates(changed, true)) {
-				const failed = [...box.label.includes('clamp') ? [] : ['clamp'], ...includesAll(box.outlets, ['z']) ? [] : ['z']];
-				if (failed.length < closest.length) {
-					closest = failed;
-				}
+		// A code box after the first statement, with a copy of that statement typed into it: valid code in most languages.
+		edits: (source, _root, _table, box) => {
+			const line = insertLine(source, box, undefined);
+			if (!line) {
+				return undefined;
 			}
-			return closest.length > 0 ? closest.join(', ') : undefined;
+			const at = line.cursor - line.edit.start;
+			return [{ ...line.edit, text: line.edit.text.slice(0, at) + source.slice(box.start, box.end) + line.edit.text.slice(at) }];
 		},
+		missing: (graph, box, changed) => changed.boxes.length === graph.boxes.length + 1 && changed.boxes.filter(other => other.label === box.label).length === 2 ? undefined : 'one more box with the same code',
 	},
 	connect: {
 		// Only boxes that do not read `gain` yet: otherwise the check would pass without the edit.

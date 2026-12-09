@@ -22,11 +22,6 @@ const typescriptSource = `function mix(input: number[], gain: number) {
 	return y;
 }`;
 
-const pythonSource = `def mix(input, gain):
-    sum = total(input)
-    y = scale(sum, 2)
-    return y`;
-
 const haskellSource = `mix input gain = f y
   where
     y = scale input gain`;

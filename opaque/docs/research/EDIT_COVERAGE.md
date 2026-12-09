@@ -14,142 +14,142 @@ Languages: 138.
 
 | language | add | connect | delete |
 | --- | --- | --- | --- |
-| ada | PARSE ERROR | MISSING (gain) | ok |
-| agda | MISSING (clamp, z) | NOT OFFERED | ok |
-| amber | MISSING (z) | ok | ok |
-| apex | PARSE ERROR | ok | ok |
-| arduino | PARSE ERROR | ok | ok |
-| awk | PARSE ERROR | ok | ok |
-| bash | PARSE ERROR | MISSING (gain) | ok |
+| ada | ok | MISSING (gain) | ok |
+| agda | MISSING (one more box with the same code) | NOT OFFERED | ok |
+| amber | ok | ok | ok |
+| apex | ok | ok | ok |
+| arduino | ok | ok | ok |
+| awk | ok | ok | ok |
+| bash | ok | MISSING (gain) | ok |
 | bass | NO GRAPH | NO GRAPH | NO GRAPH |
 | batch | NO GRAPH | NO GRAPH | NO GRAPH |
-| c-sharp | PARSE ERROR | ok | ok |
+| c-sharp | ok | ok | ok |
 | c | ok | ok | ok |
-| c3 | PARSE ERROR | ok | ok |
-| cairo | PARSE ERROR | PARSE ERROR | ok |
-| chuck | PARSE ERROR | PARSE ERROR | ok |
-| circom | PARSE ERROR | PARSE ERROR | ok |
-| clarity | PARSE ERROR | ok | PARSE ERROR |
-| clojure | MISSING (z) | ok | MISSING (one box fewer) |
-| cmake | MISSING (z) | NOT OFFERED | ok |
-| commonlisp | PARSE ERROR | MISSING (gain) | MISSING (one box fewer) |
+| c3 | ok | ok | ok |
+| cairo | ok | PARSE ERROR | ok |
+| chuck | ok | PARSE ERROR | ok |
+| circom | ok | PARSE ERROR | ok |
+| clarity | MISSING (one more box with the same code) | ok | PARSE ERROR |
+| clojure | MISSING (one more box with the same code) | ok | MISSING (one box fewer) |
+| cmake | ok | NOT OFFERED | ok |
+| commonlisp | MISSING (one more box with the same code) | MISSING (gain) | MISSING (one box fewer) |
 | cpp | ok | ok | ok |
-| crystal | MISSING (z) | ok | ok |
-| cuda | PARSE ERROR | ok | ok |
-| cython | MISSING (z) | ok | ok |
-| d | PARSE ERROR | ok | ok |
-| dart | PARSE ERROR | NOT OFFERED | ok |
-| dhall | PARSE ERROR | ok | PARSE ERROR |
+| crystal | ok | ok | ok |
+| cuda | ok | ok | ok |
+| cython | ok | ok | ok |
+| d | ok | ok | ok |
+| dart | ok | NOT OFFERED | ok |
+| dhall | MISSING (one more box with the same code) | ok | PARSE ERROR |
 | eiffel | PARSE ERROR | PARSE ERROR | MISSING (one box fewer) |
-| elisp | PARSE ERROR | MISSING (gain) | MISSING (one box fewer) |
+| elisp | MISSING (one more box with the same code) | MISSING (gain) | MISSING (one box fewer) |
 | elixir | NOT OFFERED | NOT OFFERED | NOT OFFERED |
-| elm | MISSING (clamp, z) | ok | PARSE ERROR |
-| elvish | MISSING (z) | NOT OFFERED | ok |
-| enforce | MISSING (z) | NOT OFFERED | ok |
+| elm | MISSING (one more box with the same code) | ok | PARSE ERROR |
+| elvish | ok | NOT OFFERED | ok |
+| enforce | ok | NOT OFFERED | ok |
 | erlang | PARSE ERROR | MISSING (gain) | PARSE ERROR |
 | faust | PARSE ERROR | PARSE ERROR | PARSE ERROR |
-| fennel | PARSE ERROR | ok | MISSING (one box fewer) |
-| fish | MISSING (z) | NOT OFFERED | ok |
+| fennel | MISSING (one more box with the same code) | ok | MISSING (one box fewer) |
+| fish | ok | NOT OFFERED | ok |
 | forth | NO GRAPH | NO GRAPH | NO GRAPH |
-| fortran | PARSE ERROR | ok | ok |
-| freebasic | PARSE ERROR | PARSE ERROR | ok |
-| fsharp | MISSING (clamp, z) | NOT OFFERED | PARSE ERROR |
-| func | MISSING (z) | MISSING (gain) | ok |
+| fortran | ok | ok | ok |
+| freebasic | ok | PARSE ERROR | ok |
+| fsharp | MISSING (one more box with the same code) | NOT OFFERED | PARSE ERROR |
+| func | ok | MISSING (gain) | ok |
 | gap | PARSE ERROR | ok | ok |
-| gdscript | MISSING (z) | ok | ok |
-| gdshader | PARSE ERROR | ok | ok |
-| gleam | MISSING (z) | ok | MISSING (one box fewer) |
-| glimmer-javascript | MISSING (z) | ok | ok |
-| glimmer-typescript | MISSING (z) | ok | ok |
-| glsl | PARSE ERROR | ok | ok |
+| gdscript | ok | ok | ok |
+| gdshader | ok | ok | ok |
+| gleam | ok | ok | MISSING (one box fewer) |
+| glimmer-javascript | ok | ok | ok |
+| glimmer-typescript | ok | ok | ok |
+| glsl | ok | ok | ok |
 | go | ok | ok | ok |
-| gren | PARSE ERROR | ok | PARSE ERROR |
-| groovy | MISSING (z) | ok | ok |
-| hack | PARSE ERROR | MISSING (gain) | ok |
-| hare | PARSE ERROR | PARSE ERROR | ok |
+| gren | MISSING (one more box with the same code) | ok | PARSE ERROR |
+| groovy | ok | ok | ok |
+| hack | ok | MISSING (gain) | ok |
+| hare | ok | PARSE ERROR | ok |
 | haskell-literate | NO GRAPH | NO GRAPH | NO GRAPH |
-| haskell | PARSE ERROR | ok | ok |
-| haxe | PARSE ERROR | PARSE ERROR | ok |
-| hlsl | PARSE ERROR | ok | ok |
+| haskell | MISSING (one more box with the same code) | ok | ok |
+| haxe | ok | PARSE ERROR | ok |
+| hlsl | ok | ok | ok |
 | idris | PARSE ERROR | NOT OFFERED | PARSE ERROR |
-| ispc | PARSE ERROR | ok | ok |
-| janet-simple | PARSE ERROR | ok | ok |
-| java | PARSE ERROR | ok | ok |
+| ispc | ok | ok | ok |
+| janet-simple | ok | ok | ok |
+| java | ok | ok | ok |
 | javascript | ok | ok | ok |
-| jq | PARSE ERROR | NOT OFFERED | ok |
-| jsonnet | MISSING (clamp, z) | NOT OFFERED | PARSE ERROR |
-| julia | MISSING (z) | ok | ok |
-| kcl | MISSING (z) | ok | ok |
+| jq | MISSING (one more box with the same code) | NOT OFFERED | ok |
+| jsonnet | MISSING (one more box with the same code) | NOT OFFERED | PARSE ERROR |
+| julia | ok | ok | ok |
+| kcl | ok | ok | ok |
 | koka | NO GRAPH | NO GRAPH | NO GRAPH |
-| kotlin | MISSING (z) | PARSE ERROR | ok |
-| koto | MISSING (z) | ok | ok |
-| leo | PARSE ERROR | ok | ok |
-| llvm | PARSE ERROR | PARSE ERROR | ok |
-| lua | PARSE ERROR | ok | ok |
-| luau | MISSING (z) | ok | ok |
-| matlab | PARSE ERROR | PARSE ERROR | ok |
-| mojo | MISSING (z) | ok | ok |
-| moonbit | MISSING (z) | ok | ok |
-| move | PARSE ERROR | ok | ok |
-| nickel | MISSING (clamp, z) | ok | PARSE ERROR |
+| kotlin | ok | PARSE ERROR | ok |
+| koto | ok | ok | ok |
+| leo | ok | ok | ok |
+| llvm | ok | PARSE ERROR | ok |
+| lua | ok | ok | ok |
+| luau | ok | ok | ok |
+| matlab | ok | PARSE ERROR | ok |
+| mojo | ok | ok | ok |
+| moonbit | ok | ok | ok |
+| move | ok | ok | ok |
+| nickel | PARSE ERROR | ok | PARSE ERROR |
 | nix | PARSE ERROR | ok | PARSE ERROR |
-| nqc | PARSE ERROR | NOT OFFERED | ok |
-| nu | PARSE ERROR | NOT OFFERED | ok |
-| objc | PARSE ERROR | ok | ok |
-| ocaml | MISSING (clamp, z) | MISSING (gain) | PARSE ERROR |
-| odin | PARSE ERROR | PARSE ERROR | ok |
-| opencl | PARSE ERROR | ok | ok |
+| nqc | ok | NOT OFFERED | ok |
+| nu | MISSING (one more box with the same code) | NOT OFFERED | ok |
+| objc | ok | ok | ok |
+| ocaml | PARSE ERROR | MISSING (gain) | PARSE ERROR |
+| odin | ok | PARSE ERROR | ok |
+| opencl | ok | ok | ok |
 | openscad | PARSE ERROR | ok | PARSE ERROR |
 | pascal | PARSE ERROR | PARSE ERROR | ok |
 | perl | PARSE ERROR | PARSE ERROR | ok |
-| php-only | PARSE ERROR | MISSING (gain) | ok |
-| php | PARSE ERROR | MISSING (gain) | ok |
+| php-only | ok | MISSING (gain) | ok |
+| php | ok | MISSING (gain) | ok |
 | picat | PARSE ERROR | MISSING (gain) | PARSE ERROR |
 | pkl | PARSE ERROR | NOT OFFERED | PARSE ERROR |
-| pony | MISSING (z) | ok | ok |
-| powershell | MISSING (z) | MISSING (gain) | ok |
+| pony | ok | ok | ok |
+| powershell | ok | MISSING (gain) | ok |
 | purescript | PARSE ERROR | ok | PARSE ERROR |
 | python | ok | ok | ok |
-| qmljs | MISSING (z) | ok | ok |
+| qmljs | ok | ok | ok |
 | quint | PARSE ERROR | MISSING (gain) | PARSE ERROR |
-| r | MISSING (z) | ok | ok |
-| racket | PARSE ERROR | ok | ok |
-| rescript | MISSING (z) | ok | MISSING (one box fewer) |
-| ripple | MISSING (z) | ok | ok |
+| r | ok | ok | ok |
+| racket | ok | ok | ok |
+| rescript | MISSING (one more box with the same code) | ok | MISSING (one box fewer) |
+| ripple | ok | ok | ok |
 | roc | PARSE ERROR | NOT OFFERED | PARSE ERROR |
-| ruby | MISSING (z) | ok | ok |
+| ruby | ok | ok | ok |
 | rust | ok | ok | ok |
-| scala | MISSING (z) | ok | ok |
-| scheme | PARSE ERROR | MISSING (gain) | MISSING (one box fewer) |
-| slang | PARSE ERROR | ok | ok |
-| sml | MISSING (clamp, z) | NOT OFFERED | ok |
-| snakemake | MISSING (z) | ok | ok |
-| snl | PARSE ERROR | PARSE ERROR | ok |
-| solidity | PARSE ERROR | PARSE ERROR | ok |
-| sourcepawn | MISSING (z) | ok | ok |
+| scala | ok | ok | ok |
+| scheme | MISSING (one more box with the same code) | MISSING (gain) | MISSING (one box fewer) |
+| slang | ok | ok | ok |
+| sml | MISSING (one more box with the same code) | NOT OFFERED | ok |
+| snakemake | ok | ok | ok |
+| snl | ok | PARSE ERROR | ok |
+| solidity | ok | PARSE ERROR | ok |
+| sourcepawn | ok | ok | ok |
 | spade | PARSE ERROR | NOT OFFERED | ok |
-| squirrel | PARSE ERROR | PARSE ERROR | ok |
-| starlark | MISSING (z) | ok | ok |
-| sway | PARSE ERROR | ok | ok |
-| swift | MISSING (z) | PARSE ERROR | ok |
-| systemtap | PARSE ERROR | PARSE ERROR | ok |
-| systemverilog | PARSE ERROR | NOT OFFERED | MISSING (one box fewer) |
+| squirrel | ok | PARSE ERROR | ok |
+| starlark | ok | ok | ok |
+| sway | ok | ok | ok |
+| swift | ok | PARSE ERROR | ok |
+| systemtap | ok | PARSE ERROR | ok |
+| systemverilog | MISSING (one more box with the same code) | NOT OFFERED | MISSING (one box fewer) |
 | tact | PARSE ERROR | ok | ok |
-| tcl | MISSING (z) | NOT OFFERED | ok |
-| teal | MISSING (z) | ok | ok |
+| tcl | ok | NOT OFFERED | ok |
+| teal | ok | ok | ok |
 | tlaplus | PARSE ERROR | NOT OFFERED | PARSE ERROR |
-| tolk | MISSING (z) | ok | ok |
+| tolk | PARSE ERROR | ok | ok |
 | tsx | ok | ok | ok |
 | typescript | ok | ok | ok |
-| unison | MISSING (z) | NOT OFFERED | MISSING (one box fewer) |
-| v | MISSING (z) | ok | ok |
-| vhdl | PARSE ERROR | NOT OFFERED | ok |
-| vim | MISSING (z) | PARSE ERROR | ok |
+| unison | ok | NOT OFFERED | MISSING (one box fewer) |
+| v | ok | ok | ok |
+| vhdl | ok | NOT OFFERED | ok |
+| vim | ok | PARSE ERROR | ok |
 | wast | PARSE ERROR | NOT OFFERED | ok |
 | wat | PARSE ERROR | NOT OFFERED | ok |
-| wesl | PARSE ERROR | ok | ok |
+| wesl | ok | ok | ok |
 | wgsl-bevy | PARSE ERROR | NOT OFFERED | ok |
 | wgsl | PARSE ERROR | NOT OFFERED | ok |
-| zig | PARSE ERROR | PARSE ERROR | ok |
-| zsh | PARSE ERROR | ok | ok |
-| **ok / other** | 8 / 130 | 72 / 66 | 103 / 35 |
+| zig | ok | PARSE ERROR | ok |
+| zsh | ok | ok | ok |
+| **ok / other** | 90 / 48 | 72 / 66 | 103 / 35 |
