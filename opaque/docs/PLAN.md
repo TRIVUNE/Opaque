@@ -111,7 +111,7 @@ Each unit ends in its check and its own commit. A and B touch disjoint files and
 - [x] U. Update command `opaque/scripts/update-vscode.ts` and `opaque/docs/UPDATING.md`: refuses a dirty tree; fetches `upstream`; merges a release on a new branch; rewrites `product.json` from VS Code's plus `opaque/product-opx.json`; keeps our icons; checks that every VS Code command OPX calls still exists; type-checks `src/vs/workbench/contrib/opaque/`; builds and runs the Opaque tests; stops before the commit. *Check:* a dry run on the current tree, and a merge of a test branch with a conflicting `product.json` that resolves itself.
 - [x] S1. Look through the theme: `extensions/opaque-theme-classic` sets faint white borders, a soft focus border and the gapless layout. Done 2026-12-09. *Check:* screenshots of the dev build before and after.
 - [x] P. OPX start page in empty windows, in `src/vs/workbench/contrib/opaque/browser/start/`: name, Open Folder / Clone Repository / New File, recent projects (layout after Cursor's empty window; our own code and look). VS Code's Welcome page is off by a built-in default; its first-launch screen (GitHub/Google/Apple sign-in, theme, keymap) stays and says OPX, with Opaque Classic first in its themes; running from sources no longer adds "Dev" to the name (user, 2026-12-09). *Check:* first launch with an empty profile shows the OPX page, never "Welcome to VS Code".
-- [ ] S2. OPX is full VS Code with Cursor's UI (user, 2026-12-09): nothing removed or turned off, VS Code's layout, parts and icons stay; what changes is how the UI is drawn, as Cursor draws it (its design layer in `research/apps/CURSOR.md`: text and stroke levels, backgrounds, spacing scale, corner radii, motion, tab and list styling), not only theme colours. Done as one OPX stylesheet in `src/vs/workbench/contrib/opaque/browser/look/` over VS Code's CSS, plus the Opaque Classic colours; no VS Code CSS file is edited, so merges stay conflict-free. Cursor's files are not copied (no licence): we write our own rules after measuring its UI. Not Apple-style. *Check:* screenshots of OPX and Cursor side by side on the same views (editor, explorer, tabs, search, settings, command palette).
+- [ ] S2. Full VS Code drawn with Cursor's UI (user, 2026-12-09): see Step 5.c, track UI.
 - [x] E. Edit coverage: Add Function, connect and delete on every language sample, results in `research/EDIT_COVERAGE.md`. Done 2026-12-09: ok in 8 / 72 / 103 of 138 languages (add / connect / delete). *Check:* its test passes; the table shows each language.
 - [ ] E2. Connect and delete gaps from E (`research/EDIT_COVERAGE.md`). Add Function's gaps are dropped: D24 replaces it.
 - [x] G1. `src/vs/workbench/contrib/opaque/` loaded by one import line; an editor pane "Graph" offered for any file (Reopen Editor With). Done 2026-12-09: files in `browser/graph/`, a unit test in `test/browser/graph/`. *Check:* by hand in the dev build (the pane shows the file's line count), `typecheck-client`, `valid-layers-check`, `scripts\test.bat --grep Opaque`.
@@ -119,8 +119,126 @@ Each unit ends in its check and its own commit. A and B touch disjoint files and
 - [x] G3. Drawing and gestures in the pane; edits through the text model, one undo stop each. *Check:* the Step 5 hand checks again.
 - [x] G4. Remove the webview from `extensions/opaque-graph`. *Check:* nothing refers to it; tests pass.
 - [ ] C. Code box (D24): add a box = an empty line plus a real code editor inside the box; ports read from its code; ports set by hand when the reading is wrong, kept in the code; Add Function and `insertCall` removed. A code box holding only a bare expression (`x + 0.5`) has no outlet until a cord is dragged from it: then OPX asks for a name (default `value1`, as gen names unnamed results) and writes the assignment in the language's own syntax (user, 2026-12-09). From gen (`research/MAX_GEN.md`): a variable a box both reads and writes is an inlet and an outlet; an unfed inlet of a call box takes a typed literal, a code box's code is never rewritten for it. The port line reads `opx in(a: number, b) out(c)` after the language's line comment mark; a type follows a colon only when set (user, 2026-12-09). The assignment for a named expression comes from a small per-language table; for a language not in it, OPX copies the form of an assignment already in the function, else says so and changes nothing (user, 2026-12-09). *Check:* by hand in TypeScript, Python and one more language; the edit coverage table gets an `add code box` column.
-- [ ] C1. Code box in all 138 languages (user, 2026-12-09: "make sure all work"). Causes in `research/EDIT_COVERAGE.md`. (a) The new line goes after the whole statement, and inside an enclosing form (Lisps). (b) Where a function body has no place for a new line (a `let ... in` chain, or a body that is one expression: Haskell, OCaml, Elm, Nix, Faust, Clarity...), OPX makes one: it adds the binding to the function's binding group (`where`, `let`, Faust's `with { }`, Clarity's `let`), and creates that group around the body when there is none. The form comes from a small per-language table, like the assignment table. (c) Literate files (literate Haskell, later Markdown code blocks): the code lines are read with the language's grammar through an offset map from the file, and edits go back through it. (d) Reader fixes where the wrong part or function is read. *Check:* the `add` column is ok in every language.
+- [ ] C1. Code box in all 138 languages (user, 2026-12-09): see Step 5.c, track L.
 - [ ] C2. Drag from a port into empty space: a menu of what fits that port (D25), the code box first, then the language's own completion items filtered by type. *Check:* by hand in TypeScript and Python.
+
+### Step 5.c: every language, Cursor's UI, systems graph (user, 2026-12-09; pstack, Sonnet subagents)
+The goal has three parts (user, 2026-12-09):
+- Every graph edit works in every language: "make sure all work".
+- OPX is full VS Code drawn with Cursor's UI, with the craft of the apple-design skill, and with no conflicts when VS Code updates.
+- An engineering and systems graph like Warp's Factory blueprint.
+
+Sources: `research/EDIT_COVERAGE.md`, `research/COVERAGE.md`, `research/apps/CURSOR_UI.md`, `research/apps/CURSOR.md` and `research/apps/WARP.md`.
+
+How we work:
+- Each unit is one pstack task (poteto-mode on Sonnet; the models are set in `~/.claude/rules/pstack-models.md`).
+- Each task names its exact files and a check.
+- Claude reviews the diff, runs the check and commits.
+- At most 2 units run at once, and only on disjoint files.
+- Code stays easy to read: named steps, no dense one-liners.
+
+#### Track L: every language
+A cell is done when it is `ok`. It may be `n/a` only when the language lacks the construct, with the reason written in `expected.json`. A cell is "not fixable" only with the user's yes.
+- [ ] L0. The levers measure what OPX does. In `editCoverage.ts`, `add` is the code box placed after a whole statement. A new column `name` names a value: a code box holding a bare expression gets a name. Every failing cell names its cause family. *Check:* the table regenerates and its test passes.
+- [ ] L1. Code box placement:
+  - The new line goes after the whole statement that holds the box.
+  - When closing brackets share the box's last line (the Lisps), the line goes inside the enclosing form.
+  - This fixes families A, B, C and E of the 48 failures (`research/EDIT_COVERAGE.md`).
+  - *Check:* `add` rises from 90 of 138; tests for one Lisp and for Erlang or Roc.
+- [ ] L2. Binding groups, for function bodies with no place for a new line: the 13 `let`/`where` languages, SML, Faust and Clarity. A new table `bindingForms` in `common/graph/bindings.ts` has one entry per family, not per language:
+  - `where` (Haskell, Agda, Idris, PureScript): add `name = value` as a new line of the `where` block. If there is no block, create `where` after the body.
+  - `let ... in` chain (OCaml, SML, F#, Elm, Gren, Nickel, Nix, Jsonnet, Dhall, Pkl, Quint, TLA+): add one `let name = value in` link just before the body expression.
+  - `with` (Faust): add `name = value;` inside `with { }`. If there is no block, create it.
+  - Lisp `let` (Clojure, Scheme, Common Lisp, Elisp, Fennel, Clarity, bass): add a pair to the innermost `let` around the box. If there is no `let`, wrap the body in a new one.
+  - In these languages a code box is a binding. The box editor opens on `value1 = |`, with the name selected.
+  - The tree decides where the group is; the table gives only the text form.
+  - *Check:* these 16 languages pass `add` and `name`; one unit test per family.
+- [ ] L3. Literate files. `common/graph/embedded.ts` reads the code lines of a literate file (Bird `>` lines, `\begin{code}` blocks) with the base grammar, through an offset map back to the file. Edits go back through the same map and keep the `>` marks. *Check:* the `haskell-literate` row is ok in every column.
+- [ ] L4. The reader finds the right function and the right statements (families D and G):
+  - F# `member`; SystemVerilog function statements; Nushell `def`; Elixir `def ... do`; bass, as a Lisp; batch, from a label to `exit /b`; Forth `: ... ;`; Koka `fun`.
+  - The function's name and `(result ...)` in wat and wast are not statements.
+  - Idris and PureScript `where` blocks are spanned like Haskell's.
+  - Eiffel's `local` clause and Picat's head variable are not statements.
+  - Generic rules come first; table entries only where a grammar needs them.
+  - *Check:* these rows read a graph and `add` is ok.
+- [ ] L5. Naming a value works everywhere:
+  - The assignment table gains every language that L0 shows failing, such as Perl's `my $x = ...;`.
+  - Languages that declare names apart (Pascal, Ada, Eiffel, SystemVerilog) also get the declaration, copied from one in the function.
+  - *Check:* the `name` column is ok or n/a in every language.
+- [ ] L6. E2, connect (66 gaps) and delete (35 gaps): first a read-only diagnosis by family, as for `add`, then one fix per family. *Check:* both columns are ok or n/a in every language.
+- [ ] L7. Reader coverage, the 111 MISSING cells of `COVERAGE.md` (Step 3.c D): family by family, the same way. *Check:* every cell is ok, or n/a with a reason.
+
+#### Track UI: full VS Code drawn with Cursor's UI (replaces S2)
+Rules:
+- Nothing is removed or turned off.
+- VS Code's layout, parts and icons stay: the title bar, command center, breadcrumbs and activity bar indicators.
+- No VS Code CSS or TypeScript file changes. Everything lives in the Opaque Classic theme and in `src/vs/workbench/contrib/opaque/browser/look/`, loaded by the existing import line.
+- Values come from `research/apps/CURSOR_UI.md`. We write our own files and copy no Cursor file.
+
+Three layers, safest first:
+1. Colours: the Opaque Classic theme takes Cursor Dark's workbench colours (section 3 of the spec). A theme cannot conflict with a VS Code merge.
+2. Tokens: `look/tokens.css` sets VS Code 1.151's own registered variables to Cursor's values, on `.monaco-workbench`:
+   - `--vscode-cornerRadius-*`;
+   - `--vscode-spacing-*`;
+   - `--vscode-fontSize-*`;
+   - the shadows.
+
+   VS Code's code keeps reading the same variables.
+3. Part rules: one small file per part (`tabs.css`, `lists.css`, `quickInput.css`, `menus.css`, `buttons.css`, `statusBar.css`, `notifications.css`, `scrollbars.css`). About 40 rules in all, each on a selector VS Code already uses.
+
+Merge guard: `look.test.ts` checks two things:
+- every class our CSS targets still exists in VS Code's source;
+- every variable we set is still registered.
+
+`opaque/scripts/update-vscode.ts` already runs the Opaque tests. So a class renamed upstream fails the update, before any user sees a broken look.
+
+Craft rules (from the apple-design skill, inside Cursor's look):
+- Feedback starts on pointer-down. Hover, focus and selection change at once, with no transition, as VS Code's own motion guide says.
+- Pop-ups (command palette, menus, hovers, notifications) open from what opened them, in 100 to 150 ms with Cursor's `ease-sharp` curve. They close back the same way.
+- One scale for each kind of value, and nothing off it: radii 2, 4, 6 and 8 px; strokes at 8 %; hover fill at 8 %; a 2 px focus ring.
+- Type: UI text at 12 to 13 px; weight 500 for buttons and tab labels; negative letter spacing only on large headings (the start page).
+- Reduced motion gives cross-fades only, when the OS or `workbench.reduceMotion` asks for it.
+
+Units:
+- [ ] UI1. Colours in Opaque Classic from Cursor Dark. *Check:* screenshot pairs for the editor, explorer, tabs and status bar.
+- [ ] UI2. `look/tokens.css` and the merge guard test. *Check:* `look.test.ts` passes; screenshot pairs.
+- [ ] UI3. Part rules, one part per commit, in the order of the spec's section 2. *Check:* a screenshot pair per part.
+- [ ] UI4. Motion for pop-ups, and reduced motion. *Check:* by hand with reduced motion on and off.
+- [ ] UI5. The graph view in the same look:
+  - Boxes are Cursor cards: a faint fill, a 1 px border at 8 %, a 6 px radius.
+  - Cords are thin and grey; the accent colour marks only the selection.
+  - A dragged box follows the pointer 1:1 from the point where it was grabbed.
+  - Panning keeps its momentum.
+  - A box opens and closes from where it sits, and a new code box grows out of its place.
+  - *Check:* by hand; a screenshot.
+
+Screenshot pairs: a script in the scratchpad opens the same folder in two apps.
+- OPX starts through the launch skill.
+- Cursor starts with a throwaway profile (`--user-data-dir` in the scratchpad), so the user's own Cursor is not touched.
+- The script saves 8 views side by side: editor with explorer, tabs, search, settings, command palette, context menu, notifications and terminal.
+
+#### Track SY: engineering and systems graph (like Warp's Factory blueprint)
+A proposal, settled by grilling:
+- SY1. Zoom out of the same graph, drawn from code in every language. The levels are:
+  - the workspace;
+  - folders and modules as group boxes, with import cords;
+  - a file's functions, with call cords;
+  - a function's statements (today's view).
+
+  Double-click zooms in; the breadcrumb zooms out. Read-only first.
+- SY2. Steps graphs from workflow files the project already has: GitHub Actions jobs and `needs`, Docker Compose services and `depends_on`, Makefile targets. The file stays the truth. A graph/text toggle switches views, as in the blueprint.
+- SY3. From the blueprint, for both:
+  - group boxes that show their nested boxes inside;
+  - an outline side panel;
+  - zoom controls in a corner;
+  - status marks on boxes.
+- [ ] SY0. Grilling: which of SY1 to SY3, in what order, and what a box shows. Then units like L and UI.
+
+#### Order
+1. L0 and L1 (running now), then a ponytail review of the code written on 2026-12-09.
+2. UI1 and UI2, in parallel with L2: their files do not overlap.
+3. L2, L3, L4, L5, L6 and L7, one at a time. UI3, UI4 and UI5 run alongside.
+4. SY after the SY0 grilling.
 
 ### Step 4.b: terminal (user, 2026-12-08)
 - [x] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's behaviour and a look at its binary's strings (user); nothing copied. Terminals open as editor tabs; Ctrl+Alt+T full window; Ctrl+Shift+D / Ctrl+Shift+E split; layouts in `.opaque/terminals.json`; send text to all terminals; long-command alerts. *Check:* by hand in the dev build (2026-12-08: full window and restore, both splits, a 3-pane layout with `cwd` and commands, send to 6 terminals).
