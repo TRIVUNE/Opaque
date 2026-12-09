@@ -2,6 +2,8 @@
 
 Every change Opaque makes outside `opaque/` and `extensions/opaque-*` (D16). Check this list when merging a new VS Code release.
 
+On a merge, `opaque/scripts/update-vscode.ts` rewrites `product.json` from VS Code's file plus `opaque/product-opx.json` and keeps ours for the icon files below.
+
 | File | Change | Why |
 |---|---|---|
 | `product.json` | `extensionsGallery` block after `dataFolderName`, pointing at Open VSX | Code - OSS ships without a gallery, so the Extensions view finds nothing (D16, Step 2). |
