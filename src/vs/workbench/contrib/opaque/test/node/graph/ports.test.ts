@@ -3,7 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
-import { formatPortLine, parsePortLine } from '../../../common/graph/ports.js';
+import { formatPortLine, parsePortInput, parsePortLine } from '../../../common/graph/ports.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 
 suite('Opaque - Port line', () => {
@@ -40,6 +40,20 @@ suite('Opaque - Port line', () => {
 		assert.strictEqual(parsePortLine('// just a comment'), undefined);
 		assert.strictEqual(parsePortLine('// opx in(: number) out(a)'), undefined);
 		assert.strictEqual(parsePortLine('// opx in(a: ) out(b)'), undefined);
+	});
+
+	test('reads typed ports only when the whole text fits and every name is an identifier', () => {
+		assert.deepStrictEqual([
+			parsePortInput(' in(a: number, b) out(c) '),
+			parsePortInput('in(a b) out(c)'),
+			parsePortInput('in(a) out(c) junk'),
+			parsePortInput('in(a) out(1c)'),
+		], [
+			{ line: { inlets: [{ name: 'a', type: 'number' }, { name: 'b' }], outlets: [{ name: 'c' }] } },
+			{ error: 'name', name: 'a b' },
+			{ error: 'shape' },
+			{ error: 'name', name: '1c' },
+		]);
 	});
 
 	test('round trips through format', () => {

@@ -166,38 +166,73 @@ function isLastInTopLevelForm(source: string, statement: TreeSitter.Node, lineEn
 	return outer.endIndex === contentEnd;
 }
 
+/** The port line directly above the box: its range (the whole line) and its ports. It counts only when the line starts with the comment mark. */
+export function portLineAbove(source: string, box: Box, commentToken: string): { start: number; end: number; line: PortLine } | undefined {
+	const lineStart = startOfLine(source, box.start);
+	if (lineStart === 0) {
+		return undefined;
+	}
+	const start = startOfLine(source, lineStart - 1);
+	const end = endOfLine(source, start);
+	const text = source.slice(start, end);
+	const line = text.trimStart().startsWith(commentToken) ? parsePortLine(text) : undefined;
+	return line && { start, end, line };
+}
+
 /**
  * The edit that writes `line` as the port comment above the box: replaces the comment already there, or inserts one.
  * With no `line`, removes the comment. `commentToken` is the language's line comment mark, such as `//`.
  */
 export function setPortLine(source: string, box: Box, line: PortLine | undefined, commentToken: string): TextEdit {
 	const lineStart = startOfLine(source, box.start);
-	const aboveStart = lineStart > 0 ? startOfLine(source, lineStart - 1) : lineStart;
-	const existing = lineStart > 0 && parsePortLine(source.slice(aboveStart, endOfLine(source, aboveStart))) !== undefined;
+	const existing = portLineAbove(source, box, commentToken);
 	if (!line) {
 		if (!existing) {
 			return { start: box.start, end: box.start, text: '' };
 		}
-		const end = endOfLine(source, aboveStart);
-		return { start: aboveStart, end: end < source.length ? end + 1 : end, text: '' };
+		return { start: existing.start, end: existing.end < source.length ? existing.end + 1 : existing.end, text: '' };
 	}
 	const text = `${indentation(source, box.start)}${commentToken} ${formatPortLine(line)}`;
 	if (!existing) {
 		const eol = source.includes('\r\n') ? '\r\n' : '\n';
 		return { start: lineStart, end: lineStart, text: text + eol };
 	}
-	const end = endOfLine(source, aboveStart);
-	return { start: aboveStart, end: source[end - 1] === '\r' ? end - 1 : end, text };
+	return { start: existing.start, end: source[existing.end - 1] === '\r' ? existing.end - 1 : existing.end, text };
+}
+
+/** The edit that removes line `lineNumber` (counted from 1) with one of its line breaks, so no empty line is left. */
+export function removeLine(source: string, lineNumber: number): TextEdit {
+	let start = 0;
+	for (let line = 1; line < lineNumber; line++) {
+		start = source.indexOf('\n', start) + 1;
+	}
+	const end = endOfLine(source, start);
+	if (lineNumber === 1) {
+		return { start, end: end < source.length ? end + 1 : end, text: '' };
+	}
+	// The break before the line goes, so the line above keeps its own end.
+	const breakStart = source[start - 2] === '\r' ? start - 2 : start - 1;
+	const contentEnd = source[end - 1] === '\r' ? end - 1 : end;
+	return { start: breakStart, end: contentEnd, text: '' };
+}
+
+/** Whether the box begins its line: only space comes before it. */
+export function startsItsLine(source: string, box: Box): boolean {
+	return box.start === startOfLine(source, box.start) + indentation(source, box.start).length;
+}
+
+/** The box a new line goes after when none is selected: the last that neither leaves nor exits, else the parameters box. */
+export function defaultAnchor(boxes: readonly Box[]): Box | undefined {
+	return boxes.findLast(box => !box.leaves && !box.exit);
 }
 
 /**
  * The edit that names the value of a box with no outlet (D24): `x + 0.5;` becomes `const value1 = x + 0.5;`.
  * `form` is the language's assignment with `{name}` and `{value}`; without one, the form of the first one-line
- * assignment in the source is copied. Undefined when the box is not a whole line or no form is known.
+ * assignment in the source is copied. Undefined when the box holds no value, is not a whole line or no form is known.
  */
 export function nameValue(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box, name: string, form: string | undefined): TextEdit | undefined {
-	const startsItsLine = box.start === startOfLine(source, box.start) + indentation(source, box.start).length;
-	if (box.outlets.length > 0 || box.leaves || !startsItsLine) {
+	if (box.outlets.length > 0 || box.leaves || box.noValue || !startsItsLine(source, box)) {
 		return undefined;
 	}
 	// The box must be the whole line, up to an optional statement terminator.

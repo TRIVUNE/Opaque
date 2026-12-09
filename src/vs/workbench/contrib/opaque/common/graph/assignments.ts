@@ -6,11 +6,13 @@
  * How a language writes a new variable holding a value, by VS Code language id: `{name}` and `{value}` are filled in.
  * A language missing here copies the form of an assignment already in the function (D24).
  */
+const javascriptForm = 'const {name} = {value};';
+
 const assignmentForms: Record<string, string> = {
-	typescript: 'const {name} = {value};',
-	typescriptreact: 'const {name} = {value};',
-	javascript: 'const {name} = {value};',
-	javascriptreact: 'const {name} = {value};',
+	typescript: javascriptForm,
+	typescriptreact: javascriptForm,
+	javascript: javascriptForm,
+	javascriptreact: javascriptForm,
 	python: '{name} = {value}',
 	rust: 'let {name} = {value};',
 	go: '{name} := {value}',

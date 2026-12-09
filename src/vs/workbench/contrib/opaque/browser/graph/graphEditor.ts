@@ -7,7 +7,7 @@ import type { Node as TreeNode } from '@vscode/tree-sitter-wasm';
 import { $, addDisposableListener, append, Dimension, EventType, getWindow, reset, size } from '../../../../../base/browser/dom.js';
 import { RunOnceScheduler } from '../../../../../base/common/async.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
-import { DisposableMap, DisposableStore, MutableDisposable } from '../../../../../base/common/lifecycle.js';
+import { DisposableMap, DisposableStore, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { ResourceMap } from '../../../../../base/common/map.js';
 import { basename, isEqual } from '../../../../../base/common/resources.js';
 import { ICodeEditor } from '../../../../../editor/browser/editorBrowser.js';
@@ -37,11 +37,12 @@ import { IEditorGroup } from '../../../../services/editor/common/editorGroupsSer
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
 import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
 import { assignmentForm, freeValueName } from '../../common/graph/assignments.js';
-import { addArgument, deleteBox, insertLine, nameValue, removeArgument, renameInlet, setPortLine, TextEdit } from '../../common/graph/edit.js';
+import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, TextEdit } from '../../common/graph/edit.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
 import { layoutGraph, Place } from '../../common/graph/layout.js';
-import { formatPortLine, parsePortLine, PortLine } from '../../common/graph/ports.js';
+import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
+import { collectIdentifiers } from '../../common/graph/reader/tree.js';
 import { renderTree } from '../../common/graph/render.js';
 import { GraphEditorInput } from './graphEditorInput.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
@@ -74,24 +75,21 @@ class NewBoxEditor {
 	readonly store = new DisposableStore();
 	height = 0;
 
-	constructor(
-		readonly editor: CodeEditorWidget,
-		readonly line: number,
-		readonly container: HTMLElement,
-	) { }
-
 	dispose(): void {
 		this.store.dispose();
 	}
 }
 
-/** A name the user may give a value: letters, digits and _, not starting with a digit. */
-const IDENTIFIER = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
-
 /** Maximum number of visible lines for the new-box editor. */
 const NEW_BOX_MAX_LINES = 5;
 /** Width of the new-box editor. */
 const NEW_BOX_WIDTH = 320;
+/** Space between the parameters box and a new-box editor beside it. */
+const NEW_BOX_GAP_BESIDE = 60;
+/** Space between a box and a new-box editor below it. */
+const NEW_BOX_GAP_BELOW = 20;
+/** Smallest height of the new-box editor. */
+const NEW_BOX_MIN_HEIGHT = 24;
 
 /**
  * Editor pane that shows the function at the cursor as boxes joined by cords. Each gesture is one text edit.
@@ -461,25 +459,17 @@ export class GraphEditor extends EditorPane {
 			this._cancelDrag();
 			return;
 		}
-		if (event.key === 'n' || event.key === 'N') {
-			if (!event.ctrlKey && !event.altKey && !event.metaKey) {
-				const active = getWindow(this._root).document.activeElement;
-				if (active === this._root) {
-					event.preventDefault();
-					this.addCodeBox();
-					return;
-				}
-			}
+		const isPlainKey = !event.ctrlKey && !event.altKey && !event.metaKey && getWindow(this._root).document.activeElement === this._root;
+		const key = event.key.toLowerCase();
+		if (isPlainKey && key === 'n') {
+			event.preventDefault();
+			void this.addCodeBox();
+			return;
 		}
-		if (event.key === 'p' || event.key === 'P') {
-			if (!event.ctrlKey && !event.altKey && !event.metaKey) {
-				const active = getWindow(this._root).document.activeElement;
-				if (active === this._root) {
-					event.preventDefault();
-					void this.setPorts();
-					return;
-				}
-			}
+		if (isPlainKey && key === 'p') {
+			event.preventDefault();
+			void this.setPorts();
+			return;
 		}
 		const selection = this._selection;
 		if ((event.key !== 'Delete' && event.key !== 'Backspace') || !selection) {
@@ -520,18 +510,19 @@ export class GraphEditor extends EditorPane {
 		}
 		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
 		const selection = this._selection;
-		const anchor = (selection?.kind === 'box' ? shown.boxes.find(box => box.id === selection.id) : undefined) ?? shown.boxes.at(-1);
+		const selected = selection?.kind === 'box' ? shown.boxes.find(box => box.id === selection.id) : undefined;
+		const anchor = selected ?? defaultAnchor(shown.boxes);
 		if (!anchor) {
 			return;
 		}
 		const source = model.getValue();
-		const placed: { insertion?: ReturnType<typeof insertLine> } = {};
-		const applied = await this._edit((root, table) => {
-			placed.insertion = insertLine(source, root, table, anchor, shown.boxes[1]);
-			return placed.insertion && [placed.insertion.edit];
-		}, localize('opaqueGraph.noLine', "There is no place to add a line here."));
-		const insertion = placed.insertion;
-		if (!applied || !insertion) {
+		const insertion = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => insertLine(source, root, table, anchor, shown.boxes[1]));
+		if (!insertion) {
+			this._notificationService.info(localize('opaqueGraph.noLine', "There is no place to add a line here."));
+			return;
+		}
+		const applied = await this._edit(() => [insertion.edit]);
+		if (!applied) {
 			return;
 		}
 		const position = model.getPositionAt(insertion.cursor);
@@ -555,23 +546,28 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		// Start from the port line already above the box (it keeps types), else from the automatic reading.
-		const boxLine = model.getPositionAt(box.start).lineNumber;
-		const existing = boxLine > 1 ? parsePortLine(model.getLineContent(boxLine - 1)) : undefined;
+		const source = model.getValue();
+		if (!startsItsLine(source, box)) {
+			this._notificationService.info(localize('opaqueGraph.portsNeedOwnLine', "Ports go in a comment above the box, so the box must start its line."));
+			return;
+		}
+		const existing = portLineAbove(source, box, token)?.line;
 		const current: PortLine = existing ?? { inlets: box.inlets.map(name => ({ name })), outlets: box.outlets.map(name => ({ name })) };
 		const value = formatPortLine(current).slice('opx '.length);
 		const text = await this._quickInputService.input({
 			value,
 			prompt: localize('opaqueGraph.setPortsPrompt', "Ports of this box, e.g. in(a: number, b) out(c). Empty removes the line."),
-			validateInput: async value => value.trim().length > 0 && !parsePortLine('opx ' + value)
-				? localize('opaqueGraph.setPortsInvalid', "Write the ports as in(a: number, b) out(c).")
-				: undefined,
+			validateInput: async value => value.trim().length > 0 ? portInputProblem(value) : undefined,
 		});
 		// The line is written only when the user overrides: unchanged text, or clearing a box with no line, changes nothing.
 		if (text === undefined || text.trim() === value || (text.trim().length === 0 && !existing)) {
 			return;
 		}
-		const ports = text.trim().length === 0 ? undefined : parsePortLine('opx ' + text);
-		await this._edit((_root, _table, source) => [setPortLine(source, box, ports, token)], '');
+		const typed = text.trim().length === 0 ? undefined : parsePortInput(text);
+		if (typed?.error) {
+			return;
+		}
+		await this._edit((_root, _table, currentSource) => [setPortLine(currentSource, box, typed?.line, token)]);
 	}
 
 	private _connect(to: number, name: string, inlet: string | undefined): void {
@@ -581,7 +577,7 @@ export class GraphEditor extends EditorPane {
 		}
 		if (inlet !== undefined) {
 			// The inlet's old cord goes with the rename, so the new cord replaces it in one edit.
-			this._edit((root, table) => renameInlet(root, table, box, inlet, name), '');
+			this._edit((root, table) => renameInlet(root, table, box, inlet, name));
 			return;
 		}
 		this._edit((root, table) => addArgument(root, table, box, name), localize('opaqueGraph.noCall', "{0} has no call to pass {1} to.", box.label, name));
@@ -600,11 +596,19 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
-		const usedNames = shown.boxes.flatMap(box => [...box.inlets, ...box.outlets]);
+		const source = model.getValue();
+		const input = this.input;
+		if (!(input instanceof GraphEditorInput)) {
+			return;
+		}
+		// Every identifier of the file counts: a name in a nested block or outside the function must not be taken again.
+		const fileNames = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => collectIdentifiers(root, table).map(node => node.text)) ?? [];
+		const shownNames = shown.boxes.flatMap(box => [...box.inlets, ...box.outlets]);
+		const usedNames = [...fileNames, ...shownNames];
 		const name = await this._quickInputService.input({
 			value: freeValueName(usedNames),
 			prompt: localize('opaqueGraph.nameValuePrompt', "Name for the value of {0}", sender.label),
-			validateInput: async value => IDENTIFIER.test(value.trim()) ? undefined : localize('opaqueGraph.nameValueInvalid', "A name is letters, digits and _, not starting with a digit."),
+			validateInput: async value => IDENTIFIER.test(value.trim()) ? undefined : localize('opaqueGraph.nameValueInvalid', "A name is letters, digits, _ and $, not starting with a digit."),
 		});
 		if (!name) {
 			return;
@@ -638,9 +642,9 @@ export class GraphEditor extends EditorPane {
 
 	/**
 	 * Applies the edits that `make` finds on a fresh tree of the text, as one undo stop.
-	 * Shows `refusal` when `make` finds none, and does nothing when the text changed since the graph was read.
+	 * Shows `refusal`, when given, when `make` finds none, and does nothing when the text changed since the graph was read.
 	 */
-	private async _edit(make: (root: TreeNode, table: LanguageTable, source: string) => TextEdit[] | undefined, refusal: string): Promise<boolean> {
+	private async _edit(make: (root: TreeNode, table: LanguageTable, source: string) => TextEdit[] | undefined, refusal?: string): Promise<boolean> {
 		const textModel = this._textModel;
 		const version = this._state?.version;
 		const model = textModel?.textEditorModel;
@@ -662,12 +666,11 @@ export class GraphEditor extends EditorPane {
 		if (result.edits.length === 0) {
 			return false;
 		}
-		model.pushStackElement();
-		model.pushEditOperations(null, result.edits.map(edit => EditOperation.replace(Range.fromPositions(model.getPositionAt(edit.start), model.getPositionAt(edit.end)), edit.text)), () => null);
-		model.pushStackElement();
+		applyTextEdits(model, result.edits);
 		return true;
 	}
 
+	/** Shows a code editor for the empty line `lineNumber`; it closes on Escape, Ctrl+Enter or when it loses focus. */
 	private _openNewBoxEditor(model: ITextModel, lineNumber: number, position: { lineNumber: number; column: number }, place: Place | undefined, besideParameters: boolean): void {
 		if (!this._graph) {
 			return;
@@ -677,106 +680,87 @@ export class GraphEditor extends EditorPane {
 		const container = append(this._graph, $('.new-box'));
 		container.style.width = `${NEW_BOX_WIDTH}px`;
 		if (place) {
-			container.style.left = `${besideParameters ? place.x + place.width + 60 : place.x}px`;
-			container.style.top = `${besideParameters ? place.y : place.y + place.height + 20}px`;
+			container.style.left = `${besideParameters ? place.x + place.width + NEW_BOX_GAP_BESIDE : place.x}px`;
+			container.style.top = `${besideParameters ? place.y : place.y + place.height + NEW_BOX_GAP_BELOW}px`;
 		}
 
-		const options = getSimpleEditorOptions(this._configurationService);
-		options.lineNumbers = 'off';
-		options.minimap = { enabled: false };
-		options.scrollBeyondLastLine = false;
-		options.folding = false;
-		options.lineDecorationsWidth = 0;
-		options.lineNumbersMinChars = 0;
-		options.glyphMargin = false;
-		options.overviewRulerLanes = 0;
-		options.renderLineHighlight = 'none';
-		options.wordWrap = 'on';
-
-		const editor = this._instantiationService.createInstance(CodeEditorWidget, container, options, { isSimpleWidget: false });
-		const box = new NewBoxEditor(editor, lineNumber, container);
+		const editor = this._instantiationService.createInstance(CodeEditorWidget, container, newBoxEditorOptions(this._configurationService), { isSimpleWidget: false });
+		const box = new NewBoxEditor();
 		box.store.add(editor);
-		box.store.add({ dispose: () => container.remove() });
+		box.store.add(toDisposable(() => container.remove()));
 		editor.setModel(model);
 
+		// The decoration moves with the text, so the line is found again even when lines above it change.
+		const lineMark = editor.createDecorationsCollection([{ range: new Range(lineNumber, 1, lineNumber, 1), options: { description: 'opaque-new-box-line' } }]);
 		const originalLineCount = model.getLineCount();
-		const updateHiddenAreas = () => {
-			const extraLines = Math.max(0, model.getLineCount() - originalLineCount);
-			const endLine = Math.min(model.getLineCount(), lineNumber + Math.min(extraLines, NEW_BOX_MAX_LINES - 1));
-			const ranges: Range[] = [];
-			if (lineNumber > 1) {
-				ranges.push(new Range(1, 1, lineNumber - 1, 1));
-			}
-			if (endLine < model.getLineCount()) {
-				ranges.push(new Range(endLine + 1, 1, model.getLineCount(), model.getLineMaxColumn(model.getLineCount())));
-			}
-			editor.setHiddenAreas(ranges, this);
-			const visibleLines = endLine - lineNumber + 1;
-			const lineHeight = editor.getOption(EditorOption.lineHeight);
-			const height = Math.max(24, visibleLines * lineHeight);
-			if (height !== box.height) {
-				box.height = height;
-				container.style.height = `${height}px`;
-				editor.layout(new Dimension(NEW_BOX_WIDTH, height));
-			}
-		};
+		const showOnlyNewLines = () => this._showOnlyNewLines(editor, box, container, model, lineNumber, originalLineCount);
 
 		this._newBox.value = box;
-		updateHiddenAreas();
+		showOnlyNewLines();
 		editor.setPosition(position);
 		editor.revealPositionInCenterIfOutsideViewport(position);
 		editor.focus();
-
-		box.store.add(editor.onDidChangeModelContent(() => updateHiddenAreas()));
+		box.store.add(editor.onDidChangeModelContent(showOnlyNewLines));
 
 		let closing = false;
-		const close = async () => {
+		const close = () => {
 			if (closing) {
 				return;
 			}
 			closing = true;
+			const currentLine = lineMark.getRange(0)?.startLineNumber;
 			this._newBox.clear();
-			await this._trimEmptyLine(model, lineNumber, originalLineCount);
-		};
-
-		box.store.add(editor.onDidBlurEditorText(() => { void close(); }));
-		box.store.add(editor.onKeyDown(e => {
-			if (e.keyCode === KeyCode.Escape) {
-				e.preventDefault();
-				e.stopPropagation();
-				void close();
+			if (currentLine !== undefined) {
+				this._trimEmptyLine(model, currentLine, originalLineCount);
 			}
-			const isCtrlEnter = (e.ctrlKey || e.metaKey) && e.keyCode === KeyCode.Enter;
-			if (isCtrlEnter) {
-				e.preventDefault();
-				e.stopPropagation();
-				void close();
+		};
+		box.store.add(editor.onDidBlurEditorText(close));
+		box.store.add(editor.onKeyDown(event => {
+			const isEscape = event.keyCode === KeyCode.Escape;
+			const isCtrlEnter = (event.ctrlKey || event.metaKey) && event.keyCode === KeyCode.Enter;
+			if (isEscape || isCtrlEnter) {
+				event.preventDefault();
+				event.stopPropagation();
+				close();
+				// The editor held the focus; without this the N and P keys of the graph stop working.
+				this._root?.focus();
 			}
 		}));
 	}
 
-	private async _trimEmptyLine(model: ITextModel, lineNumber: number, originalLineCount: number): Promise<void> {
-		if (lineNumber < 1 || lineNumber > model.getLineCount()) {
-			return;
+	/** Hides every line of the file but the new ones (up to NEW_BOX_MAX_LINES) and sizes the editor to them. */
+	private _showOnlyNewLines(editor: CodeEditorWidget, box: NewBoxEditor, container: HTMLElement, model: ITextModel, lineNumber: number, originalLineCount: number): void {
+		const extraLines = Math.max(0, model.getLineCount() - originalLineCount);
+		const endLine = Math.min(model.getLineCount(), lineNumber + Math.min(extraLines, NEW_BOX_MAX_LINES - 1));
+		const ranges: Range[] = [];
+		if (lineNumber > 1) {
+			ranges.push(new Range(1, 1, lineNumber - 1, 1));
 		}
-		if (model.getLineContent(lineNumber).trim().length !== 0) {
-			return;
+		if (endLine < model.getLineCount()) {
+			ranges.push(new Range(endLine + 1, 1, model.getLineCount(), model.getLineMaxColumn(model.getLineCount())));
 		}
-		if (model.getLineCount() < originalLineCount) {
-			return;
+		editor.setHiddenAreas(ranges, this);
+		const visibleLines = endLine - lineNumber + 1;
+		const lineHeight = editor.getOption(EditorOption.lineHeight);
+		const height = Math.max(NEW_BOX_MIN_HEIGHT, visibleLines * lineHeight);
+		if (height !== box.height) {
+			box.height = height;
+			container.style.height = `${height}px`;
+			editor.layout(new Dimension(NEW_BOX_WIDTH, height));
 		}
-		const start = lineNumber === 1 ? model.getOffsetAt({ lineNumber: 1, column: 1 }) : model.getOffsetAt({ lineNumber: lineNumber - 1, column: model.getLineMaxColumn(lineNumber - 1) });
-		const end = lineNumber === 1 && model.getLineCount() > 1
-			? model.getOffsetAt({ lineNumber: 2, column: 1 })
-			: model.getOffsetAt({ lineNumber, column: model.getLineMaxColumn(lineNumber) });
+	}
+
+	/** Removes the new line again when the user left it empty and no line was lost since. */
+	private _trimEmptyLine(model: ITextModel, lineNumber: number, originalLineCount: number): void {
 		const textModel = this._textModel;
-		const input = this.input;
-		if (!textModel || textModel.textEditorModel !== model || !(input instanceof GraphEditorInput) || textModel.isReadonly()) {
+		if (!textModel || textModel.textEditorModel !== model || textModel.isReadonly()) {
 			return;
 		}
-		model.pushStackElement();
-		model.pushEditOperations(null, [EditOperation.replace(Range.fromPositions(model.getPositionAt(start), model.getPositionAt(end)), '')], () => null);
-		model.pushStackElement();
+		const isEmpty = lineNumber <= model.getLineCount() && model.getLineContent(lineNumber).trim().length === 0;
+		if (!isEmpty || model.getLineCount() < originalLineCount) {
+			return;
+		}
+		applyTextEdits(model, [removeLine(model.getValue(), lineNumber)]);
 	}
 
 	/** Opens the box: an if or loop shows its inner graph, a call its callee's graph, anything else its code. With `reveal`, always its code. */
@@ -844,4 +828,39 @@ function openedBoxes(top: Graph, ids: readonly number[]): Box[] {
 /** The graph the pane shows: the top graph, or the first branch of the last opened box. */
 function shownGraph(top: Graph, opened: readonly Box[]): Graph {
 	return opened.at(-1)?.branches?.[0]?.graph ?? top;
+}
+
+/** Options of the code editor for a new line: a plain editor with no gutter, minimap or line numbers. */
+function newBoxEditorOptions(configurationService: IConfigurationService): ReturnType<typeof getSimpleEditorOptions> {
+	const options = getSimpleEditorOptions(configurationService);
+	options.lineNumbers = 'off';
+	options.minimap = { enabled: false };
+	options.scrollBeyondLastLine = false;
+	options.folding = false;
+	options.lineDecorationsWidth = 0;
+	options.lineNumbersMinChars = 0;
+	options.glyphMargin = false;
+	options.overviewRulerLanes = 0;
+	options.renderLineHighlight = 'none';
+	options.wordWrap = 'on';
+	return options;
+}
+
+/** Applies the edits as one undo step. */
+function applyTextEdits(model: ITextModel, edits: readonly TextEdit[]): void {
+	model.pushStackElement();
+	model.pushEditOperations(null, edits.map(edit => EditOperation.replace(Range.fromPositions(model.getPositionAt(edit.start), model.getPositionAt(edit.end)), edit.text)), () => null);
+	model.pushStackElement();
+}
+
+/** What is wrong with the ports the user typed, or undefined when they are fine. */
+function portInputProblem(text: string): string | undefined {
+	const input = parsePortInput(text);
+	if (!input.error) {
+		return undefined;
+	}
+	if (input.error === 'name') {
+		return localize('opaqueGraph.portNameInvalid', "'{0}' is not a name: use letters, digits, _ and $, not starting with a digit.", input.name);
+	}
+	return localize('opaqueGraph.setPortsInvalid', "Write the ports as in(a: number, b) out(c), with nothing after them.");
 }

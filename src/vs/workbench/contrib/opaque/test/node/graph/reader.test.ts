@@ -1132,6 +1132,58 @@ func f(items []int) int {
 		]);
 	});
 
+	test('a port line above an if keeps its branches and takes its ports', async () => {
+		const source = 'function f(x: number) {\n\t// opx in(x) out(y)\n\tif (x) {\n\t\tlog(x);\n\t}\n\treturn x;\n}';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		assert.ok(graph);
+		const box = graph.boxes[1];
+
+		assert.deepStrictEqual({ kind: box.kind, inlets: box.inlets, outlets: box.outlets, branches: box.branches?.length }, { kind: 'control', inlets: ['x'], outlets: ['y'], branches: 1 });
+	});
+
+	test('a port line above a return keeps it leaving', async () => {
+		const source = 'function f(y: number) {\n\t// opx in(y) out()\n\treturn y;\n}';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		assert.ok(graph);
+		const box = graph.boxes[1];
+
+		assert.deepStrictEqual({ label: box.label, inlets: box.inlets, outlets: box.outlets, leaves: box.leaves }, { label: 'return y;', inlets: ['y'], outlets: [], leaves: true });
+	});
+
+	test('a port comment after code on the line above is ordinary text', async () => {
+		const source = 'function f(a: number) {\n\tfoo(a); // opx in() out(z)\n\tbar(a);\n}';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes.slice(1).map(box => ({ label: box.label, inlets: box.inlets, outlets: box.outlets })), [
+			{ label: 'foo', inlets: ['a'], outlets: [] },
+			{ label: 'bar', inlets: ['a'], outlets: [] },
+		]);
+	});
+
+	test('a port line above a line of two statements belongs to the first one', async () => {
+		const source = 'function f(a: number) {\n\t// opx in() out(z)\n\tfoo(a); bar(a);\n}';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes.slice(1).map(box => ({ label: box.label, inlets: box.inlets, outlets: box.outlets })), [
+			{ label: 'foo(a);', inlets: [], outlets: ['z'] },
+			{ label: 'bar', inlets: ['a'], outlets: [] },
+		]);
+	});
+
+	test('marks statements that hold no value, and a return as leaving', async () => {
+		const source = 'def f(x):\n    import os\n    pass\n    return x';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes.slice(1).map(box => ({ label: box.label, noValue: box.noValue, leaves: box.leaves })), [
+			{ label: 'import os', noValue: true, leaves: undefined },
+			{ label: 'pass', noValue: true, leaves: undefined },
+			{ label: 'return x', noValue: undefined, leaves: true },
+		]);
+	});
+
 	test('loads a grammar after a failed load of it', async () => {
 		// Zig is only in the grammars folder, so the first load fails; the second must not get the cached failure.
 		await assert.rejects(loadLanguage([vsCodeWasmDir], 'zig'));

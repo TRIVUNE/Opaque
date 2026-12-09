@@ -36,6 +36,11 @@ suite('Opaque - Graph render', () => {
 		assert.ok(svg.includes('data-box="1" data-name="" data-side="out"'));
 	});
 
+	test('gives no empty outlet to a statement that holds no value', () => {
+		const importBox: Graph = { ...twoBoxes, boxes: [twoBoxes.boxes[0], { ...twoBoxes.boxes[1], noValue: true }] };
+		assert.strictEqual(renderGraph(importBox, layoutGraph(importBox)).includes('class="outlet unnamed"'), false);
+	});
+
 	test('writes every element, attribute and text in a fixed order', () => {
 		const controlBox: Graph = {
 			name: 'f',

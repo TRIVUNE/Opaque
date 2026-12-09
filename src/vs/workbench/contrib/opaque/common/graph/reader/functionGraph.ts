@@ -5,10 +5,10 @@
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { Box, Branch, Cord, Graph } from '../graph.js';
 import type { LanguageTable } from '../languages.js';
-import { parsePortLine } from '../ports.js';
+import { type PortLine, parsePortLine } from '../ports.js';
 import { type BindingParts, bindingForm } from './bindings.js';
 import { callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.js';
-import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, isBranchClause } from './control.js';
+import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, holdsNoValue, isBranchClause } from './control.js';
 import { collectLooseParameters, collectParameterNames, findParameterList, functionName, graphName, isValueDefinition, looseParameterNodes } from './names.js';
 import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, namedChildren, pushUnique } from './tree.js';
 import { collectOutlets, collectPropertyWriteInlets, collectReadInlets } from './writes.js';
@@ -115,28 +115,13 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 	const boxes: Box[] = [];
 	const queue = statements.slice();
 	for (let statement = queue.shift(); statement; statement = queue.shift()) {
-		const previous = portLineComment(statement);
-		if (previous) {
-			const line = parsePortLine(previous.text);
-			if (line) {
-				const box: Box = {
-					id: boxes.length + 1,
-					label: firstLineText(statement),
-					start: statement.startIndex,
-					end: statement.endIndex,
-					inlets: line.inlets.map(port => port.name),
-					outlets: line.outlets.map(port => port.name),
-				};
-				boxes.push(box);
-				box.outlets.forEach(name => known.add(name));
-				continue;
-			}
-		}
+		const comment = portLineComment(statement);
+		const portLine = comment && parsePortLine(comment.text);
 
 		const binding = bindingForm(statement, table);
 		if (binding) {
 			const { form, parts } = binding;
-			const box = readBindingBox(boxes.length + 1, form, parts, table, known);
+			const box = withPortLine(readBindingBox(boxes.length + 1, form, parts, table, known), portLine);
 			boxes.push(box);
 			box.outlets.forEach(name => known.add(name));
 			// The value of a let ... in follows its bindings, as the next statement.
@@ -146,7 +131,7 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 
 		const valueDefinition = isValueDefinition(statement, table);
 		if (isFunction(statement, table) && !valueDefinition) {
-			const box = readFunctionBox(boxes.length + 1, statement, table, known);
+			const box = withPortLine(readFunctionBox(boxes.length + 1, statement, table, known), portLine);
 			boxes.push(box);
 			box.outlets.forEach(name => known.add(name));
 			continue;
@@ -154,22 +139,31 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 
 		const control = controlNode(statement, table);
 		if (control) {
-			const box = readControlBox(boxes.length + 1, control, table, known);
+			const box = withPortLine(readControlBox(boxes.length + 1, control, table, known), portLine);
 			boxes.push(box);
 			box.outlets.forEach(name => known.add(name));
 			continue;
 		}
 
 		const firstBox = boxes.length;
-		const outlets = valueDefinition ? [functionName(statement, table)] : collectOutlets(statement, table);
+		let outlets: string[];
+		if (portLine) {
+			outlets = portNames(portLine.outlets);
+		} else if (valueDefinition) {
+			outlets = [functionName(statement, table)];
+		} else {
+			outlets = collectOutlets(statement, table);
+		}
 		const calls = collectCalls(statement, table);
 		const functions = collectFunctionNodes(statement, table);
-		const value = calls.roots.length === 1 && isStatementValue(statement, calls.roots[0].node, table) ? calls.roots[0] : undefined;
-		const propertyInlets = collectPropertyWriteInlets(statement, table);
+		// A port line makes the whole statement one box, so no call or function inside it gets a box of its own.
+		const value = !portLine && calls.roots.length === 1 && isStatementValue(statement, calls.roots[0].node, table) ? calls.roots[0] : undefined;
+		const propertyInlets = portLine ? [] : collectPropertyWriteInlets(statement, table);
 		const functionResults = new Map<number, string[]>();
 		const freeFunctionResults: string[] = [];
 
-		for (const component of orderComponents(calls, functions)) {
+		const components = portLine ? [] : orderComponents(calls, functions);
+		for (const component of components) {
 			if (component.fn) {
 				const box = readFunctionBox(boxes.length + 1, component.fn, table, known);
 				boxes.push(box);
@@ -211,7 +205,7 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 		}
 
 		if (!value) {
-			const inlets = collectExpressionInlets(statement, table, known, calls);
+			const inlets = portLine ? portNames(portLine.inlets) : collectExpressionInlets(statement, table, known, calls);
 			propertyInlets.forEach(name => pushUnique(inlets, name));
 			freeFunctionResults.forEach(name => pushUnique(inlets, name));
 			boxes.push({
@@ -226,6 +220,10 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 
 		outlets.forEach(name => known.add(name));
 
+		if (boxes.length > firstBox && holdsNoValue(statement)) {
+			boxes[boxes.length - 1].noValue = true;
+		}
+
 		const kind = boxes.length > firstBox ? exitKind(statement, table) : undefined;
 		if (kind) {
 			const lastBox = boxes[boxes.length - 1];
@@ -236,6 +234,19 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 		}
 	}
 	return boxes;
+}
+
+function portNames(ports: PortLine['inlets']): string[] {
+	return ports.map(port => port.name);
+}
+
+/** The box with the names of its port line instead of the names read from its code; unchanged without a port line. */
+function withPortLine(box: Box, portLine: PortLine | undefined): Box {
+	if (portLine) {
+		box.inlets = portNames(portLine.inlets);
+		box.outlets = portNames(portLine.outlets);
+	}
+	return box;
 }
 
 /** The box of a binding form (D20): its definitions are its inner graph, the names they define are its outlets, what they read from outside its inlets. */
@@ -369,10 +380,12 @@ function portLineComment(statement: TreeSitter.Node): TreeSitter.Node | undefine
 	return undefined;
 }
 
+/** The comment ending on the row above `statementRow`, when nothing but space comes before it on its own row: after code it is ordinary text. */
 function commentBefore(node: TreeSitter.Node, statementRow: number): TreeSitter.Node | undefined {
 	for (let previous = node.previousSibling; previous; previous = previous.previousSibling) {
 		if (previous.type.includes('comment')) {
-			return previous.endPosition.row === statementRow - 1 ? previous : undefined;
+			const startsItsRow = !previous.previousSibling || previous.previousSibling.endPosition.row < previous.startPosition.row;
+			return previous.endPosition.row === statementRow - 1 && startsItsRow ? previous : undefined;
 		}
 		if (previous.isNamed) {
 			return undefined;

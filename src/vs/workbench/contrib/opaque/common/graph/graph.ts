@@ -18,6 +18,7 @@ export interface Box {
 	exit?: ExitKind;     // set only on a statement box that leaves early
 	exits?: ExitKind[];  // set only on a control box: the exit kinds of everything inside it
 	leaves?: true;       // set on a statement box that leaves the function or loop (return, throw...), wherever it is: it has no value to name
+	noValue?: true;      // set on a statement box that holds no value to name (import, pass, global, using...)
 }
 
 /** One branch of a control box: its name and the graph of its statements. */

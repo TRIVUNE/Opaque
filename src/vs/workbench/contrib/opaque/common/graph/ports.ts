@@ -2,6 +2,9 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
+/** A name a port or a value may have: letters, digits, _ and $, not starting with a digit. */
+export const IDENTIFIER = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
+
 /** One port set by hand: a name and, when the user gave one, the type it expects. */
 export interface Port {
 	name: string;
@@ -17,12 +20,30 @@ export interface PortLine {
 // shortcut: a type holding `)` (a function type) ends the list early; allow nested parentheses if someone needs one.
 const PORT_LINE = /\bopx\s+in\s*\(([^)]*)\)\s+out\s*\(([^)]*)\)/;
 
+/** The ports as the user types them, after the comment mark and `opx`: nothing else may follow. */
+const PORT_INPUT = /^\s*in\s*\(([^)]*)\)\s+out\s*\(([^)]*)\)\s*$/;
+
+/** The result of reading typed ports: the line, or what is wrong with the text. */
+export type PortInput = { line: PortLine; error?: undefined } | { error: 'shape' } | { error: 'name'; name: string };
+
 /** Reads the port line from a comment's text, whatever its comment mark; `undefined` when there is none or it is malformed. */
 export function parsePortLine(commentText: string): PortLine | undefined {
 	const match = PORT_LINE.exec(commentText);
 	const inlets = match && parsePorts(match[1]);
 	const outlets = match && parsePorts(match[2]);
 	return inlets && outlets ? { inlets, outlets } : undefined;
+}
+
+/** Reads ports typed by the user, `in(a: number, b) out(c)`: the whole text must fit and every name must be an identifier. */
+export function parsePortInput(text: string): PortInput {
+	const match = PORT_INPUT.exec(text);
+	const inlets = match && parsePorts(match[1]);
+	const outlets = match && parsePorts(match[2]);
+	if (!inlets || !outlets) {
+		return { error: 'shape' };
+	}
+	const badPort = [...inlets, ...outlets].find(port => !IDENTIFIER.test(port.name));
+	return badPort ? { error: 'name', name: badPort.name } : { line: { inlets, outlets } };
 }
 
 /** The port line without its comment mark: `opx in(a: number, b) out(c)`. */

@@ -241,6 +241,15 @@ export function clauseVariables(clause: TreeSitter.Node, table: LanguageTable): 
 	return names;
 }
 
+// Words in a node type for a statement that holds no value: Python's pass_statement, Rust's use_declaration, Go's package_clause.
+// Not `declaration` alone: `lexical_declaration` (`const x = 1;`) holds a value.
+const NO_VALUE_TYPES = /(^|_)(import|pass|global|nonlocal|use|using|include|package|break|continue|goto|label)(_|$)/;
+
+/** Whether the statement holds no value that could be named: an import, a pass, a jump. */
+export function holdsNoValue(statement: TreeSitter.Node): boolean {
+	return NO_VALUE_TYPES.test(statement.type);
+}
+
 export function exitKind(statement: TreeSitter.Node, table: LanguageTable): ExitKind | undefined {
 	const children = namedChildren(statement);
 	const candidates = children.length === 1 ? [statement, children[0]] : [statement];

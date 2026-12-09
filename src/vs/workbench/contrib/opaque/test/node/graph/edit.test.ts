@@ -5,7 +5,9 @@
 import assert from 'assert';
 import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, deleteBox, insertLine, nameValue, removeArgument, renameInlet, setPortLine, type TextEdit } from '../../../common/graph/edit.js';
+import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, type TextEdit } from '../../../common/graph/edit.js';
+import { freeValueName } from '../../../common/graph/assignments.js';
+import { collectIdentifiers } from '../../../common/graph/reader/tree.js';
 import type { Box, Graph } from '../../../common/graph/graph.js';
 import { languages, type LanguageTable } from '../../../common/graph/languages.js';
 import type { PortLine } from '../../../common/graph/ports.js';
@@ -419,5 +421,60 @@ suite('Opaque - Graph edit', () => {
 		const outer = findBox(graph, 'foo');
 		assert.ok(outer);
 		assert.strictEqual(withTree(source, language, root => nameValue(source, root, languages.typescript, outer, 'value1', undefined)), undefined);
+	});
+
+	test('a comment after code on the line above is not a port line, so it is kept', async () => {
+		const source = 'function f(a: number) {\n\tfoo(a); // opx in() out(z)\n\tbar(a);\n}';
+		const { graph } = await readTestGraph(source, 'typescript', languages.typescript);
+		const box = findBox(graph, 'bar');
+		assert.ok(box);
+
+		assert.deepStrictEqual(applyEdits(source, [setPortLine(source, box, ports, '//')]),
+			'function f(a: number) {\n\tfoo(a); // opx in() out(z)\n\t// opx in(a: number) out(c)\n\tbar(a);\n}');
+	});
+
+	test('startsItsLine is false for the second statement of a line', async () => {
+		const source = 'function f(a: number) {\n\tfoo(a); bar(a);\n}';
+		const { graph } = await readTestGraph(source, 'typescript', languages.typescript);
+		const first = findBox(graph, 'foo');
+		const second = findBox(graph, 'bar');
+		assert.ok(first);
+		assert.ok(second);
+
+		assert.deepStrictEqual([startsItsLine(source, first), startsItsLine(source, second)], [true, false]);
+	});
+
+	test('removeLine removes the first, a middle, the last and the only line, with CRLF too', () => {
+		const lf = 'a\nb\nc';
+		assert.deepStrictEqual([
+			applyEdits(lf, [removeLine(lf, 1)]),
+			applyEdits(lf, [removeLine(lf, 2)]),
+			applyEdits(lf, [removeLine(lf, 3)]),
+			applyEdits('x', [removeLine('x', 1)]),
+			applyEdits('a\r\n\r\nc', [removeLine('a\r\n\r\nc', 2)]),
+			applyEdits('a\r\nb\r\n', [removeLine('a\r\nb\r\n', 2)]),
+		], ['b\nc', 'a\nc', 'a\nb', '', 'a\r\nc', 'a\r\n']);
+	});
+
+	test('the default anchor is the last box that does not leave, else the parameters box', async () => {
+		const { graph } = await readTestGraph(typescriptSource, 'typescript', languages.typescript);
+		const leaving = await readTestGraph('function f(x: number) {\n\treturn x;\n}', 'typescript', languages.typescript);
+
+		assert.deepStrictEqual([defaultAnchor(graph.boxes)?.label, defaultAnchor(leaving.graph.boxes)?.id], ['scale', 0]);
+	});
+
+	test('a value name is free against every identifier of the file, also in a nested block', async () => {
+		const source = 'def f(x):\n    if x:\n        value1 = 2\n    return x';
+		const language = await loadLanguage(wasmDirs, 'python');
+		const names = withTree(source, language, root => collectIdentifiers(root, languages.python).map(node => node.text));
+		assert.ok(names);
+
+		assert.strictEqual(freeValueName(names), 'value2');
+	});
+
+	test('nameValue refuses a statement that holds no value', async () => {
+		const source = 'def f(x):\n    import os\n    return x';
+		const { language, graph } = await readTestGraph(source, 'python', languages.python);
+		assert.strictEqual(withTree(source, language, root => nameValue(source, root, languages.python, graph.boxes[1], 'value1', '{name} = {value}')), undefined);
 	});
 });

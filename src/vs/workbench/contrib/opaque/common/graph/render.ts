@@ -106,7 +106,7 @@ export function renderTree(graph: Graph, layout: Layout): SvgNode {
 			parts.push({ tag: 'text', attributes: { class: 'port', x: String(right - TEXT_INSET), y: String(point.y + PORT_BASELINE), 'text-anchor': 'end' }, text: name });
 		}
 		// A statement whose value has no name yet gets an empty outlet: dragging a cord from it names the value (D24).
-		const hasUnnamedValue = box.id > 0 && !box.kind && !box.leaves && box.outlets.length === 0;
+		const hasUnnamedValue = box.id > 0 && !box.kind && !box.leaves && !box.noValue && box.outlets.length === 0;
 		if (hasUnnamedValue) {
 			const point = outletPoint(place, 0);
 			parts.push({ tag: 'circle', attributes: { class: 'outlet unnamed', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), 'data-box': String(box.id), 'data-name': '', 'data-side': 'out' } });
