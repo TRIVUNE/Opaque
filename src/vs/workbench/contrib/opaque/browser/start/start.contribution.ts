@@ -30,10 +30,9 @@ Registry.as<IEditorPaneRegistry>(EditorExtensions.EditorPane).registerEditorPane
 
 Registry.as<IEditorFactoryRegistry>(EditorExtensions.EditorFactory).registerEditorSerializer(StartEditorInput.ID, StartEditorInputSerializer);
 
-// The start page replaces VS Code's onboarding and Welcome page.
+// The start page replaces VS Code's Welcome page; VS Code's first-launch onboarding (sign-in, theme, keymap) stays.
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([{
 	overrides: {
-		'workbench.welcomePage.experimentalOnboarding': false,
 		'workbench.startupEditor': 'none',
 	}
 }]);

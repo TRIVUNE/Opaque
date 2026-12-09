@@ -30,5 +30,49 @@
 	"linuxDesktopName": "com.trivune.OPX",
 	"linuxIconName": "opx",
 	"reportIssueUrl": "https://github.com/TRIVUNE/Opaque/issues/new",
-	"urlProtocol": "opx"
+	"urlProtocol": "opx",
+	"onboardingThemes": [
+		{
+			"id": "opaque-classic",
+			"label": "Opaque Classic",
+			"themeId": "Opaque Classic",
+			"type": "dark"
+		},
+		{
+			"id": "dark-2026",
+			"label": "Dark 2026",
+			"themeId": "Dark 2026",
+			"type": "dark"
+		},
+		{
+			"id": "hc-dark",
+			"label": "Dark High Contrast",
+			"themeId": "Default High Contrast",
+			"type": "hcDark"
+		},
+		{
+			"id": "solarized-dark",
+			"label": "Solarized Dark",
+			"themeId": "Solarized Dark",
+			"type": "dark"
+		},
+		{
+			"id": "light-2026",
+			"label": "Light 2026",
+			"themeId": "Light 2026",
+			"type": "light"
+		},
+		{
+			"id": "hc-light",
+			"label": "Light High Contrast",
+			"themeId": "Default High Contrast Light",
+			"type": "hcLight"
+		},
+		{
+			"id": "solarized-light",
+			"label": "Solarized Light",
+			"themeId": "Solarized Light",
+			"type": "light"
+		}
+	]
 }

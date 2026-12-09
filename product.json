@@ -213,6 +213,12 @@
 	],
 	"onboardingThemes": [
 		{
+			"id": "opaque-classic",
+			"label": "Opaque Classic",
+			"themeId": "Opaque Classic",
+			"type": "dark"
+		},
+		{
 			"id": "dark-2026",
 			"label": "Dark 2026",
 			"themeId": "Dark 2026",
