@@ -146,7 +146,7 @@ export class GraphEditor extends EditorPane {
 		}));
 		this._register(addDisposableListener(graph, EventType.POINTER_DOWN, event => this._onPointerDown(event)));
 		this._register(addDisposableListener(graph, EventType.CLICK, event => this._onClick(event)));
-		this._register(addDisposableListener(graph, EventType.DBLCLICK, event => this._onDoubleClick(event)));
+		this._register(addDisposableListener(root, EventType.DBLCLICK, event => this._onDoubleClick(event)));
 		this._register(addDisposableListener(root, EventType.KEY_DOWN, event => this._onKeyDown(event)));
 	}
 
@@ -304,13 +304,11 @@ export class GraphEditor extends EditorPane {
 			crumbs.push(depth < names.length - 1 ? $('span.crumb', { 'data-depth': String(depth) }, name) : name);
 		}
 		reset(this._title, ...crumbs);
-		const newBox = this._newBox.value?.container;
-		if (newBox) {
-			newBox.remove();
-		}
-		reset(this._graph, svgElement(tree));
-		if (newBox) {
-			this._graph.appendChild(newBox);
+		if (this._newBox.value) {
+			// Replace only the drawing: taking the code box out of the page would blur it, which closes it.
+			this._graph.firstElementChild?.replaceWith(svgElement(tree));
+		} else {
+			reset(this._graph, svgElement(tree));
 		}
 		this._paintSelection();
 	}
@@ -433,7 +431,7 @@ export class GraphEditor extends EditorPane {
 
 	private _onDoubleClick(event: MouseEvent): void {
 		const target = event.target;
-		if (!(target instanceof Element) || target.closest('circle[data-side], path.cord, .new-box')) {
+		if (!(target instanceof Element) || target.closest('circle[data-side], path.cord, .new-box, .title')) {
 			return;
 		}
 		const box = target.closest('g.box');
@@ -441,9 +439,7 @@ export class GraphEditor extends EditorPane {
 			this._open(Number(box.getAttribute('data-id')), event.altKey);
 			return;
 		}
-		if (target.closest('svg') || target === this._graph) {
-			void this.addCodeBox();
-		}
+		void this.addCodeBox();
 	}
 
 	private _onKeyDown(event: KeyboardEvent): void {
