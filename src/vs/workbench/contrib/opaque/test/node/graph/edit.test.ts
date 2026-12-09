@@ -9,7 +9,7 @@ import { addArgument, deleteBox, insertLine, nameValue, removeArgument, renameIn
 import type { Box, Graph } from '../../../common/graph/graph.js';
 import { languages, type LanguageTable } from '../../../common/graph/languages.js';
 import type { PortLine } from '../../../common/graph/ports.js';
-import { loadLanguage, readGraph, withTree } from './graphLoader.js';
+import { loadLanguage, readGraph, tableFor, withTree } from './graphLoader.js';
 import { applyEdits } from './samples.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 
@@ -51,6 +51,11 @@ function typeLine(source: string, line: { edit: TextEdit; cursor: number } | und
 	}
 	const text = applyEdits(source, [line.edit]);
 	return text.slice(0, line.cursor) + typed + text.slice(line.cursor);
+}
+
+/** The insertLine edit for `after`, computed on a tree of `source`. */
+function placeLine(source: string, language: TreeSitter.Language, table: LanguageTable, after: Box, firstStatement: Box | undefined): { edit: TextEdit; cursor: number } | undefined {
+	return withTree(source, language, root => insertLine(source, root, table, after, firstStatement));
 }
 
 async function readTestGraph(source: string, languageId: string, table: LanguageTable): Promise<{ language: TreeSitter.Language; graph: Graph }> {
@@ -161,11 +166,11 @@ suite('Opaque - Graph edit', () => {
 	});
 
 	test('inserts an empty line after a box, indented like it, with the cursor after the indentation', async () => {
-		const { graph } = await readTestGraph(typescriptSource, 'typescript', languages.typescript);
+		const { language, graph } = await readTestGraph(typescriptSource, 'typescript', languages.typescript);
 		const after = findBox(graph, 'total');
 		assert.ok(after);
 
-		assert.deepStrictEqual(typeLine(typescriptSource, insertLine(typescriptSource, after, undefined), 'clamp(sum);'), `function mix(input: number[], gain: number) {
+		assert.deepStrictEqual(typeLine(typescriptSource, placeLine(typescriptSource, language, languages.typescript, after, undefined), 'clamp(sum);'), `function mix(input: number[], gain: number) {
 	const sum = total(input);
 	clamp(sum);
 	const y = scale(sum, 2);
@@ -174,15 +179,15 @@ suite('Opaque - Graph edit', () => {
 	});
 
 	test('inserts a line before the first statement for the parameters box, and none in an empty body', async () => {
-		const { graph } = await readTestGraph(typescriptSource, 'typescript', languages.typescript);
+		const { language, graph } = await readTestGraph(typescriptSource, 'typescript', languages.typescript);
 		const parameters = findBox(graph, 'in');
 		const firstStatement = findBox(graph, 'total');
 		assert.ok(parameters);
 		assert.ok(firstStatement);
 
 		assert.deepStrictEqual([
-			typeLine(typescriptSource, insertLine(typescriptSource, parameters, firstStatement), 'clamp(sum);'),
-			insertLine('function mix() {\n}', parameters, undefined),
+			typeLine(typescriptSource, placeLine(typescriptSource, language, languages.typescript, parameters, firstStatement), 'clamp(sum);'),
+			placeLine('function mix() {\n}', language, languages.typescript, parameters, undefined),
 		], [`function mix(input: number[], gain: number) {
 	clamp(sum);
 	const sum = total(input);
@@ -196,15 +201,15 @@ suite('Opaque - Graph edit', () => {
     if gain > 1:
         sum = total(input)
     return sum`;
-		const { graph } = await readTestGraph(source, 'python', languages.python);
+		const { language, graph } = await readTestGraph(source, 'python', languages.python);
 		const control = graph.boxes.find(box => box.kind === 'control');
 		const last = graph.boxes.at(-1);
 		assert.ok(control);
 		assert.ok(last);
 
 		assert.deepStrictEqual([
-			typeLine(source, insertLine(source, control, undefined), 'z = clamp(sum)'),
-			typeLine(source, insertLine(source, last, undefined), 'z = clamp(sum)'),
+			typeLine(source, placeLine(source, language, languages.python, control, undefined), 'z = clamp(sum)'),
+			typeLine(source, placeLine(source, language, languages.python, last, undefined), 'z = clamp(sum)'),
 		], [`def mix(input, gain):
     if gain > 1:
         sum = total(input)
@@ -216,13 +221,45 @@ suite('Opaque - Graph edit', () => {
     z = clamp(sum)`]);
 	});
 
+	test('inserts a line inside the enclosing form of a Lisp, before the closing brackets that end the line', async () => {
+		const source = `(defn mix [input gain]
+  (let [sum (total input)]
+    (scale sum 2)))`;
+		const language = await loadLanguage(wasmDirs, 'clojure');
+		const table = tableFor('clojure', language);
+		const graph = readGraph(source, language, table, 0);
+		const after = graph && findBox(graph, 'scale');
+		assert.ok(after);
+
+		assert.deepStrictEqual(typeLine(source, placeLine(source, language, table, after, undefined), '(clamp sum)'), `(defn mix [input gain]
+  (let [sum (total input)]
+    (scale sum 2)
+    (clamp sum)))`);
+	});
+
+	test('inserts a line after the whole statement of a box that sits inside an expression', async () => {
+		const source = `mix(Input, Gain) ->
+    Sum = lists:foldl(fun(S, Acc) -> Acc + S * Gain end, 0, Input),
+    Sum / 2.`;
+		const language = await loadLanguage(wasmDirs, 'erlang');
+		const table = tableFor('erlang', language);
+		const graph = readGraph(source, language, table, 0);
+		const after = graph?.boxes.find(box => box.id > 0);
+		assert.ok(after);
+
+		assert.deepStrictEqual(typeLine(source, placeLine(source, language, table, after, undefined), 'Y = 1,'), `mix(Input, Gain) ->
+    Sum = lists:foldl(fun(S, Acc) -> Acc + S * Gain end, 0, Input),
+    Y = 1,
+    Sum / 2.`);
+	});
+
 	test('inserts a line with the source\'s CRLF line break', async () => {
 		const source = 'fn mix(input: &[f32], gain: f32) -> f32 {\r\n    let sum = total(input);\r\n    scale(sum, gain)\r\n}';
-		const { graph } = await readTestGraph(source, 'rust', languages.rust);
+		const { language, graph } = await readTestGraph(source, 'rust', languages.rust);
 		const after = findBox(graph, 'total');
 		assert.ok(after);
 
-		assert.deepStrictEqual(typeLine(source, insertLine(source, after, undefined), 'clamp(sum);'),
+		assert.deepStrictEqual(typeLine(source, placeLine(source, language, languages.rust, after, undefined), 'clamp(sum);'),
 			'fn mix(input: &[f32], gain: f32) -> f32 {\r\n    let sum = total(input);\r\n    clamp(sum);\r\n    scale(sum, gain)\r\n}');
 	});
 

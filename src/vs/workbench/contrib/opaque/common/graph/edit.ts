@@ -58,19 +58,11 @@ export function removeArgument(root: TreeSitter.Node, table: LanguageTable, box:
  * without breaking that call.
  */
 export function deleteBox(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box): TextEdit[] | undefined {
-	const node = root.descendantForIndex(box.start, Math.max(box.start, box.end - 1));
-	if (!node) {
+	const found = statementOfBox(source, root, table, box);
+	if (!found || found.insideCall) {
 		return undefined;
 	}
-	const lineStart = startOfLine(source, node.startIndex);
-	const lineEnd = endOfLine(source, node.endIndex);
-	let statement = node;
-	for (let parent = node.parent; parent && lineStart <= parent.startIndex && parent.endIndex <= lineEnd && !isStatementHolder(parent, table); parent = parent.parent) {
-		if (table.calls.includes(parent.type)) {
-			return undefined;
-		}
-		statement = parent;
-	}
+	const statement = found.node;
 	const before = source.slice(startOfLine(source, statement.startIndex), statement.startIndex);
 	const after = source.slice(statement.endIndex, endOfLine(source, statement.endIndex));
 	if (/^[ \t]*$/.test(before) && /^[ \t]*;?[ \t]*$/.test(after)) {
@@ -80,18 +72,41 @@ export function deleteBox(source: string, root: TreeSitter.Node, table: Language
 	return [{ start: statement.startIndex, end: statement.endIndex, text: '' }];
 }
 
+/**
+ * The statement the box is part of: the box's node, widened to the largest parent that stays on the box's lines and is
+ * not a statement holder. `insideCall` is true when a call lies between the box and that statement.
+ */
+export function statementOfBox(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box): { node: TreeSitter.Node; insideCall: boolean } | undefined {
+	const node = root.descendantForIndex(box.start, Math.max(box.start, box.end - 1));
+	if (!node) {
+		return undefined;
+	}
+	const lineStart = startOfLine(source, node.startIndex);
+	const lineEnd = endOfLine(source, node.endIndex);
+	let statement = node;
+	let insideCall = false;
+	for (let parent = node.parent; parent && lineStart <= parent.startIndex && parent.endIndex <= lineEnd && !isStatementHolder(parent, table); parent = parent.parent) {
+		if (table.calls.includes(parent.type)) {
+			insideCall = true;
+		}
+		statement = parent;
+	}
+	return { node: statement, insideCall };
+}
+
 /** Whether `node` holds statements (a block, a body wrapper, a function or the file), so a statement stops below it. */
 function isStatementHolder(node: TreeSitter.Node, table: LanguageTable): boolean {
 	return node.parent === null || table.blocks.includes(node.type) || table.bodyWrappers.includes(node.type) || table.functions.includes(node.type);
 }
 
 /**
- * The edit that inserts one empty line for a new statement: after the line where `after` ends, or before `firstStatement`
+ * The edit that inserts one empty line for a new statement: after the line where the statement of `after` ends (before
+ * the closing brackets that end an enclosing form when only those follow it), or before `firstStatement`
  * when `after` is the parameters box, indented like that neighbour and with the source's own line break. `cursor` is
  * the offset in the new text at the end of the new line's indentation. Undefined when there is no statement to place
  * the line next to (an empty body).
  */
-export function insertLine(source: string, after: Box, firstStatement: Box | undefined): { edit: TextEdit; cursor: number } | undefined {
+export function insertLine(source: string, root: TreeSitter.Node, table: LanguageTable, after: Box, firstStatement: Box | undefined): { edit: TextEdit; cursor: number } | undefined {
 	const eol = source.includes('\r\n') ? '\r\n' : '\n';
 	if (after.id === 0) {
 		if (!firstStatement) {
@@ -102,11 +117,27 @@ export function insertLine(source: string, after: Box, firstStatement: Box | und
 		return { edit: { start, end: start, text: indent + eol }, cursor: start + indent.length };
 	}
 	const indent = indentation(source, after.start);
-	const lineEnd = endOfLine(source, after.end);
+	const statement = statementOfBox(source, root, table, after)?.node;
+	const statementEnd = statement?.endIndex ?? after.end;
+	const lineEnd = endOfLine(source, statementEnd);
+	// Only closing brackets follow the statement on its line and they end a top-level form (Lisp): the new line goes before them.
+	if (statement && /^[ \t]*[)\]}]+[ \t\r]*$/.test(source.slice(statementEnd, lineEnd)) && isLastInTopLevelForm(source, statement, lineEnd)) {
+		return { edit: { start: statementEnd, end: statementEnd, text: eol + indent }, cursor: statementEnd + eol.length + indent.length };
+	}
 	if (lineEnd < source.length) {
 		return { edit: { start: lineEnd + 1, end: lineEnd + 1, text: indent + eol }, cursor: lineEnd + 1 + indent.length };
 	}
 	return { edit: { start: lineEnd, end: lineEnd, text: eol + indent }, cursor: lineEnd + eol.length + indent.length };
+}
+
+/** Whether the top-level node that contains `statement` ends where the line ends, so `statement` is the last thing in it. */
+function isLastInTopLevelForm(source: string, statement: TreeSitter.Node, lineEnd: number): boolean {
+	const contentEnd = source.slice(0, lineEnd).trimEnd().length;
+	let outer = statement;
+	while (outer.parent?.parent) {
+		outer = outer.parent;
+	}
+	return outer.endIndex === contentEnd;
 }
 
 /**

@@ -140,7 +140,7 @@ How we work:
 #### Track L: every language
 A cell is done when it is `ok`. It may be `n/a` only when the language lacks the construct, with the reason written in `expected.json`. A cell is "not fixable" only with the user's yes.
 - [ ] L0. The levers measure what OPX does. In `editCoverage.ts`, `add` is the code box placed after a whole statement. A new column `name` names a value: a code box holding a bare expression gets a name. Every failing cell names its cause family. *Check:* the table regenerates and its test passes.
-- [ ] L1. Code box placement:
+- [x] L1. Code box placement (done 2026-12-09: `add` 90 to 107 of 138; by hand in TypeScript and Clojure):
   - The new line goes after the whole statement that holds the box.
   - When closing brackets share the box's last line (the Lisps), the line goes inside the enclosing form.
   - This fixes families A, B, C and E of the 48 failures (`research/EDIT_COVERAGE.md`).

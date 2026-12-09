@@ -525,13 +525,13 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const source = model.getValue();
-		const insertion = insertLine(source, anchor, shown.boxes[1]);
-		if (!insertion) {
-			this._notificationService.info(localize('opaqueGraph.noLine', "There is no place to add a line here."));
-			return;
-		}
-		const applied = await this._edit(() => [insertion.edit], '');
-		if (!applied) {
+		const placed: { insertion?: ReturnType<typeof insertLine> } = {};
+		const applied = await this._edit((root, table) => {
+			placed.insertion = insertLine(source, root, table, anchor, shown.boxes[1]);
+			return placed.insertion && [placed.insertion.edit];
+		}, localize('opaqueGraph.noLine', "There is no place to add a line here."));
+		const insertion = placed.insertion;
+		if (!applied || !insertion) {
 			return;
 		}
 		const position = model.getPositionAt(insertion.cursor);

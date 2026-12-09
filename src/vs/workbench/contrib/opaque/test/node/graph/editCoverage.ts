@@ -13,7 +13,7 @@
 import * as fs from 'fs';
 import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, deleteBox, insertLine, type TextEdit } from '../../../common/graph/edit.js';
+import { addArgument, deleteBox, insertLine, statementOfBox, type TextEdit } from '../../../common/graph/edit.js';
 import type { Box, Graph } from '../../../common/graph/graph.js';
 import type { LanguageTable } from '../../../common/graph/languages.js';
 import { withTree } from './graphLoader.js';
@@ -32,15 +32,24 @@ const levers = {
 	add: {
 		boxes: graph => graph.boxes.filter(box => box.id > 0).slice(0, 1),
 		// A code box after the first statement, with a copy of that statement typed into it: valid code in most languages.
-		edits: (source, _root, _table, box) => {
-			const line = insertLine(source, box, undefined);
-			if (!line) {
+		edits: (source, root, table, box) => {
+			const line = insertLine(source, root, table, box, undefined);
+			const statement = statementOfBox(source, root, table, box);
+			if (!line || !statement) {
 				return undefined;
 			}
+			// A terminator (`;`, `,`, `.`) right after the statement stays with the copy.
+			const lineEnd = source.indexOf('\n', statement.node.endIndex);
+			const restOfLine = source.slice(statement.node.endIndex, lineEnd < 0 ? source.length : lineEnd);
+			const terminator = /^[ \t]*[;,.]/.exec(restOfLine)?.[0].trimStart() ?? '';
+			const copy = source.slice(statement.node.startIndex, statement.node.endIndex) + terminator;
 			const at = line.cursor - line.edit.start;
-			return [{ ...line.edit, text: line.edit.text.slice(0, at) + source.slice(box.start, box.end) + line.edit.text.slice(at) }];
+			return [{ ...line.edit, text: line.edit.text.slice(0, at) + copy + line.edit.text.slice(at) }];
 		},
-		missing: (graph, box, changed) => changed.boxes.length === graph.boxes.length + 1 && changed.boxes.filter(other => other.label === box.label).length === 2 ? undefined : 'one more box with the same code',
+		missing: (graph, box, changed) => {
+			const countOf = (candidate: Graph) => candidate.boxes.filter(other => other.label === box.label).length;
+			return countOf(changed) === countOf(graph) + 1 ? undefined : 'one more box with the same code';
+		},
 	},
 	connect: {
 		// Only boxes that do not read `gain` yet: otherwise the check would pass without the edit.
@@ -117,9 +126,9 @@ async function renderEditCoverage(): Promise<string> {
 		'node --liftoff-only out/vs/workbench/contrib/opaque/test/node/graph/editCoverage.js --write',
 		'```',
 		'',
-		'The edits, on the top graph of `mix`: `add` inserts a call `clamp` with the outlets of the first box after that box, its result named `z`; `connect` adds the argument `gain` to the first call that accepts one and does not read `gain` yet; `delete` removes the statement of the first box that can be deleted.',
+		'The edits, on the top graph of `mix`: `add` inserts a code box after the first box, with a copy of the statement of that box typed into it; `connect` adds the argument `gain` to the first call that accepts one and does not read `gain` yet; `delete` removes the statement of the first box that can be deleted.',
 		'',
-		'A cell is `ok`, or the first of these that applies: `NOT OFFERED` (the edit function gave no edit for any box tried), `PARSE ERROR` (the new text does not parse), `NO GRAPH` (no function is found in the new text), `MISSING (...)` (the new graph does not show the change: `clamp` or `z` for add, `gain` for connect, `one box fewer` for delete). `SAMPLE ERROR` means the sample does not parse; `NO GRAPH` on all cells of a row means no graph is read from the sample itself.',
+		'A cell is `ok`, or the first of these that applies: `NOT OFFERED` (the edit function gave no edit for any box tried), `PARSE ERROR` (the new text does not parse), `NO GRAPH` (no function is found in the new text), `MISSING (...)` (the new graph does not show the change: one more box with the same code for add, `gain` for connect, `one box fewer` for delete). `SAMPLE ERROR` means the sample does not parse; `NO GRAPH` on all cells of a row means no graph is read from the sample itself.',
 		'',
 		`Languages: ${rows.length}.`,
 		'',
