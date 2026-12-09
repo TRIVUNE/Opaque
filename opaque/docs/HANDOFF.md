@@ -14,12 +14,18 @@ Written 2026-12-09. Read this first when you resume on any machine, then `CLAUDE
 - Naming a value: a box with no outlet gets an empty outlet; dragging from it asks for a name (`value1`) and writes the assignment (table in `assignments.ts`, else copied from the function) and the connection in one edit (3241b3cf716).
 - This machine: Node 24.22.3 (winget), VS 2026 Spectre libraries, `pnpm` shim in `~/bin`, grammars fetched (`fetch-grammars.mts` now sends a User-Agent).
 
+## Done later on 2026-12-09
+- Warp (2026.12.02) and Cursor (3.33.38) studied again with REA on this machine: `research/apps/WARP.md`, `CURSOR.md`, and Cursor's UI measured part by part in `CURSOR_UI.md`. Cursor's release build refuses remote debugging, so OPX's look is checked by sampling OPX's pixels against those values.
+- Plan Step 5.c with decisions D26 to D29 (grilled with the user): tracks L (every language), UI (full VS Code drawn with Cursor's UI) and SY (systems graph).
+- L1 and L2 part 1: the code box works in 114 of 138 languages (was 90). UI1: Cursor's colours and syntax colours in Opaque Classic; VS Code's experimental modern UI off by default.
+- All 15 findings of the ponytail review of the code box fixed (91 tests).
+
 ## Next, in order
-Follow `PLAN.md` Step 5.c, section "Order" (decisions D26 to D29, settled with the user on 2026-12-09):
-1. Read-only ponytail review of the code written on 2026-12-09; findings go to the user before any edit.
-2. UI1 (Opaque Classic colours from Cursor's system, plus its syntax colours) and L2 (binding groups for expression languages) in parallel; then UI2 (tokens and the merge guard test).
-3. L0, L3 to L7 one at a time; UI3 to UI6 alongside; SY1 to SY4 after track L.
-Sources: `research/EDIT_COVERAGE.md` (add 107 of 138 after L1), `research/COVERAGE.md`, `research/apps/CURSOR_UI.md`, `research/apps/WARP.md`.
+Follow `PLAN.md` Step 5.c, section "Order":
+1. UI2: `look/tokens.css` (VS Code's registered size variables set to Cursor's values) and the merge guard test.
+2. L2 part 2: `let ... in` chains (OCaml, SML, Nickel, Jsonnet, Pkl, OpenSCAD), creating a group (Faust, Clarity), Agda. Then L0 (the `name` column), L3 to L7.
+3. UI3 to UI6 alongside; SY1 to SY4 after track L.
+Work as pstack with Sonnet subagents (user, 2026-12-09); one unit per commit; Claude reviews, tests and commits.
 
 Known: the open code box keeps its first position while the graph redraws around it; undo after closing an empty box first restores the blank line.
 
