@@ -12,14 +12,19 @@ import { ResourceMap } from '../../../../../base/common/map.js';
 import { basename, isEqual } from '../../../../../base/common/resources.js';
 import { ICodeEditor } from '../../../../../editor/browser/editorBrowser.js';
 import { ICodeEditorService } from '../../../../../editor/browser/services/codeEditorService.js';
+import { CodeEditorWidget } from '../../../../../editor/browser/widget/codeEditor/codeEditorWidget.js';
 import { EditOperation } from '../../../../../editor/common/core/editOperation.js';
+import { EditorOption } from '../../../../../editor/common/config/editorOptions.js';
 import { Range } from '../../../../../editor/common/core/range.js';
 import { ITextModel } from '../../../../../editor/common/model.js';
+import { KeyCode } from '../../../../../base/common/keyCodes.js';
 import { ILanguageFeaturesService } from '../../../../../editor/common/services/languageFeatures.js';
 import { IResolvedTextEditorModel, ITextModelService } from '../../../../../editor/common/services/resolverService.js';
 import { getDefinitionsAtPosition } from '../../../../../editor/contrib/gotoSymbol/browser/goToSymbol.js';
 import { localize } from '../../../../../nls.js';
+import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { IEditorOptions, ITextEditorOptions, ITextEditorSelection } from '../../../../../platform/editor/common/editor.js';
+import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { IStorageService } from '../../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
@@ -28,10 +33,11 @@ import { EditorPane } from '../../../../browser/parts/editor/editorPane.js';
 import { DEFAULT_EDITOR_ASSOCIATION, IEditorOpenContext } from '../../../../common/editor.js';
 import { IEditorGroup } from '../../../../services/editor/common/editorGroupsService.js';
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
-import { addArgument, deleteBox, removeArgument, renameInlet, TextEdit } from '../../common/graph/edit.js';
+import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
+import { addArgument, deleteBox, insertLine, removeArgument, renameInlet, TextEdit } from '../../common/graph/edit.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
-import { layoutGraph } from '../../common/graph/layout.js';
+import { layoutGraph, Place } from '../../common/graph/layout.js';
 import { renderTree } from '../../common/graph/render.js';
 import { GraphEditorInput } from './graphEditorInput.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
@@ -59,6 +65,27 @@ interface Draft {
 	path: SVGPathElement;
 }
 
+/** The pane-owned code editor for a new line, before the graph is read again. */
+class NewBoxEditor {
+	readonly store = new DisposableStore();
+	height = 0;
+
+	constructor(
+		readonly editor: CodeEditorWidget,
+		readonly line: number,
+		readonly container: HTMLElement,
+	) { }
+
+	dispose(): void {
+		this.store.dispose();
+	}
+}
+
+/** Maximum number of visible lines for the new-box editor. */
+const NEW_BOX_MAX_LINES = 5;
+/** Width of the new-box editor. */
+const NEW_BOX_WIDTH = 320;
+
 /**
  * Editor pane that shows the function at the cursor as boxes joined by cords. Each gesture is one text edit.
  */
@@ -81,6 +108,7 @@ export class GraphEditor extends EditorPane {
 	private _draft: Draft | undefined;
 	/** A drag ends with a click on the common ancestor; that click must not clear the selection. */
 	private _suppressClick = false;
+	private readonly _newBox = this._register(new MutableDisposable<NewBoxEditor>());
 
 	private readonly _inputDisposables = this._register(new DisposableStore());
 	private readonly _dragListeners = this._register(new MutableDisposable<DisposableStore>());
@@ -97,6 +125,8 @@ export class GraphEditor extends EditorPane {
 		@IEditorService private readonly _editorService: IEditorService,
 		@ILanguageFeaturesService private readonly _languageFeaturesService: ILanguageFeaturesService,
 		@INotificationService private readonly _notificationService: INotificationService,
+		@IConfigurationService private readonly _configurationService: IConfigurationService,
+		@IInstantiationService private readonly _instantiationService: IInstantiationService,
 	) {
 		super(GraphEditor.ID, group, telemetryService, themeService, storageService);
 	}
@@ -170,6 +200,7 @@ export class GraphEditor extends EditorPane {
 		this._inputDisposables.clear();
 		this._readScheduler.cancel();
 		this._cancelDrag();
+		this._newBox.clear();
 		this._textModel = undefined;
 		this._state = undefined;
 		this._selection = undefined;
@@ -273,7 +304,14 @@ export class GraphEditor extends EditorPane {
 			crumbs.push(depth < names.length - 1 ? $('span.crumb', { 'data-depth': String(depth) }, name) : name);
 		}
 		reset(this._title, ...crumbs);
+		const newBox = this._newBox.value?.container;
+		if (newBox) {
+			newBox.remove();
+		}
 		reset(this._graph, svgElement(tree));
+		if (newBox) {
+			this._graph.appendChild(newBox);
+		}
 		this._paintSelection();
 	}
 
@@ -395,12 +433,16 @@ export class GraphEditor extends EditorPane {
 
 	private _onDoubleClick(event: MouseEvent): void {
 		const target = event.target;
-		if (!(target instanceof Element) || target.closest('circle[data-side]')) {
+		if (!(target instanceof Element) || target.closest('circle[data-side], path.cord, .new-box')) {
 			return;
 		}
 		const box = target.closest('g.box');
 		if (box) {
 			this._open(Number(box.getAttribute('data-id')), event.altKey);
+			return;
+		}
+		if (target.closest('svg') || target === this._graph) {
+			void this.addCodeBox();
 		}
 	}
 
@@ -408,6 +450,16 @@ export class GraphEditor extends EditorPane {
 		if (event.key === 'Escape') {
 			this._cancelDrag();
 			return;
+		}
+		if (event.key === 'n' || event.key === 'N') {
+			if (!event.ctrlKey && !event.altKey && !event.metaKey) {
+				const active = getWindow(this._root).document.activeElement;
+				if (active === this._root) {
+					event.preventDefault();
+					this.addCodeBox();
+					return;
+				}
+			}
 		}
 		const selection = this._selection;
 		if ((event.key !== 'Delete' && event.key !== 'Backspace') || !selection) {
@@ -432,6 +484,38 @@ export class GraphEditor extends EditorPane {
 			return undefined;
 		}
 		return shownGraph(state.top, openedBoxes(state.top, state.path)).boxes.find(box => box.id === id);
+	}
+
+	/** Inserts an empty line and opens a code editor for it inside the graph. */
+	async addCodeBox(): Promise<void> {
+		const state = this._state;
+		const textModel = this._textModel;
+		const model = textModel?.textEditorModel;
+		const input = this.input;
+		if (!state || !textModel || !model || !(input instanceof GraphEditorInput)) {
+			return;
+		}
+		if (state.version !== model.getVersionId() || textModel.isReadonly()) {
+			return;
+		}
+		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
+		const selection = this._selection;
+		const anchor = (selection?.kind === 'box' ? shown.boxes.find(box => box.id === selection.id) : undefined) ?? shown.boxes.at(-1);
+		if (!anchor) {
+			return;
+		}
+		const source = model.getValue();
+		const insertion = insertLine(source, anchor, shown.boxes[1]);
+		if (!insertion) {
+			this._notificationService.info(localize('opaqueGraph.noLine', "There is no place to add a line here."));
+			return;
+		}
+		const applied = await this._edit(() => [insertion.edit], '');
+		if (!applied) {
+			return;
+		}
+		const position = model.getPositionAt(insertion.cursor);
+		this._openNewBoxEditor(model, position.lineNumber, position, layoutGraph(shown).places.get(anchor.id), anchor.id === 0);
 	}
 
 	private _connect(to: number, name: string, inlet: string | undefined): void {
@@ -466,28 +550,142 @@ export class GraphEditor extends EditorPane {
 	 * Applies the edits that `make` finds on a fresh tree of the text, as one undo stop.
 	 * Shows `refusal` when `make` finds none, and does nothing when the text changed since the graph was read.
 	 */
-	private async _edit(make: (root: TreeNode, table: LanguageTable, source: string) => TextEdit[] | undefined, refusal: string): Promise<void> {
+	private async _edit(make: (root: TreeNode, table: LanguageTable, source: string) => TextEdit[] | undefined, refusal: string): Promise<boolean> {
 		const textModel = this._textModel;
 		const version = this._state?.version;
 		const model = textModel?.textEditorModel;
 		const input = this.input;
 		if (!textModel || !model || model.getVersionId() !== version || !(input instanceof GraphEditorInput) || textModel.isReadonly()) {
-			return;
+			return false;
 		}
 		const source = model.getValue();
 		const result = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => ({ edits: make(root, table, source) }));
 		if (!result || model.getVersionId() !== version) {
-			return;
+			return false;
 		}
 		if (!result.edits) {
-			this._notificationService.info(refusal);
-			return;
+			if (refusal) {
+				this._notificationService.info(refusal);
+			}
+			return false;
 		}
 		if (result.edits.length === 0) {
-			return;
+			return false;
 		}
 		model.pushStackElement();
 		model.pushEditOperations(null, result.edits.map(edit => EditOperation.replace(Range.fromPositions(model.getPositionAt(edit.start), model.getPositionAt(edit.end)), edit.text)), () => null);
+		model.pushStackElement();
+		return true;
+	}
+
+	private _openNewBoxEditor(model: ITextModel, lineNumber: number, position: { lineNumber: number; column: number }, place: Place | undefined, besideParameters: boolean): void {
+		if (!this._graph) {
+			return;
+		}
+		this._newBox.clear();
+
+		const container = append(this._graph, $('.new-box'));
+		container.style.width = `${NEW_BOX_WIDTH}px`;
+		if (place) {
+			container.style.left = `${besideParameters ? place.x + place.width + 60 : place.x}px`;
+			container.style.top = `${besideParameters ? place.y : place.y + place.height + 20}px`;
+		}
+
+		const options = getSimpleEditorOptions(this._configurationService);
+		options.lineNumbers = 'off';
+		options.minimap = { enabled: false };
+		options.scrollBeyondLastLine = false;
+		options.folding = false;
+		options.lineDecorationsWidth = 0;
+		options.lineNumbersMinChars = 0;
+		options.glyphMargin = false;
+		options.overviewRulerLanes = 0;
+		options.renderLineHighlight = 'none';
+		options.wordWrap = 'on';
+
+		const editor = this._instantiationService.createInstance(CodeEditorWidget, container, options, { isSimpleWidget: false });
+		const box = new NewBoxEditor(editor, lineNumber, container);
+		box.store.add(editor);
+		box.store.add({ dispose: () => container.remove() });
+		editor.setModel(model);
+
+		const originalLineCount = model.getLineCount();
+		const updateHiddenAreas = () => {
+			const extraLines = Math.max(0, model.getLineCount() - originalLineCount);
+			const endLine = Math.min(model.getLineCount(), lineNumber + Math.min(extraLines, NEW_BOX_MAX_LINES - 1));
+			const ranges: Range[] = [];
+			if (lineNumber > 1) {
+				ranges.push(new Range(1, 1, lineNumber - 1, 1));
+			}
+			if (endLine < model.getLineCount()) {
+				ranges.push(new Range(endLine + 1, 1, model.getLineCount(), model.getLineMaxColumn(model.getLineCount())));
+			}
+			editor.setHiddenAreas(ranges, this);
+			const visibleLines = endLine - lineNumber + 1;
+			const lineHeight = editor.getOption(EditorOption.lineHeight);
+			const height = Math.max(24, visibleLines * lineHeight);
+			if (height !== box.height) {
+				box.height = height;
+				container.style.height = `${height}px`;
+				editor.layout(new Dimension(NEW_BOX_WIDTH, height));
+			}
+		};
+
+		this._newBox.value = box;
+		updateHiddenAreas();
+		editor.setPosition(position);
+		editor.revealPositionInCenterIfOutsideViewport(position);
+		editor.focus();
+
+		box.store.add(editor.onDidChangeModelContent(() => updateHiddenAreas()));
+
+		let closing = false;
+		const close = async () => {
+			if (closing) {
+				return;
+			}
+			closing = true;
+			this._newBox.clear();
+			await this._trimEmptyLine(model, lineNumber, originalLineCount);
+		};
+
+		box.store.add(editor.onDidBlurEditorText(() => { void close(); }));
+		box.store.add(editor.onKeyDown(e => {
+			if (e.keyCode === KeyCode.Escape) {
+				e.preventDefault();
+				e.stopPropagation();
+				void close();
+			}
+			const isCtrlEnter = (e.ctrlKey || e.metaKey) && e.keyCode === KeyCode.Enter;
+			if (isCtrlEnter) {
+				e.preventDefault();
+				e.stopPropagation();
+				void close();
+			}
+		}));
+	}
+
+	private async _trimEmptyLine(model: ITextModel, lineNumber: number, originalLineCount: number): Promise<void> {
+		if (lineNumber < 1 || lineNumber > model.getLineCount()) {
+			return;
+		}
+		if (model.getLineContent(lineNumber).trim().length !== 0) {
+			return;
+		}
+		if (model.getLineCount() < originalLineCount) {
+			return;
+		}
+		const start = lineNumber === 1 ? model.getOffsetAt({ lineNumber: 1, column: 1 }) : model.getOffsetAt({ lineNumber: lineNumber - 1, column: model.getLineMaxColumn(lineNumber - 1) });
+		const end = lineNumber === 1 && model.getLineCount() > 1
+			? model.getOffsetAt({ lineNumber: 2, column: 1 })
+			: model.getOffsetAt({ lineNumber, column: model.getLineMaxColumn(lineNumber) });
+		const textModel = this._textModel;
+		const input = this.input;
+		if (!textModel || textModel.textEditorModel !== model || !(input instanceof GraphEditorInput) || textModel.isReadonly()) {
+			return;
+		}
+		model.pushStackElement();
+		model.pushEditOperations(null, [EditOperation.replace(Range.fromPositions(model.getPositionAt(start), model.getPositionAt(end)), '')], () => null);
 		model.pushStackElement();
 	}
 

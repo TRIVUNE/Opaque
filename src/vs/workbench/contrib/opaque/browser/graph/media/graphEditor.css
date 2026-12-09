@@ -93,3 +93,17 @@
 	fill: var(--vscode-charts-orange);
 	font-size: 10px;
 }
+
+.opaque-graph-editor .graph {
+	position: relative;
+}
+
+.opaque-graph-editor .new-box {
+	position: absolute;
+	min-height: 24px;
+	border: 1px solid var(--vscode-focusBorder);
+	border-radius: 4px;
+	background-color: var(--vscode-editor-background);
+	overflow: hidden;
+	z-index: 1;
+}

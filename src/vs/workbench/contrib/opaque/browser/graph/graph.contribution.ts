@@ -134,8 +134,31 @@ class OpenGraphViewToSideAction extends Action2 {
 	}
 }
 
+/**
+ * Adds a code box in the active graph editor.
+ */
+class AddCodeBoxAction extends Action2 {
+
+	constructor() {
+		super({
+			id: 'opaqueGraph.addCodeBox',
+			title: localize2('opaqueGraph.addCodeBox', "Add Code Box"),
+			category,
+			f1: true,
+		});
+	}
+
+	async run(accessor: ServicesAccessor): Promise<void> {
+		const pane = accessor.get(IEditorService).activeEditorPane;
+		if (pane instanceof GraphEditor) {
+			await pane.addCodeBox();
+		}
+	}
+}
+
 registerAction2(ToggleGraphViewAction);
 registerAction2(OpenGraphViewToSideAction);
+registerAction2(AddCodeBoxAction);
 
 /**
  * Undo and redo in the Graph pane act on its file's text edits, which is where every graph edit lives.
