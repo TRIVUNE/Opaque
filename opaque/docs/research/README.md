@@ -13,6 +13,7 @@ public SDK or source, decompilation) and marks what is observed versus inferred.
 | [MAX_OBJECTS.md](MAX_OBJECTS.md) | the 474 non-audio objects; the missing message layer; a 1.0 vocabulary |
 | [MAX_MENUS_SETTINGS.md](MAX_MENUS_SETTINGS.md) | every menu and the Preferences window, what they target, Opaque's differences |
 | [MAX_ARCHITECTURE.md](MAX_ARCHITECTURE.md) | inside Max: subsystems, threads, DSP chain compile, buffers, plugins |
+| [MAX_GEN.md](MAX_GEN.md) | Max 9's gen: a patcher as a function, the codebox, GenExpr, boxes and text both ways, abstractions; what OPX takes for every language |
 | [PLUGDATA.md](PLUGDATA.md) | plugdata's UI, inspector, object creation, hardware export, toolchain; Max vs plugdata |
 | [SUPERCOLLIDER.md](SUPERCOLLIDER.md) | SuperCollider's engine and how Opaque compares |
 | [COMMUNITY.md](COMMUNITY.md) | what users complain about in Max and plugdata, with Opaque's answer |
