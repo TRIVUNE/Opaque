@@ -6,11 +6,12 @@ import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, deleteBox, insertCall, removeArgument, renameInlet, type TextEdit } from '../edit.ts';
+import { addArgument, deleteBox, insertCall, removeArgument, renameInlet } from '../edit.ts';
 import type { Box, Graph } from '../graph.ts';
 import type { LanguageTable } from '../languages.ts';
 import { languages } from '../languages.ts';
 import { loadLanguage, readGraph, withTree } from '../reader.ts';
+import { applyEdits } from './samples.ts';
 
 const vsCodeWasmDir = path.resolve('node_modules/@vscode/tree-sitter-wasm/wasm');
 const grammarsDir = path.resolve('extensions/opaque-graph/grammars');
@@ -30,15 +31,6 @@ const pythonSource = `def mix(input, gain):
 const haskellSource = `mix input gain = f y
   where
     y = scale input gain`;
-
-/** Applies edits that do not overlap, from the last to the first so earlier offsets stay valid. */
-function applyEdits(source: string, edits: TextEdit[]): string {
-	let result = source;
-	for (const edit of edits.toSorted((first, second) => second.start - first.start)) {
-		result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
-	}
-	return result;
-}
 
 function findBox(graph: Graph, label: string): Box | undefined {
 	for (const box of graph.boxes) {

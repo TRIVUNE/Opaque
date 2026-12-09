@@ -14,11 +14,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import manifest from '../../grammars.json' with { type: 'json' };
 import type { Box, ExitKind, Graph } from '../graph.ts';
-import { grammarFor, tableFor } from '../languages.ts';
-import { loadLanguage, readGraph } from '../reader.ts';
+import { collectCandidates, includesAll, loadSample, readMix, sampleFiles, samplesDir, type Candidate } from './samples.ts';
 
-const wasmDirs = [path.resolve('node_modules/@vscode/tree-sitter-wasm/wasm'), path.resolve('extensions/opaque-graph/grammars')];
-const samplesDir = path.join(import.meta.dirname, 'fixtures/coverage-samples');
 const coveragePath = path.join(import.meta.dirname, '../../../../opaque/docs/research/COVERAGE.md');
 
 type BoxKind = NonNullable<Box['kind']> | 'statement';
@@ -58,29 +55,6 @@ type Expectation = Fact | string;
 interface Expectations {
 	skip: Record<string, string[]>;                                  // reason → grammars that are not programming languages
 	languages: Record<string, Partial<Record<Feature, Expectation>>>; // grammar → overrides of the default facts
-}
-
-/** A box that a fact may describe, with where it sits. */
-interface Candidate {
-	box: Box;
-	isParameters: boolean;
-	isLast: boolean;
-}
-
-function collectCandidates(graph: Graph, isFunction: boolean): Candidate[] {
-	return graph.boxes.flatMap((box, index) => index === 0 && !isFunction ? [] : [
-		{ box, isParameters: isFunction && index === 0, isLast: index === graph.boxes.length - 1 },
-		...(box.branches ?? []).flatMap(branch => collectCandidates(branch.graph, false)),
-	]);
-}
-
-function variable(name: string): string {
-	return name.replace(/^[$@%&*]+/, '').toLowerCase();
-}
-
-function includesAll(names: string[], wanted: string[]): boolean {
-	const present = names.map(variable);
-	return wanted.every(name => present.includes(variable(name)));
 }
 
 /** The names of the conditions of `fact` that the candidate fails; empty when it satisfies them all. */
@@ -132,28 +106,12 @@ function readExpectations(): Expectations {
 }
 
 async function readRow(file: string, expectations: Expectations): Promise<string[]> {
-	const grammar = file.split('.')[0];
-	const entry = manifest.grammars.find(candidate => candidate.name === grammar);
-	if (!entry) {
-		throw new Error(`coverage-samples/${file}: no grammar '${grammar}' in grammars.json`);
-	}
-	const source = fs.readFileSync(path.join(samplesDir, file), 'utf8').replace(/\r\n/g, '\n');
-	// The language id a VS Code language extension would give the file; the hand-written table wins when there is one.
-	const languageId = entry.languageIds[0] ?? grammar;
-	const language = await loadLanguage(wasmDirs, grammarFor(languageId, file));
-	const table = tableFor(languageId, language, file);
-
-	const { default: TreeSitterRuntime } = await import('@vscode/tree-sitter-wasm');
-	const parser = new TreeSitterRuntime.Parser();
-	parser.setLanguage(language);
-	const hasError = parser.parse(source)?.rootNode.hasError ?? true;
-	parser.delete();
-	if (hasError) {
+	const { grammar, source, language, table, parses } = await loadSample(file);
+	if (!parses) {
 		return [grammar, 'SAMPLE ERROR', ...featureNames.map(() => 'SAMPLE ERROR')];
 	}
 
-	// The cursor where a user starts reading: on the first statement of `mix`, which names `sum`.
-	const graph = readGraph(source, language, table, Math.max(0, source.search(/sum/i)));
+	const graph = readMix(source, language, table);
 	const overrides = expectations.languages[grammar] ?? {};
 	const cells = featureNames.map(feature => {
 		const expectation: Expectation = overrides[feature] ?? features[feature];
@@ -167,9 +125,8 @@ async function readRow(file: string, expectations: Expectations): Promise<string
 
 async function renderCoverage(): Promise<string> {
 	const expectations = readExpectations();
-	const files = fs.readdirSync(samplesDir).filter(file => file !== 'expected.json').sort();
 	const rows: string[][] = [];
-	for (const file of files) {
+	for (const file of sampleFiles()) {
 		rows.push(await readRow(file, expectations));
 	}
 
