@@ -24,6 +24,7 @@ public SDK or source, decompilation) and marks what is observed versus inferred.
 | [apps/ATELIER.md](apps/ATELIER.md) | strings + 95 C++ class names + Ghidra (save format, converters) | yes, driven |
 | [apps/WARP.md](apps/WARP.md) | 1,335 source paths in the binary | yes, screenshots (not driven) |
 | [apps/VSCODE.md](apps/VSCODE.md) | public source (MIT) | yes, opened |
+| [apps/CURSOR.md](apps/CURSOR.md) | shipped theme, setting defaults and CSS variables | no |
 | [apps/OBSIDIAN.md](apps/OBSIDIAN.md) | public plugin API (MIT) | no — the user judged the overview enough |
 | [apps/SOUNDTHREAD.md](apps/SOUNDTHREAD.md) | source (MIT) | no — needs a Godot build |
 | [apps/CDP.md](apps/CDP.md) | source (LGPL) | n/a — command line |
