@@ -226,16 +226,30 @@ Screenshot pairs: a script in the scratchpad opens the same folder in two apps. 
 
 #### Track SY: engineering and systems graph (D29)
 What a box shows: its name; a file box shows how many functions it holds; a function box shows its parameters as inlets and its results as outlets. Status marks (tests, git changes) come later.
-- [ ] SY1. Workspace level, read-only: folders and files as group boxes; import cords between files, resolved by relative path; command "Show Workspace Graph" opens it in the Graph pane. *Check:* this repo's `src/vs/workbench/contrib/opaque/` draws; unit tests on a 3-file TypeScript and Python sample.
+- [ ] SY1. Workspace level, read-only: folders and files as group boxes; import cords between files; command "Show Workspace Graph" opens it in the Graph pane. *Check:* this repo's `src/vs/workbench/contrib/opaque/` draws; unit tests on a 3-file TypeScript and Python sample.
+  - An import finds its file in three ways, in every language (Tree-sitter finds the imports, as it finds calls):
+    1. Path rules kept as data in the language table: the module text with its separator (`.`, `::`, `/`) turned into a path, tried with the language's file endings and index names (`index`, `mod`, `__init__`), next to the file and from the workspace folders. Cords from these appear at once.
+    2. A file with that name, when exactly one exists: the cord is dashed and its tooltip says it is a guess.
+    3. The language's own extension, when one is installed: the definition at the import, as Go to Definition finds it (`getDefinitionsAtPosition`). It runs in the background for the files shown, at most 4 files at a time, and confirms or corrects the cords. It follows TypeScript path aliases, Python packages, Rust modules and Go packages exactly.
+  - Large projects: the file list comes from the search service (`ISearchService.fileSearch`, which skips what `.gitignore` and `files.exclude` skip); a folder's files are read only when the folder is shown; reading runs in idle time in small batches (`runWhenWindowIdle`) and is kept per file until the file changes.
 - [ ] SY2. File level: a file's functions as boxes with call cords (calls are already in the tables); double-click opens a function's graph; the breadcrumb reads workspace › folder › file › function. *Check:* by hand; unit tests.
 - [ ] SY3. A coverage lever for imports and calls in every language, like `COVERAGE.md`. *Check:* the table is saved and its test passes.
 - [ ] SY4. Steps graphs from GitHub Actions jobs and `needs`, Docker Compose services and `depends_on`, Makefile targets; read-only first, with the graph/code switch. *Check:* unit tests on one file of each kind.
 
+#### Verification skill (V1)
+- [ ] V1. A project skill, `opaque/.claude/skills/verify-opx/` (pstack create-verification-skill), that starts the dev build and drives the graph view as a user does: open a function as a graph, add a code box, set ports, drag cords. Every later unit ends with one of its journeys.
+  - A clean profile: the launcher gets `--source-user-data-dir` set to a seed folder the skill makes, so a run never reads or copies the user's own dev profile (`~/.vscode-oss-dev`), and every run starts the same. The seed's settings turn off first-run screens.
+  - Clean-up with the launcher's own `cleanup.ps1 -RunDir`, which stops only the processes of that run, never by name.
+  - Journeys wait for what the user would see (an element, a tab title), not fixed pauses; they share one TypeScript helper module.
+  - Proof is the file on disk after saving, plus screenshots, kept in `.workers/verify/<run>/` after clean-up.
+  - *Check:* one journey runs end to end and its proof is still there after clean-up.
+
 #### Order
-1. L1 is done. A ponytail review of the code written on 2026-12-09 runs next, read-only.
-2. UI1 and L2 run in parallel: their files do not overlap. Then UI2.
-3. L0, L3, L4, L5, L6 and L7, one at a time. UI3 to UI6 run alongside.
-4. SY1 to SY4 after track L.
+1. Done 2026-12-09: L1, L2 part 1, UI1 and the fixes from the ponytail review of that day's code.
+2. V1, the verification skill.
+3. L2 part 2, test first: one failing test per language family. Then UI2.
+4. L0, L3, L4, L5, L6 and L7, one at a time. UI3 to UI6 run alongside.
+5. SY1 to SY4 after track L.
 
 ### Step 4.b: terminal (user, 2026-12-08)
 - [x] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's behaviour and a look at its binary's strings (user); nothing copied. Terminals open as editor tabs; Ctrl+Alt+T full window; Ctrl+Shift+D / Ctrl+Shift+E split; layouts in `.opaque/terminals.json`; send text to all terminals; long-command alerts. *Check:* by hand in the dev build (2026-12-08: full window and restore, both splits, a 3-pane layout with `cwd` and commands, send to 6 terminals).
