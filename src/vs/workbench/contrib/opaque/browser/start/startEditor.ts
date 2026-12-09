@@ -1,0 +1,142 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+import './media/start.css';
+import { $, addDisposableListener, append, clearNode, EventType } from '../../../../../base/browser/dom.js';
+import { CancellationToken } from '../../../../../base/common/cancellation.js';
+import { Codicon } from '../../../../../base/common/codicons.js';
+import { splitRecentLabel } from '../../../../../base/common/labels.js';
+import { DisposableStore } from '../../../../../base/common/lifecycle.js';
+import { isMacintosh, isWeb } from '../../../../../base/common/platform.js';
+import { ThemeIcon } from '../../../../../base/common/themables.js';
+import { localize } from '../../../../../nls.js';
+import { ICommandService } from '../../../../../platform/commands/common/commands.js';
+import { IEditorOptions } from '../../../../../platform/editor/common/editor.js';
+import { ILabelService, Verbosity } from '../../../../../platform/label/common/label.js';
+import { IProductService } from '../../../../../platform/product/common/productService.js';
+import { IStorageService } from '../../../../../platform/storage/common/storage.js';
+import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
+import { IThemeService } from '../../../../../platform/theme/common/themeService.js';
+import { IWindowOpenable } from '../../../../../platform/window/common/window.js';
+import { isRecentFolder, IWorkspacesService } from '../../../../../platform/workspaces/common/workspaces.js';
+import { EditorPane } from '../../../../browser/parts/editor/editorPane.js';
+import { IEditorOpenContext } from '../../../../common/editor.js';
+import { IEditorGroup } from '../../../../services/editor/common/editorGroupsService.js';
+import { IHostService } from '../../../../services/host/browser/host.js';
+import { StartEditorInput } from './startEditorInput.js';
+
+const MAX_RECENT_PROJECTS = 5;
+
+/**
+ * Editor pane of the start page, shown in an empty window: the product name, three actions and the recent projects.
+ */
+export class StartEditor extends EditorPane {
+
+	static readonly ID = 'workbench.editor.opaqueStart';
+
+	private _firstAction: HTMLElement | undefined;
+
+	private _recent: HTMLElement | undefined;
+
+	private readonly _recentDisposables = this._register(new DisposableStore());
+
+	constructor(
+		group: IEditorGroup,
+		@ITelemetryService telemetryService: ITelemetryService,
+		@IThemeService themeService: IThemeService,
+		@IStorageService storageService: IStorageService,
+		@IProductService private readonly _productService: IProductService,
+		@ICommandService private readonly _commandService: ICommandService,
+		@IWorkspacesService private readonly _workspacesService: IWorkspacesService,
+		@ILabelService private readonly _labelService: ILabelService,
+		@IHostService private readonly _hostService: IHostService,
+	) {
+		super(StartEditor.ID, group, telemetryService, themeService, storageService);
+	}
+
+	protected createEditor(parent: HTMLElement): void {
+		const root = append(parent, $('.opaque-start'));
+		const column = append(root, $('.opaque-start-column'));
+
+		append(column, $('h1.opaque-start-title')).textContent = this._productService.nameLong;
+		append(column, $('p.opaque-start-tagline')).textContent = localize('opaqueStart.tagline', "See and edit any function as boxes joined by cords.");
+
+		const actions = append(column, $('.opaque-start-actions'));
+		this._firstAction = this._createAction(actions, Codicon.folderOpened, localize('opaqueStart.openFolder', "Open Folder"), isMacintosh && !isWeb ? 'workbench.action.files.openFileFolder' : 'workbench.action.files.openFolder');
+		this._createAction(actions, Codicon.repoClone, localize('opaqueStart.cloneRepository', "Clone Repository"), 'git.clone');
+		this._createAction(actions, Codicon.newFile, localize('opaqueStart.newFile', "New File"), 'welcome.showNewFileEntries');
+
+		this._recent = append(column, $('.opaque-start-recent'));
+		this._register(this._workspacesService.onDidChangeRecentlyOpened(() => this._renderRecent()));
+	}
+
+	private _createAction(parent: HTMLElement, icon: ThemeIcon, label: string, commandId: string): HTMLElement {
+		const button = append(parent, $('button.opaque-start-action'));
+		append(button, $('span' + ThemeIcon.asCSSSelector(icon)));
+		append(button, $('span')).textContent = label;
+		this._register(addDisposableListener(button, EventType.CLICK, () => this._commandService.executeCommand(commandId)));
+		return button;
+	}
+
+	override async setInput(input: StartEditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {
+		await super.setInput(input, options, context, token);
+		await this._renderRecent();
+	}
+
+	override focus(): void {
+		super.focus();
+		this._firstAction?.focus();
+	}
+
+	private async _renderRecent(): Promise<void> {
+		const { workspaces } = await this._workspacesService.getRecentlyOpened();
+		if (!this._recent || this._recentDisposables.isDisposed) {
+			return;
+		}
+
+		this._recentDisposables.clear();
+		clearNode(this._recent);
+		if (!workspaces.length) {
+			return;
+		}
+
+		const header = append(this._recent, $('.opaque-start-recent-header'));
+		append(header, $('h2.opaque-start-recent-title')).textContent = localize('opaqueStart.recentProjects', "Recent projects");
+		if (workspaces.length > MAX_RECENT_PROJECTS) {
+			const viewAll = append(header, $('button.opaque-start-view-all'));
+			viewAll.textContent = localize('opaqueStart.viewAll', "View all ({0})", workspaces.length);
+			this._recentDisposables.add(addDisposableListener(viewAll, EventType.CLICK, () => this._commandService.executeCommand('workbench.action.openRecent')));
+		}
+
+		for (const recent of workspaces.slice(0, MAX_RECENT_PROJECTS)) {
+			let openable: IWindowOpenable;
+			let fullLabel: string;
+			if (isRecentFolder(recent)) {
+				openable = { folderUri: recent.folderUri };
+				fullLabel = recent.label || this._labelService.getWorkspaceLabel(recent.folderUri, { verbose: Verbosity.LONG });
+			} else {
+				openable = { workspaceUri: recent.workspace.configPath };
+				fullLabel = recent.label || this._labelService.getWorkspaceLabel(recent.workspace, { verbose: Verbosity.LONG });
+			}
+
+			const { name, parentPath } = splitRecentLabel(fullLabel);
+			const item = append(this._recent, $('button.opaque-start-recent-item'));
+			append(item, $('span.opaque-start-recent-name')).textContent = name;
+			append(item, $('span.opaque-start-recent-path')).textContent = parentPath;
+			this._recentDisposables.add(addDisposableListener(item, EventType.CLICK, () => this._hostService.openWindow([openable], { forceReuseWindow: true })));
+		}
+	}
+
+	override clearInput(): void {
+		this._recentDisposables.clear();
+		if (this._recent) {
+			clearNode(this._recent);
+		}
+		super.clearInput();
+	}
+
+	layout(): void {
+		// Nothing to lay out: the stylesheet centers the column.
+	}
+}
