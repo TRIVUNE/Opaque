@@ -13,3 +13,4 @@ On a merge, `opaque/scripts/update-vscode.ts` rewrites `product.json` from VS Co
 | `resources/win32/inno-big-*.bmp`, `resources/win32/inno-small-*.bmp` | Redrawn with the Opaque mark on white, same sizes | Installer images (D16). On a merge, keep ours. |
 | `src/vs/workbench/browser/media/code-icon.svg`, `src/vs/sessions/browser/media/vscode-icon.svg` | The Opaque mark (`opaque-x.svg`) | Title-bar and Agents-window logo (D16). On a merge, keep ours. |
 | `src/vs/workbench/browser/parts/editor/media/letterpress-{dark,light,hcDark,hcLight}.svg`, `src/vs/sessions/contrib/chat/browser/media/letterpress-sessions-{dark,light}.svg` | The flat Opaque mark, same colours and opacity as before | Faint logo in an empty editor (D16). On a merge, keep ours. |
+| `src/vs/workbench/workbench.common.main.ts` | One line `import './contrib/opaque/browser/opaque.contribution.js';` after the `files.contribution.js` import | Loads Opaque's built-in features (D22). |

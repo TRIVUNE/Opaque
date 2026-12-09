@@ -1,0 +1,6 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+// Each Opaque feature's contribution, loaded by one line in workbench.common.main.ts (D22).
+import './graph/graph.contribution.js';
