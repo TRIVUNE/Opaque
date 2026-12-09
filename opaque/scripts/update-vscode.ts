@@ -151,6 +151,8 @@ function check(ref: string | undefined, skipBuild: boolean, changesMd: string): 
 		const steps: [string, () => boolean][] = [
 			['c1. pnpm install', () => run('pnpm', ['install'], true)],
 			['c2. pnpm run build-fast', () => run('pnpm', ['run', 'build-fast'], true)],
+			// build-fast only transpiles; this catches VS Code API changes that break src/vs/workbench/contrib/opaque/ (D22).
+			['c2b. pnpm run typecheck-client', () => run('pnpm', ['run', 'typecheck-client'], true)],
 			['c3. Opaque tests', () => run(process.execPath, ['--test', 'extensions/opaque-graph/src/test/*.test.ts', 'extensions/opaque-terminal/src/test/*.test.ts', 'opaque/scripts/*.test.ts'])],
 		];
 		// Stop at the first failure: a failed install makes the build and tests meaningless.

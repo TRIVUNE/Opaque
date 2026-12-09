@@ -12,7 +12,7 @@ One command merges a VS Code release into OPX and runs the checks. It never comm
 4. It then runs three checks and prints `ok` or `FAIL: ...` for each:
    - a. Every VS Code command that OPX uses still exists.
    - b. Every changed file outside `opaque/` and `extensions/opaque-*` is listed in `opaque/OPAQUE_CHANGES.md`.
-   - c. `pnpm install`, `pnpm run build-fast` and the Opaque tests pass.
+   - c. `pnpm install`, `pnpm run build-fast`, the type check of `src/` (which covers OPX's built-in code in `src/vs/workbench/contrib/opaque/`) and the Opaque tests pass.
 5. Run `git diff --cached --stat`, start the app with `scripts\code.bat`, then run `git commit`.
 
 ## If it stops
