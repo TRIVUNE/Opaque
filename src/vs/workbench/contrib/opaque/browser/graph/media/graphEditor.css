@@ -77,6 +77,13 @@
 	cursor: crosshair;
 }
 
+.opaque-graph-editor .outlet.unnamed {
+	/* Transparent, not none: an SVG shape with no fill takes the pointer only on its outline. */
+	fill: transparent;
+	stroke: var(--vscode-charts-blue);
+	stroke-width: 1.5;
+}
+
 .opaque-graph-editor .label {
 	fill: var(--vscode-editor-foreground);
 	font-family: var(--monaco-monospace-font);

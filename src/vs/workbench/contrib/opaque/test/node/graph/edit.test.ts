@@ -5,7 +5,7 @@
 import assert from 'assert';
 import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, deleteBox, insertLine, removeArgument, renameInlet, setPortLine, type TextEdit } from '../../../common/graph/edit.js';
+import { addArgument, deleteBox, insertLine, nameValue, removeArgument, renameInlet, setPortLine, type TextEdit } from '../../../common/graph/edit.js';
 import type { Box, Graph } from '../../../common/graph/graph.js';
 import { languages, type LanguageTable } from '../../../common/graph/languages.js';
 import type { PortLine } from '../../../common/graph/ports.js';
@@ -297,5 +297,42 @@ suite('Opaque - Graph edit', () => {
 
 		assert.deepStrictEqual(applyEdits(source, [setPortLine(source, box, ports, '//')]),
 			'fn mix(input: &[f32], gain: f32) -> f32 {\r\n    // opx in(a: number) out(c)\r\n    let sum = total(input);\r\n    scale(sum, gain)\r\n}');
+	});
+
+	test('nameValue writes the language assignment for a bare expression', async () => {
+		const source = 'function f(x: number) {\n\tx + 0.5;\n\treturn x;\n}';
+		const { language, graph } = await readTestGraph(source, 'typescript', languages.typescript);
+		const edit = withTree(source, language, root => nameValue(source, root, languages.typescript, graph.boxes[1], 'value1', 'const {name} = {value};'));
+		assert.ok(edit);
+		assert.deepStrictEqual(applyEdits(source, [edit]), 'function f(x: number) {\n\tconst value1 = x + 0.5;\n\treturn x;\n}');
+	});
+
+	test('nameValue writes a Python assignment', async () => {
+		const source = 'def f(x):\n    log(x)\n    return x';
+		const { language, graph } = await readTestGraph(source, 'python', languages.python);
+		const edit = withTree(source, language, root => nameValue(source, root, languages.python, graph.boxes[1], 'value2', '{name} = {value}'));
+		assert.ok(edit);
+		assert.deepStrictEqual(applyEdits(source, [edit]), 'def f(x):\n    value2 = log(x)\n    return x');
+	});
+
+	test('nameValue copies an assignment of the function when the language has no form', async () => {
+		const source = 'package main\nfunc f(x int) {\n\ty := 2\n\tlog(x)\n}';
+		const { language, graph } = await readTestGraph(source, 'go', languages.go);
+		const box = findBox(graph, 'log');
+		assert.ok(box);
+		const edit = withTree(source, language, root => nameValue(source, root, languages.go, box, 'value1', undefined));
+		assert.ok(edit);
+		assert.deepStrictEqual(applyEdits(source, [edit]), 'package main\nfunc f(x int) {\n\ty := 2\n\tvalue1 := log(x)\n}');
+	});
+
+	test('nameValue refuses a box inside a larger statement, or with no form to copy', async () => {
+		const source = 'function f(x: number) {\n\tfoo(bar(x));\n}';
+		const { language, graph } = await readTestGraph(source, 'typescript', languages.typescript);
+		const inner = findBox(graph, 'bar');
+		assert.ok(inner);
+		assert.strictEqual(withTree(source, language, root => nameValue(source, root, languages.typescript, inner, 'value1', 'const {name} = {value};')), undefined);
+		const outer = findBox(graph, 'foo');
+		assert.ok(outer);
+		assert.strictEqual(withTree(source, language, root => nameValue(source, root, languages.typescript, outer, 'value1', undefined)), undefined);
 	});
 });

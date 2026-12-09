@@ -226,10 +226,12 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 
 		outlets.forEach(name => known.add(name));
 
-		if (inBranch && boxes.length > firstBox) {
-			const kind = exitKind(statement, table);
-			if (kind) {
-				boxes[boxes.length - 1].exit = kind;
+		const kind = boxes.length > firstBox ? exitKind(statement, table) : undefined;
+		if (kind) {
+			const lastBox = boxes[boxes.length - 1];
+			lastBox.leaves = true;
+			if (inBranch) {
+				lastBox.exit = kind;
 			}
 		}
 	}

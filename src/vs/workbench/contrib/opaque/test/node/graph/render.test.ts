@@ -30,6 +30,12 @@ suite('Opaque - Graph render', () => {
 		assert.deepStrictEqual(found, [true, true, true]);
 	});
 
+	test('gives a statement with no outlet an empty outlet to name its value from', () => {
+		const svg = renderGraph(twoBoxes, layoutGraph(twoBoxes));
+		assert.ok(svg.includes('class="outlet unnamed"'));
+		assert.ok(svg.includes('data-box="1" data-name="" data-side="out"'));
+	});
+
 	test('writes every element, attribute and text in a fixed order', () => {
 		const controlBox: Graph = {
 			name: 'f',

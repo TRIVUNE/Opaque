@@ -36,7 +36,8 @@ import { DEFAULT_EDITOR_ASSOCIATION, IEditorOpenContext } from '../../../../comm
 import { IEditorGroup } from '../../../../services/editor/common/editorGroupsService.js';
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
 import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
-import { addArgument, deleteBox, insertLine, removeArgument, renameInlet, setPortLine, TextEdit } from '../../common/graph/edit.js';
+import { assignmentForm, freeValueName } from '../../common/graph/assignments.js';
+import { addArgument, deleteBox, insertLine, nameValue, removeArgument, renameInlet, setPortLine, TextEdit } from '../../common/graph/edit.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
 import { layoutGraph, Place } from '../../common/graph/layout.js';
@@ -83,6 +84,9 @@ class NewBoxEditor {
 		this.store.dispose();
 	}
 }
+
+/** A name the user may give a value: letters, digits and _, not starting with a digit. */
+const IDENTIFIER = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
 
 /** Maximum number of visible lines for the new-box editor. */
 const NEW_BOX_MAX_LINES = 5;
@@ -405,7 +409,12 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const inlet = target.closest('circle[data-side="in"]')?.getAttribute('data-name') ?? undefined;
-		this._connect(to, draft.name, inlet);
+		const fromEmptyOutlet = draft.name === '';
+		if (fromEmptyOutlet) {
+			void this._nameValueAndConnect(draft.from, to, inlet);
+		} else {
+			this._connect(to, draft.name, inlet);
+		}
 	}
 
 	private _onClick(event: MouseEvent): void {
@@ -576,6 +585,40 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		this._edit((root, table) => addArgument(root, table, box, name), localize('opaqueGraph.noCall', "{0} has no call to pass {1} to.", box.label, name));
+	}
+
+	/**
+	 * A cord dragged from an empty outlet: asks for a name for the box's value, then writes the assignment
+	 * and the connection as one edit (D24).
+	 */
+	private async _nameValueAndConnect(from: number, to: number, inlet: string | undefined): Promise<void> {
+		const sender = this._shownBox(from);
+		const receiver = this._shownBox(to);
+		const model = this._textModel?.textEditorModel;
+		const state = this._state;
+		if (!sender || !receiver || !model || !state) {
+			return;
+		}
+		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
+		const usedNames = shown.boxes.flatMap(box => [...box.inlets, ...box.outlets]);
+		const name = await this._quickInputService.input({
+			value: freeValueName(usedNames),
+			prompt: localize('opaqueGraph.nameValuePrompt', "Name for the value of {0}", sender.label),
+			validateInput: async value => IDENTIFIER.test(value.trim()) ? undefined : localize('opaqueGraph.nameValueInvalid', "A name is letters, digits and _, not starting with a digit."),
+		});
+		if (!name) {
+			return;
+		}
+		const form = assignmentForm(model.getLanguageId());
+		const refusal = localize('opaqueGraph.cannotNameValue', "OPX cannot name the value of {0} here; write the assignment in the code.", sender.label);
+		await this._edit((root, table, source) => {
+			const naming = nameValue(source, root, table, sender, name.trim(), form);
+			const connecting = inlet !== undefined ? renameInlet(root, table, receiver, inlet, name.trim()) : addArgument(root, table, receiver, name.trim());
+			if (!naming || !connecting) {
+				return undefined;
+			}
+			return [naming, ...connecting];
+		}, refusal);
 	}
 
 	/** Deleting a cord removes the argument it feeds (D25). */

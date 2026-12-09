@@ -133,6 +133,68 @@ export function setPortLine(source: string, box: Box, line: PortLine | undefined
 	return { start: aboveStart, end: source[end - 1] === '\r' ? end - 1 : end, text };
 }
 
+/**
+ * The edit that names the value of a box with no outlet (D24): `x + 0.5;` becomes `const value1 = x + 0.5;`.
+ * `form` is the language's assignment with `{name}` and `{value}`; without one, the form of the first one-line
+ * assignment in the source is copied. Undefined when the box is not a whole line or no form is known.
+ */
+export function nameValue(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box, name: string, form: string | undefined): TextEdit | undefined {
+	const startsItsLine = box.start === startOfLine(source, box.start) + indentation(source, box.start).length;
+	if (box.outlets.length > 0 || box.leaves || !startsItsLine) {
+		return undefined;
+	}
+	// The box must be the whole line, up to an optional statement terminator.
+	const rest = source.slice(box.end, endOfLine(source, box.end));
+	if (rest.trim().length > 0 && !/^\s*;\s*$/.test(rest)) {
+		return undefined;
+	}
+	const end = rest.includes(';') ? box.end + rest.indexOf(';') + 1 : box.end;
+	const value = source.slice(box.start, end).replace(/;\s*$/, '').trim();
+	const template = form ?? copiedForm(source, root, table);
+	if (!template) {
+		return undefined;
+	}
+	return { start: box.start, end, text: template.replace('{name}', () => name).replace('{value}', () => value) };
+}
+
+/** The form of an assignment already in the source, as `{name}` and `{value}` in its own line: the first that fits, by the table's order of writes. */
+function copiedForm(source: string, root: TreeSitter.Node, table: LanguageTable): string | undefined {
+	// Plain writes only: an update such as `x += 1` also reads its target, so it is no model for a new name.
+	const plainWrites = table.writes.filter(write => write.field !== undefined && !table.readWrites?.includes(write.type));
+	for (const write of plainWrites) {
+		for (const node of root.descendantsOfType(write.type)) {
+			const form = assignmentShape(source, node, write.field ?? '', table);
+			if (form) {
+				return form;
+			}
+		}
+	}
+	return undefined;
+}
+
+/** The line of one assignment with its target replaced by `{name}` and its value by `{value}`, when it assigns one name on one line. */
+function assignmentShape(source: string, assignment: TreeSitter.Node | null, targetField: string, table: LanguageTable): string | undefined {
+	const targetNode = assignment?.childForFieldName(targetField);
+	const value = assignment ? namedChildren(assignment).at(-1) : undefined;
+	if (!assignment || !targetNode || !value || value.id === targetNode.id) {
+		return undefined;
+	}
+	// A target list of one name (Go's `x := 1`) counts as that name.
+	const targetParts = namedChildren(targetNode);
+	const target = targetParts.length === 1 ? targetParts[0] : targetNode;
+	const isOneName = table.identifiers.includes(target.type);
+	const isOneLine = target.startPosition.row === value.endPosition.row;
+	if (!isOneName || !isOneLine) {
+		return undefined;
+	}
+	const lineStart = startOfLine(source, assignment.startIndex) + indentation(source, assignment.startIndex).length;
+	const lineEnd = endOfLine(source, assignment.startIndex);
+	const beforeTarget = source.slice(lineStart, target.startIndex);
+	const betweenTargetAndValue = source.slice(target.endIndex, value.startIndex);
+	const afterValue = source.slice(value.endIndex, lineEnd);
+	return (beforeTarget + '{name}' + betweenTargetAndValue + '{value}' + afterValue).trimEnd();
+}
+
 /** The first node of a call type inside the box, in document order. */
 function firstCall(root: TreeSitter.Node, table: LanguageTable, box: Box): TreeSitter.Node | undefined {
 	return root.descendantsOfType(table.calls)
