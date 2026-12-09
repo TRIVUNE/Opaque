@@ -1,0 +1,2 @@
+# The verify-opx journeys compare saved files with exact LF text.
+.claude/skills/verify-opx/fixtures/** text eol=lf
