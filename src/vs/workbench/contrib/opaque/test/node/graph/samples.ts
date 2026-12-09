@@ -4,17 +4,16 @@
 
 /** What the coverage levers (coverage.ts, editCoverage.ts) share: loading the `mix` sample of a language, and reading its graph. */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import * as fs from 'fs';
+import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import manifest from '../../grammars.json' with { type: 'json' };
-import type { TextEdit } from '../edit.ts';
-import type { Box, Graph } from '../graph.ts';
-import { grammarFor, tableFor, type LanguageTable } from '../languages.ts';
-import { loadLanguage, readGraph, withTree } from '../reader.ts';
+import type { TextEdit } from '../../../common/graph/edit.js';
+import type { Box, Graph } from '../../../common/graph/graph.js';
+import type { LanguageTable } from '../../../common/graph/languages.js';
+import { grammarFor, loadLanguage, manifest, readGraph, tableFor, withTree } from './graphLoader.js';
 
-const wasmDirs = [path.resolve('node_modules/@vscode/tree-sitter-wasm/wasm'), path.resolve('extensions/opaque-graph/grammars')];
-export const samplesDir = path.join(import.meta.dirname, 'fixtures/coverage-samples');
+const wasmDirs = [path.join(process.cwd(), 'node_modules/@vscode/tree-sitter-wasm/wasm'), path.join(process.cwd(), 'extensions/opaque-graph/grammars')];
+export const samplesDir = path.join(process.cwd(), 'src/vs/workbench/contrib/opaque/test/node/graph/fixtures/coverage-samples');
 
 /** One sample file, loaded: its grammar name, text, language, table, and whether the text parses without error. */
 export interface Sample {

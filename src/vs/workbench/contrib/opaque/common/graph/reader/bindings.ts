@@ -3,10 +3,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import type { LanguageTable } from '../languages.ts';
-import { functionName } from './names.ts';
-import { collectIdentifiers, formArguments, formRole, isFunction, namedChildren } from './tree.ts';
-import { collectOwnWriteNames, nodeWriteTargets } from './writes.ts';
+import type { LanguageTable } from '../languages.js';
+import { functionName } from './names.js';
+import { collectIdentifiers, formArguments, formRole, isFunction, namedChildren } from './tree.js';
+import { collectOwnWriteNames, nodeWriteTargets } from './writes.js';
 
 /**
  * The binding form a statement is, or wraps through single children when it gives an expression

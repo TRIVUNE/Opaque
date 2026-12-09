@@ -2,7 +2,7 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Box, Graph } from './graph.ts';
+import type { Box, Graph } from './graph.js';
 
 /** Smallest box width in pixels, so short labels still get a usable box. */
 const MIN_WIDTH = 80;

@@ -2,16 +2,16 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-import assert from 'node:assert/strict';
-import * as path from 'node:path';
-import { test } from 'node:test';
-import type { Graph } from '../graph.ts';
-import { guessTable } from '../guess.ts';
-import { grammarFor, languages, tableFor } from '../languages.ts';
-import { loadLanguage, readGraph } from '../reader.ts';
+import assert from 'assert';
+import * as path from '../../../../../../base/common/path.js';
+import type { Graph } from '../../../common/graph/graph.js';
+import { guessTable } from '../../../common/graph/guess.js';
+import { languages } from '../../../common/graph/languages.js';
+import { grammarFor, loadLanguage, readGraph, tableFor } from './graphLoader.js';
+import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 
-const vsCodeWasmDir = path.resolve('node_modules/@vscode/tree-sitter-wasm/wasm');
-const grammarsDir = path.resolve('extensions/opaque-graph/grammars');
+const vsCodeWasmDir = path.join(process.cwd(), 'node_modules/@vscode/tree-sitter-wasm/wasm');
+const grammarsDir = path.join(process.cwd(), 'extensions/opaque-graph/grammars');
 const wasmDirs = [vsCodeWasmDir, grammarsDir];
 
 const withoutRanges = (graph: Graph) => ({
@@ -35,330 +35,333 @@ const withoutRanges = (graph: Graph) => ({
 	cords: graph.cords,
 });
 
-test('reads the same graph from TypeScript and Python', async () => {
-	const typescriptSource = `function checkout(cartId: string) {
+suite('Opaque - Graph reader', () => {
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	test('reads the same graph from TypeScript and Python', async () => {
+		const typescriptSource = `function checkout(cartId: string) {
 	const items = loadItems(cartId);
 	const sum = total(items, 0.2);
 	return render(sum);
 }`;
-	const pythonSource = `def checkout(cartId):
+		const pythonSource = `def checkout(cartId):
 	items = loadItems(cartId)
 	sum = total(items, 0.2)
 	return render(sum)`;
-	const cppSource = `auto checkout(int cartId) {
+		const cppSource = `auto checkout(int cartId) {
 	auto items = loadItems(cartId);
 	auto sum = total(items, 0.2);
 	return render(sum);
 }`;
-	const rustSource = `fn checkout(cartId: i32) -> i32 {
+		const rustSource = `fn checkout(cartId: i32) -> i32 {
     let items = loadItems(cartId);
     let sum = total(items, 0.2);
     render(sum)
 }`;
-	const goSource = `package main
+		const goSource = `package main
 func checkout(cartId int) int {
 	items := loadItems(cartId)
 	sum := total(items, 0.2)
 	return render(sum)
 }`;
-	const javaSource = `class A {
+		const javaSource = `class A {
 	int checkout(int cartId) {
 		var items = loadItems(cartId);
 		var sum = total(items, 0.2);
 		return render(sum);
 	}
 }`;
-	const expected = {
-		name: 'checkout',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['cartId'] },
-			{ id: 1, label: 'loadItems', inlets: ['cartId'], outlets: ['items'] },
-			{ id: 2, label: 'total', inlets: ['items'], outlets: ['sum'] },
-			{ id: 3, label: 'render', inlets: ['sum'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'cartId' },
-			{ from: 1, to: 2, name: 'items' },
-			{ from: 2, to: 3, name: 'sum' },
-		],
-	};
+		const expected = {
+			name: 'checkout',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['cartId'] },
+				{ id: 1, label: 'loadItems', inlets: ['cartId'], outlets: ['items'] },
+				{ id: 2, label: 'total', inlets: ['items'], outlets: ['sum'] },
+				{ id: 3, label: 'render', inlets: ['sum'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'cartId' },
+				{ from: 1, to: 2, name: 'items' },
+				{ from: 2, to: 3, name: 'sum' },
+			],
+		};
 
-	const typescriptGraph = readGraph(typescriptSource, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
-	const pythonGraph = readGraph(pythonSource, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
-	const cppGraph = readGraph(cppSource, await loadLanguage(wasmDirs, 'cpp'), languages.cpp, 0);
-	const rustGraph = readGraph(rustSource, await loadLanguage(wasmDirs, 'rust'), languages.rust, 0);
-	const goGraph = readGraph(goSource, await loadLanguage(wasmDirs, 'go'), languages.go, 0);
-	const javaGraph = readGraph(javaSource, await loadLanguage(wasmDirs, 'java'), languages.java, 0);
+		const typescriptGraph = readGraph(typescriptSource, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		const pythonGraph = readGraph(pythonSource, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
+		const cppGraph = readGraph(cppSource, await loadLanguage(wasmDirs, 'cpp'), languages.cpp, 0);
+		const rustGraph = readGraph(rustSource, await loadLanguage(wasmDirs, 'rust'), languages.rust, 0);
+		const goGraph = readGraph(goSource, await loadLanguage(wasmDirs, 'go'), languages.go, 0);
+		const javaGraph = readGraph(javaSource, await loadLanguage(wasmDirs, 'java'), languages.java, 0);
 
-	assert.ok(typescriptGraph);
-	assert.ok(pythonGraph);
-	assert.ok(cppGraph);
-	assert.ok(rustGraph);
-	assert.ok(goGraph);
-	assert.ok(javaGraph);
-	assert.deepStrictEqual(withoutRanges(pythonGraph), withoutRanges(typescriptGraph));
-	assert.deepStrictEqual(withoutRanges(cppGraph), expected);
-	assert.deepStrictEqual(withoutRanges(rustGraph), expected);
-	assert.deepStrictEqual(withoutRanges(goGraph), expected);
-	assert.deepStrictEqual(withoutRanges(javaGraph), expected);
-	assert.deepStrictEqual(withoutRanges(typescriptGraph), expected);
-});
+		assert.ok(typescriptGraph);
+		assert.ok(pythonGraph);
+		assert.ok(cppGraph);
+		assert.ok(rustGraph);
+		assert.ok(goGraph);
+		assert.ok(javaGraph);
+		assert.deepStrictEqual(withoutRanges(pythonGraph), withoutRanges(typescriptGraph));
+		assert.deepStrictEqual(withoutRanges(cppGraph), expected);
+		assert.deepStrictEqual(withoutRanges(rustGraph), expected);
+		assert.deepStrictEqual(withoutRanges(goGraph), expected);
+		assert.deepStrictEqual(withoutRanges(javaGraph), expected);
+		assert.deepStrictEqual(withoutRanges(typescriptGraph), expected);
+	});
 
-test('carries a reassigned variable through each write', async () => {
-	const source = 'function f(a) { let x = a; x = x + 1; return x; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+	test('carries a reassigned variable through each write', async () => {
+		const source = 'function f(a) { let x = a; x = x + 1; return x; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(graph.boxes.map(box => ({ id: box.id, inlets: box.inlets, outlets: box.outlets })), [
-		{ id: 0, inlets: [], outlets: ['a'] },
-		{ id: 1, inlets: ['a'], outlets: ['x'] },
-		{ id: 2, inlets: ['x'], outlets: ['x'] },
-		{ id: 3, inlets: ['x'], outlets: [] },
-	]);
-	assert.deepStrictEqual(graph.cords, [
-		{ from: 0, to: 1, name: 'a' },
-		{ from: 1, to: 2, name: 'x' },
-		{ from: 2, to: 3, name: 'x' },
-	]);
-});
+		assert.ok(graph);
+		assert.deepStrictEqual(graph.boxes.map(box => ({ id: box.id, inlets: box.inlets, outlets: box.outlets })), [
+			{ id: 0, inlets: [], outlets: ['a'] },
+			{ id: 1, inlets: ['a'], outlets: ['x'] },
+			{ id: 2, inlets: ['x'], outlets: ['x'] },
+			{ id: 3, inlets: ['x'], outlets: [] },
+		]);
+		assert.deepStrictEqual(graph.cords, [
+			{ from: 0, to: 1, name: 'a' },
+			{ from: 1, to: 2, name: 'x' },
+			{ from: 2, to: 3, name: 'x' },
+		]);
+	});
 
-test('uses the offset to pick the function', async () => {
-	const source = 'function a(p) { return p; }\nfunction b(q) { return q; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, source.indexOf('return q'));
+	test('uses the offset to pick the function', async () => {
+		const source = 'function a(p) { return p; }\nfunction b(q) { return q; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, source.indexOf('return q'));
 
-	assert.strictEqual(graph?.name, 'b');
-});
+		assert.strictEqual(graph?.name, 'b');
+	});
 
-test('returns undefined when the file has no function', async () => {
-	const graph = readGraph('const answer = 42;', await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+	test('returns undefined when the file has no function', async () => {
+		const graph = readGraph('const answer = 42;', await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
-	assert.strictEqual(graph, undefined);
-});
+		assert.strictEqual(graph, undefined);
+	});
 
-test('reads Go parameters with several names', async () => {
-	const source = 'package main\nfunc f(a, b int) int { return a + b }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'go'), languages.go, 0);
+	test('reads Go parameters with several names', async () => {
+		const source = 'package main\nfunc f(a, b int) int { return a + b }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'go'), languages.go, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(graph.boxes[0].outlets, ['a', 'b']);
-});
+		assert.ok(graph);
+		assert.deepStrictEqual(graph.boxes[0].outlets, ['a', 'b']);
+	});
 
-test('reads the same graph from Lua and Haskell', async () => {
-	const luaSource = `function checkout(cartId)
+	test('reads the same graph from Lua and Haskell', async () => {
+		const luaSource = `function checkout(cartId)
   local items = loadItems(cartId)
   local sum = total(items, 0.2)
   return render(sum)
 end`;
-	// Offset 0 is on the signature, whose function type must not be taken for the function.
-	const haskellSource = `checkout :: Int -> IO ()
+		// Offset 0 is on the signature, whose function type must not be taken for the function.
+		const haskellSource = `checkout :: Int -> IO ()
 checkout cartId = do
   let items = loadItems cartId
   let sum = total items 0.2
   render sum`;
-	const expected = {
-		name: 'checkout',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['cartId'] },
-			{ id: 1, label: 'loadItems', inlets: ['cartId'], outlets: ['items'] },
-			{ id: 2, label: 'total', inlets: ['items'], outlets: ['sum'] },
-			{ id: 3, label: 'render', inlets: ['sum'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'cartId' },
-			{ from: 1, to: 2, name: 'items' },
-			{ from: 2, to: 3, name: 'sum' },
-		],
-	};
+		const expected = {
+			name: 'checkout',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['cartId'] },
+				{ id: 1, label: 'loadItems', inlets: ['cartId'], outlets: ['items'] },
+				{ id: 2, label: 'total', inlets: ['items'], outlets: ['sum'] },
+				{ id: 3, label: 'render', inlets: ['sum'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'cartId' },
+				{ from: 1, to: 2, name: 'items' },
+				{ from: 2, to: 3, name: 'sum' },
+			],
+		};
 
-	const luaGraph = readGraph(luaSource, await loadLanguage(wasmDirs, 'lua'), languages.lua, 0);
-	const haskellGraph = readGraph(haskellSource, await loadLanguage(wasmDirs, 'haskell'), languages.haskell, 0);
+		const luaGraph = readGraph(luaSource, await loadLanguage(wasmDirs, 'lua'), languages.lua, 0);
+		const haskellGraph = readGraph(haskellSource, await loadLanguage(wasmDirs, 'haskell'), languages.haskell, 0);
 
-	assert.ok(luaGraph);
-	assert.ok(haskellGraph);
-	assert.deepStrictEqual(withoutRanges(luaGraph), expected);
-	assert.deepStrictEqual(withoutRanges(haskellGraph), expected);
-});
+		assert.ok(luaGraph);
+		assert.ok(haskellGraph);
+		assert.deepStrictEqual(withoutRanges(luaGraph), expected);
+		assert.deepStrictEqual(withoutRanges(haskellGraph), expected);
+	});
 
-test('reads the same graph from Bash with numbered parameters', async () => {
-	const bashSource = `checkout() {
+	test('reads the same graph from Bash with numbered parameters', async () => {
+		const bashSource = `checkout() {
 	local items=$(loadItems "$1")
 	local sum=$(total "$items" 0.2)
 	render "$sum"
 }`;
-	const expected = {
-		name: 'checkout',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['1'] },
-			{ id: 1, label: 'loadItems', inlets: ['1'], outlets: ['items'] },
-			{ id: 2, label: 'total', inlets: ['items'], outlets: ['sum'] },
-			{ id: 3, label: 'render', inlets: ['sum'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: '1' },
-			{ from: 1, to: 2, name: 'items' },
-			{ from: 2, to: 3, name: 'sum' },
-		],
-	};
+		const expected = {
+			name: 'checkout',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['1'] },
+				{ id: 1, label: 'loadItems', inlets: ['1'], outlets: ['items'] },
+				{ id: 2, label: 'total', inlets: ['items'], outlets: ['sum'] },
+				{ id: 3, label: 'render', inlets: ['sum'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: '1' },
+				{ from: 1, to: 2, name: 'items' },
+				{ from: 2, to: 3, name: 'sum' },
+			],
+		};
 
-	const bashGraph = readGraph(bashSource, await loadLanguage(wasmDirs, 'bash'), languages.shellscript, 0);
+		const bashGraph = readGraph(bashSource, await loadLanguage(wasmDirs, 'bash'), languages.shellscript, 0);
 
-	assert.ok(bashGraph);
-	assert.deepStrictEqual(withoutRanges(bashGraph), expected);
-});
+		assert.ok(bashGraph);
+		assert.deepStrictEqual(withoutRanges(bashGraph), expected);
+	});
 
-test('builds the same graph for Ruby, C# and PHP from their grammars', async () => {
-	const rubySource = `def checkout(cartId)
+	test('builds the same graph for Ruby, C# and PHP from their grammars', async () => {
+		const rubySource = `def checkout(cartId)
   items = loadItems(cartId)
   sum = total(items, 0.2)
   return render(sum)
 end`;
-	const csharpSource = `class A {
+		const csharpSource = `class A {
 	int checkout(int cartId) {
 		var items = loadItems(cartId);
 		var sum = total(items, 0.2);
 		return render(sum);
 	}
 }`;
-	const phpSource = `<?php
+		const phpSource = `<?php
 function checkout($cartId) {
 	$items = loadItems($cartId);
 	$sum = total($items, 0.2);
 	return render($sum);
 }`;
-	const expected = {
-		name: 'checkout',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['cartId'] },
-			{ id: 1, label: 'loadItems', inlets: ['cartId'], outlets: ['items'] },
-			{ id: 2, label: 'total', inlets: ['items'], outlets: ['sum'] },
-			{ id: 3, label: 'render', inlets: ['sum'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'cartId' },
-			{ from: 1, to: 2, name: 'items' },
-			{ from: 2, to: 3, name: 'sum' },
-		],
-	};
-	const phpExpected = {
-		name: 'checkout',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['$cartId'] },
-			{ id: 1, label: 'loadItems', inlets: ['$cartId'], outlets: ['$items'] },
-			{ id: 2, label: 'total', inlets: ['$items'], outlets: ['$sum'] },
-			{ id: 3, label: 'render', inlets: ['$sum'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: '$cartId' },
-			{ from: 1, to: 2, name: '$items' },
-			{ from: 2, to: 3, name: '$sum' },
-		],
-	};
+		const expected = {
+			name: 'checkout',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['cartId'] },
+				{ id: 1, label: 'loadItems', inlets: ['cartId'], outlets: ['items'] },
+				{ id: 2, label: 'total', inlets: ['items'], outlets: ['sum'] },
+				{ id: 3, label: 'render', inlets: ['sum'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'cartId' },
+				{ from: 1, to: 2, name: 'items' },
+				{ from: 2, to: 3, name: 'sum' },
+			],
+		};
+		const phpExpected = {
+			name: 'checkout',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['$cartId'] },
+				{ id: 1, label: 'loadItems', inlets: ['$cartId'], outlets: ['$items'] },
+				{ id: 2, label: 'total', inlets: ['$items'], outlets: ['$sum'] },
+				{ id: 3, label: 'render', inlets: ['$sum'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: '$cartId' },
+				{ from: 1, to: 2, name: '$items' },
+				{ from: 2, to: 3, name: '$sum' },
+			],
+		};
 
-	for (const { languageId, source, expected: wanted } of [
-		{ languageId: 'ruby', source: rubySource, expected },
-		{ languageId: 'csharp', source: csharpSource, expected },
-		{ languageId: 'php', source: phpSource, expected: phpExpected },
-	]) {
-		const language = await loadLanguage(wasmDirs, grammarFor(languageId));
-		const graph = readGraph(source, language, tableFor(languageId, language), 0);
+		for (const { languageId, source, expected: wanted } of [
+			{ languageId: 'ruby', source: rubySource, expected },
+			{ languageId: 'csharp', source: csharpSource, expected },
+			{ languageId: 'php', source: phpSource, expected: phpExpected },
+		]) {
+			const language = await loadLanguage(wasmDirs, grammarFor(languageId));
+			const graph = readGraph(source, language, tableFor(languageId, language), 0);
+			assert.ok(graph);
+			assert.deepStrictEqual(withoutRanges(graph), wanted);
+		}
+	});
+
+	test('guesses function and call node types from the TypeScript grammar', async () => {
+		const table = guessTable(await loadLanguage(wasmDirs, 'typescript'), 'typescript');
+
+		assert.ok(table.functions.includes('function_declaration'));
+		assert.ok(table.functions.includes('arrow_function'));
+		assert.ok(table.calls.includes('call_expression'));
+	});
+
+	test('makes a box for each nested call', async () => {
+		const source = 'function f(a) { const x = outer(inner(a)); return x; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
 		assert.ok(graph);
-		assert.deepStrictEqual(withoutRanges(graph), wanted);
-	}
-});
-
-test('guesses function and call node types from the TypeScript grammar', async () => {
-	const table = guessTable(await loadLanguage(wasmDirs, 'typescript'), 'typescript');
-
-	assert.ok(table.functions.includes('function_declaration'));
-	assert.ok(table.functions.includes('arrow_function'));
-	assert.ok(table.calls.includes('call_expression'));
-});
-
-test('makes a box for each nested call', async () => {
-	const source = 'function f(a) { const x = outer(inner(a)); return x; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-			{ id: 1, label: 'inner', inlets: ['a'], outlets: ['inner(a)'] },
-			{ id: 2, label: 'outer', inlets: ['inner(a)'], outlets: ['x'] },
-			{ id: 3, label: 'return x;', inlets: ['x'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'a' },
-			{ from: 1, to: 2, name: 'inner(a)' },
-			{ from: 2, to: 3, name: 'x' },
-		],
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+				{ id: 1, label: 'inner', inlets: ['a'], outlets: ['inner(a)'] },
+				{ id: 2, label: 'outer', inlets: ['inner(a)'], outlets: ['x'] },
+				{ id: 3, label: 'return x;', inlets: ['x'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'a' },
+				{ from: 1, to: 2, name: 'inner(a)' },
+				{ from: 2, to: 3, name: 'x' },
+			],
+		});
 	});
-});
 
-test('keeps an expression box when two calls share a statement', async () => {
-	const source = 'function f(a, b) { const y = p(a) + q(b); return y; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+	test('keeps an expression box when two calls share a statement', async () => {
+		const source = 'function f(a, b) { const y = p(a) + q(b); return y; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['a', 'b'] },
-			{ id: 1, label: 'p', inlets: ['a'], outlets: ['p(a)'] },
-			{ id: 2, label: 'q', inlets: ['b'], outlets: ['q(b)'] },
-			{ id: 3, label: 'const y = p(a) + q(b);', inlets: ['p(a)', 'q(b)'], outlets: ['y'] },
-			{ id: 4, label: 'return y;', inlets: ['y'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'a' },
-			{ from: 0, to: 2, name: 'b' },
-			{ from: 1, to: 3, name: 'p(a)' },
-			{ from: 2, to: 3, name: 'q(b)' },
-			{ from: 3, to: 4, name: 'y' },
-		],
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['a', 'b'] },
+				{ id: 1, label: 'p', inlets: ['a'], outlets: ['p(a)'] },
+				{ id: 2, label: 'q', inlets: ['b'], outlets: ['q(b)'] },
+				{ id: 3, label: 'const y = p(a) + q(b);', inlets: ['p(a)', 'q(b)'], outlets: ['y'] },
+				{ id: 4, label: 'return y;', inlets: ['y'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'a' },
+				{ from: 0, to: 2, name: 'b' },
+				{ from: 1, to: 3, name: 'p(a)' },
+				{ from: 2, to: 3, name: 'q(b)' },
+				{ from: 3, to: 4, name: 'y' },
+			],
+		});
 	});
-});
 
-test('keeps an expression box when a call meets a literal', async () => {
-	const source = 'function f(a) { const z = g(a) + 1; return z; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+	test('keeps an expression box when a call meets a literal', async () => {
+		const source = 'function f(a) { const z = g(a) + 1; return z; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-			{ id: 1, label: 'g', inlets: ['a'], outlets: ['g(a)'] },
-			{ id: 2, label: 'const z = g(a) + 1;', inlets: ['g(a)'], outlets: ['z'] },
-			{ id: 3, label: 'return z;', inlets: ['z'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'a' },
-			{ from: 1, to: 2, name: 'g(a)' },
-			{ from: 2, to: 3, name: 'z' },
-		],
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+				{ id: 1, label: 'g', inlets: ['a'], outlets: ['g(a)'] },
+				{ id: 2, label: 'const z = g(a) + 1;', inlets: ['g(a)'], outlets: ['z'] },
+				{ id: 3, label: 'return z;', inlets: ['z'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'a' },
+				{ from: 1, to: 2, name: 'g(a)' },
+				{ from: 2, to: 3, name: 'z' },
+			],
+		});
 	});
-});
 
-test('gives a call statement one box carrying the call result', async () => {
-	const source = 'function f(a) { log(a); }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+	test('gives a call statement one box carrying the call result', async () => {
+		const source = 'function f(a) { log(a); }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-			{ id: 1, label: 'log', inlets: ['a'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'a' },
-		],
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+				{ id: 1, label: 'log', inlets: ['a'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'a' },
+			],
+		});
 	});
-});
 
-test('puts an if statement in one control box with a graph per branch', async () => {
-	const source = `function f(a) {
+	test('puts an if statement in one control box with a graph per branch', async () => {
+		const source = `function f(a) {
 	let x = 0;
 	if (a > 1) {
 		x = g(a);
@@ -367,105 +370,105 @@ test('puts an if statement in one control box with a graph per branch', async ()
 	}
 	return x;
 }`;
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-			{ id: 1, label: 'let x = 0;', inlets: [], outlets: ['x'] },
-			{
-				id: 2,
-				label: 'if (a > 1) {',
-				inlets: ['a'],
-				outlets: ['x'],
-				kind: 'control',
-				branches: [
-					{
-						name: 'consequence',
-						graph: {
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+				{ id: 1, label: 'let x = 0;', inlets: [], outlets: ['x'] },
+				{
+					id: 2,
+					label: 'if (a > 1) {',
+					inlets: ['a'],
+					outlets: ['x'],
+					kind: 'control',
+					branches: [
+						{
 							name: 'consequence',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-								{ id: 1, label: 'g', inlets: ['a'], outlets: ['x'] },
-							],
-							cords: [{ from: 0, to: 1, name: 'a' }],
+							graph: {
+								name: 'consequence',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+									{ id: 1, label: 'g', inlets: ['a'], outlets: ['x'] },
+								],
+								cords: [{ from: 0, to: 1, name: 'a' }],
+							},
 						},
-					},
-					{
-						name: 'alternative',
-						graph: {
+						{
 							name: 'alternative',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: [] },
-								{ id: 1, label: 'x = 2;', inlets: [], outlets: ['x'] },
-							],
-							cords: [],
+							graph: {
+								name: 'alternative',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: [] },
+									{ id: 1, label: 'x = 2;', inlets: [], outlets: ['x'] },
+								],
+								cords: [],
+							},
 						},
-					},
-				],
-			},
-			{ id: 3, label: 'return x;', inlets: ['x'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 2, name: 'a' },
-			{ from: 2, to: 3, name: 'x' },
-		],
+					],
+				},
+				{ id: 3, label: 'return x;', inlets: ['x'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 2, name: 'a' },
+				{ from: 2, to: 3, name: 'x' },
+			],
+		});
 	});
-});
 
-test('puts a for loop in one control box that reads the loop variable in its body', async () => {
-	const source = `def f(items):
+	test('puts a for loop in one control box that reads the loop variable in its body', async () => {
+		const source = `def f(items):
     total = 0
     for item in items:
         total = total + price(item)
     return total`;
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['items'] },
-			{ id: 1, label: 'total = 0', inlets: [], outlets: ['total'] },
-			{
-				id: 2,
-				label: 'for item in items:',
-				inlets: ['items', 'total'],
-				outlets: ['total'],
-				kind: 'control',
-				branches: [
-					{
-						name: 'body',
-						graph: {
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['items'] },
+				{ id: 1, label: 'total = 0', inlets: [], outlets: ['total'] },
+				{
+					id: 2,
+					label: 'for item in items:',
+					inlets: ['items', 'total'],
+					outlets: ['total'],
+					kind: 'control',
+					branches: [
+						{
 							name: 'body',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['item', 'total'] },
-								{ id: 1, label: 'price', inlets: ['item'], outlets: ['price(item)'] },
-								{ id: 2, label: 'total = total + price(item)', inlets: ['total', 'price(item)'], outlets: ['total'] },
-							],
-							cords: [
-								{ from: 0, to: 1, name: 'item' },
-								{ from: 0, to: 2, name: 'total' },
-								{ from: 1, to: 2, name: 'price(item)' },
-							],
+							graph: {
+								name: 'body',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['item', 'total'] },
+									{ id: 1, label: 'price', inlets: ['item'], outlets: ['price(item)'] },
+									{ id: 2, label: 'total = total + price(item)', inlets: ['total', 'price(item)'], outlets: ['total'] },
+								],
+								cords: [
+									{ from: 0, to: 1, name: 'item' },
+									{ from: 0, to: 2, name: 'total' },
+									{ from: 1, to: 2, name: 'price(item)' },
+								],
+							},
 						},
-					},
-				],
-			},
-			{ id: 3, label: 'return total', inlets: ['total'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 2, name: 'items' },
-			{ from: 1, to: 2, name: 'total' },
-			{ from: 2, to: 3, name: 'total' },
-		],
+					],
+				},
+				{ id: 3, label: 'return total', inlets: ['total'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 2, name: 'items' },
+				{ from: 1, to: 2, name: 'total' },
+				{ from: 2, to: 3, name: 'total' },
+			],
+		});
 	});
-});
 
-test('reads a Go range loop body like the Python for loop body', async () => {
-	const goSource = `package main
+	test('reads a Go range loop body like the Python for loop body', async () => {
+		const goSource = `package main
 func f(items []int) int {
 	total := 0
 	for _, item := range items {
@@ -473,626 +476,627 @@ func f(items []int) int {
 	}
 	return total
 }`;
-	const pythonSource = `def f(items):
+		const pythonSource = `def f(items):
     total = 0
     for item in items:
         total = total + price(item)
     return total`;
-	const goGraph = readGraph(goSource, await loadLanguage(wasmDirs, 'go'), languages.go, 0);
-	const pythonGraph = readGraph(pythonSource, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
+		const goGraph = readGraph(goSource, await loadLanguage(wasmDirs, 'go'), languages.go, 0);
+		const pythonGraph = readGraph(pythonSource, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
 
-	assert.ok(goGraph);
-	assert.ok(pythonGraph);
-	const goBranch = goGraph.boxes[2].branches?.[0];
-	const pythonBranch = pythonGraph.boxes[2].branches?.[0];
-	assert.ok(goBranch);
-	assert.ok(pythonBranch);
-	assert.deepStrictEqual(withoutRanges(goBranch.graph), withoutRanges(pythonBranch.graph));
-});
-
-test('puts each switch case in its own branch of one control box', async () => {
-	const source = 'function f(k) { let y = 0; switch (k) { case 1: y = a(); break; default: y = b(); } return y; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['k'] },
-			{ id: 1, label: 'let y = 0;', inlets: [], outlets: ['y'] },
-			{
-				id: 2,
-				label: 'switch (k) { case 1: y = a(); break; def',
-				inlets: ['k'],
-				outlets: ['y'],
-				kind: 'control',
-				exits: ['break'],
-				branches: [
-					{
-						name: 'switch_case',
-						graph: {
-							name: 'switch_case',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: [] },
-								{ id: 1, label: 'a', inlets: [], outlets: ['y'] },
-								{ id: 2, label: 'break;', inlets: [], outlets: [], exit: 'break' },
-							],
-							cords: [],
-						},
-					},
-					{
-						name: 'switch_default',
-						graph: {
-							name: 'switch_default',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: [] },
-								{ id: 1, label: 'b', inlets: [], outlets: ['y'] },
-							],
-							cords: [],
-						},
-					},
-				],
-			},
-			{ id: 3, label: 'return y;', inlets: ['y'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 2, name: 'k' },
-			{ from: 2, to: 3, name: 'y' },
-		],
+		assert.ok(goGraph);
+		assert.ok(pythonGraph);
+		const goBranch = goGraph.boxes[2].branches?.[0];
+		const pythonBranch = pythonGraph.boxes[2].branches?.[0];
+		assert.ok(goBranch);
+		assert.ok(pythonBranch);
+		assert.deepStrictEqual(withoutRanges(goBranch.graph), withoutRanges(pythonBranch.graph));
 	});
-});
 
-test('gives try and catch one branch each, with the catch variable in its branch', async () => {
-	const source = 'function f(a) { try { g(a); } catch (e) { h(e); } }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+	test('puts each switch case in its own branch of one control box', async () => {
+		const source = 'function f(k) { let y = 0; switch (k) { case 1: y = a(); break; default: y = b(); } return y; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-			{
-				id: 1,
-				label: 'try { g(a); } catch (e) { h(e); }',
-				inlets: ['a'],
-				outlets: [],
-				kind: 'control',
-				branches: [
-					{
-						name: 'body',
-						graph: {
-							name: 'body',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-								{ id: 1, label: 'g', inlets: ['a'], outlets: [] },
-							],
-							cords: [{ from: 0, to: 1, name: 'a' }],
-						},
-					},
-					{
-						name: 'handler',
-						graph: {
-							name: 'handler',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['e'] },
-								{ id: 1, label: 'h', inlets: ['e'], outlets: [] },
-							],
-							cords: [{ from: 0, to: 1, name: 'e' }],
-						},
-					},
-				],
-			},
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'a' },
-		],
-	});
-});
-
-test('marks exits and collects them on the control boxes around them', async () => {
-	const source = 'function f(xs) { for (const x of xs) { if (x > 1) { return x; } } return 0; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['xs'] },
-			{
-				id: 1,
-				label: 'for (const x of xs) { if (x > 1) { retur',
-				inlets: ['xs'],
-				outlets: [],
-				kind: 'control',
-				exits: ['return'],
-				branches: [
-					{
-						name: 'body',
-						graph: {
-							name: 'body',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['x'] },
-								{
-									id: 1,
-									label: 'if (x > 1) { return x; }',
-									inlets: ['x'],
-									outlets: [],
-									kind: 'control',
-									exits: ['return'],
-									branches: [
-										{
-											name: 'consequence',
-											graph: {
-												name: 'consequence',
-												boxes: [
-													{ id: 0, label: 'in', inlets: [], outlets: ['x'] },
-													{ id: 1, label: 'return x;', inlets: ['x'], outlets: [], exit: 'return' },
-												],
-												cords: [{ from: 0, to: 1, name: 'x' }],
-											},
-										},
-									],
-								},
-							],
-							cords: [{ from: 0, to: 1, name: 'x' }],
-						},
-					},
-				],
-			},
-			{ id: 2, label: 'return 0;', inlets: [], outlets: [] },
-		],
-		cords: [{ from: 0, to: 1, name: 'xs' }],
-	});
-});
-
-test('writes the receiver of a call whose result is thrown away', async () => {
-	const source = 'function f(cart, x) { cart.items.push(x); const n = count(cart); return n; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['cart', 'x'] },
-			{ id: 1, label: 'cart.items.push', inlets: ['cart', 'x'], outlets: ['cart'] },
-			{ id: 2, label: 'count', inlets: ['cart'], outlets: ['n'] },
-			{ id: 3, label: 'return n;', inlets: ['n'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'cart' },
-			{ from: 0, to: 1, name: 'x' },
-			{ from: 1, to: 2, name: 'cart' },
-			{ from: 2, to: 3, name: 'n' },
-		],
-	});
-});
-
-test('reads the object of a property write as an inlet', async () => {
-	const source = 'def f(cart):\n    cart.total = 5\n    return cart';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['cart'] },
-			{ id: 1, label: 'cart.total = 5', inlets: ['cart'], outlets: ['cart'] },
-			{ id: 2, label: 'return cart', inlets: ['cart'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'cart' },
-			{ from: 1, to: 2, name: 'cart' },
-		],
-	});
-});
-
-test('puts a lambda in its own box with its body graph', async () => {
-	const source = 'function f(items, tax) { const prices = items.map(i => i.price * tax); return prices; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['items', 'tax'] },
-			{
-				id: 1,
-				label: 'i => i.price * tax',
-				inlets: ['tax'],
-				outlets: ['fn1'],
-				kind: 'function',
-				branches: [
-					{
-						name: 'body',
-						graph: {
-							name: '(anonymous)',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['i', 'tax'] },
-								{ id: 1, label: 'i.price * tax', inlets: ['i', 'tax'], outlets: [] },
-							],
-							cords: [
-								{ from: 0, to: 1, name: 'i' },
-								{ from: 0, to: 1, name: 'tax' },
-							],
-						},
-					},
-				],
-			},
-			{ id: 2, label: 'items.map', inlets: ['items', 'fn1'], outlets: ['prices'] },
-			{ id: 3, label: 'return prices;', inlets: ['prices'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'tax' },
-			{ from: 0, to: 2, name: 'items' },
-			{ from: 1, to: 2, name: 'fn1' },
-			{ from: 2, to: 3, name: 'prices' },
-		],
-	});
-});
-
-test('reads a C++ method with a qualified name, reference parameter, compound write and this', async () => {
-	const source = 'int Mixer::mix(const std::vector<int>& in, int gain) { int sum = 0; for (auto& s : in) { sum += s * gain; } auto id = [](int x) { return x; }; this->last = id(sum); return sum; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'cpp'), languages.cpp, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'Mixer::mix',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['in', 'gain'] },
-			{ id: 1, label: 'int sum = 0;', inlets: [], outlets: ['sum'] },
-			{
-				id: 2,
-				label: 'for (auto& s : in) { sum += s * gain; }',
-				inlets: ['in', 'sum', 'gain'],
-				outlets: ['sum'],
-				kind: 'control',
-				branches: [
-					{
-						name: 'body',
-						graph: {
-							name: 'body',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['sum', 'gain'] },
-								{ id: 1, label: 'sum += s * gain;', inlets: ['sum', 'gain'], outlets: ['sum'] },
-							],
-							cords: [
-								{ from: 0, to: 1, name: 'sum' },
-								{ from: 0, to: 1, name: 'gain' },
-							],
-						},
-					},
-				],
-			},
-			{
-				id: 3,
-				label: '[](int x) { return x; }',
-				inlets: [],
-				outlets: ['fn3'],
-				kind: 'function',
-				branches: [
-					{
-						name: 'body',
-						graph: {
-							name: '(anonymous)',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['x'] },
-								{ id: 1, label: 'return x;', inlets: ['x'], outlets: [] },
-							],
-							cords: [{ from: 0, to: 1, name: 'x' }],
-						},
-					},
-				],
-			},
-			{ id: 4, label: 'auto id = [](int x) { return x; };', inlets: ['fn3'], outlets: ['id'] },
-			{ id: 5, label: 'id', inlets: ['id', 'sum', 'this'], outlets: ['this'] },
-			{ id: 6, label: 'return sum;', inlets: ['sum'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 2, name: 'in' },
-			{ from: 1, to: 2, name: 'sum' },
-			{ from: 0, to: 2, name: 'gain' },
-			{ from: 3, to: 4, name: 'fn3' },
-			{ from: 4, to: 5, name: 'id' },
-			{ from: 2, to: 5, name: 'sum' },
-			{ from: 2, to: 6, name: 'sum' },
-		],
-	});
-});
-
-test('reads a Rust method with self and match arms', async () => {
-	const source = 'impl Mixer { fn mix(&mut self, input: Option<i32>, gain: i32) -> i32 { let mut sum = 0; self.last = scale(sum); match input { Some(n) => return n, _ => { log(gain); } } sum } }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'rust'), languages.rust, source.indexOf('sum'));
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'mix',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['self', 'input', 'gain'] },
-			{ id: 1, label: 'let mut sum = 0;', inlets: [], outlets: ['sum'] },
-			{ id: 2, label: 'scale', inlets: ['sum', 'self'], outlets: ['self'] },
-			{
-				id: 3,
-				label: 'match input { Some(n) => return n, _ => ',
-				inlets: ['input', 'gain'],
-				outlets: [],
-				kind: 'control',
-				exits: ['return'],
-				branches: [
-					{
-						name: 'match_arm',
-						graph: {
-							name: 'match_arm',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['n'] },
-								{ id: 1, label: 'return n', inlets: ['n'], outlets: [], exit: 'return' },
-							],
-							cords: [{ from: 0, to: 1, name: 'n' }],
-						},
-					},
-					{
-						name: 'match_arm',
-						graph: {
-							name: 'match_arm',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['gain'] },
-								{ id: 1, label: 'log', inlets: ['gain'], outlets: [] },
-							],
-							cords: [{ from: 0, to: 1, name: 'gain' }],
-						},
-					},
-				],
-			},
-			{ id: 4, label: 'sum', inlets: ['sum'], outlets: [] },
-		],
-		cords: [
-			{ from: 1, to: 2, name: 'sum' },
-			{ from: 0, to: 2, name: 'self' },
-			{ from: 0, to: 3, name: 'input' },
-			{ from: 0, to: 3, name: 'gain' },
-			{ from: 1, to: 4, name: 'sum' },
-		],
-	});
-});
-
-test('reads a Go receiver and a C# this as written objects with compound writes', async () => {
-	const goSource = 'package m\nfunc (m *M) Add(n int) { m.total += n }';
-	const goGraph = readGraph(goSource, await loadLanguage(wasmDirs, 'go'), languages.go, goSource.length - 3);
-	const csharpLanguage = await loadLanguage(wasmDirs, 'c-sharp');
-	const csharpSource = 'class M { void Add(int n) { this.total += n; } }';
-	const csharpGraph = readGraph(csharpSource, csharpLanguage, tableFor('csharp', csharpLanguage), csharpSource.length - 5);
-
-	assert.ok(goGraph && csharpGraph);
-	assert.deepStrictEqual([withoutRanges(goGraph), withoutRanges(csharpGraph)], [
-		{
-			name: 'Add',
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
 			boxes: [
-				{ id: 0, label: 'in', inlets: [], outlets: ['m', 'n'] },
-				{ id: 1, label: 'm.total += n', inlets: ['m', 'n'], outlets: ['m'] },
+				{ id: 0, label: 'in', inlets: [], outlets: ['k'] },
+				{ id: 1, label: 'let y = 0;', inlets: [], outlets: ['y'] },
+				{
+					id: 2,
+					label: 'switch (k) { case 1: y = a(); break; def',
+					inlets: ['k'],
+					outlets: ['y'],
+					kind: 'control',
+					exits: ['break'],
+					branches: [
+						{
+							name: 'switch_case',
+							graph: {
+								name: 'switch_case',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: [] },
+									{ id: 1, label: 'a', inlets: [], outlets: ['y'] },
+									{ id: 2, label: 'break;', inlets: [], outlets: [], exit: 'break' },
+								],
+								cords: [],
+							},
+						},
+						{
+							name: 'switch_default',
+							graph: {
+								name: 'switch_default',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: [] },
+									{ id: 1, label: 'b', inlets: [], outlets: ['y'] },
+								],
+								cords: [],
+							},
+						},
+					],
+				},
+				{ id: 3, label: 'return y;', inlets: ['y'], outlets: [] },
 			],
 			cords: [
-				{ from: 0, to: 1, name: 'm' },
-				{ from: 0, to: 1, name: 'n' },
+				{ from: 0, to: 2, name: 'k' },
+				{ from: 2, to: 3, name: 'y' },
 			],
-		},
-		{
+		});
+	});
+
+	test('gives try and catch one branch each, with the catch variable in its branch', async () => {
+		const source = 'function f(a) { try { g(a); } catch (e) { h(e); } }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+				{
+					id: 1,
+					label: 'try { g(a); } catch (e) { h(e); }',
+					inlets: ['a'],
+					outlets: [],
+					kind: 'control',
+					branches: [
+						{
+							name: 'body',
+							graph: {
+								name: 'body',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+									{ id: 1, label: 'g', inlets: ['a'], outlets: [] },
+								],
+								cords: [{ from: 0, to: 1, name: 'a' }],
+							},
+						},
+						{
+							name: 'handler',
+							graph: {
+								name: 'handler',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['e'] },
+									{ id: 1, label: 'h', inlets: ['e'], outlets: [] },
+								],
+								cords: [{ from: 0, to: 1, name: 'e' }],
+							},
+						},
+					],
+				},
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'a' },
+			],
+		});
+	});
+
+	test('marks exits and collects them on the control boxes around them', async () => {
+		const source = 'function f(xs) { for (const x of xs) { if (x > 1) { return x; } } return 0; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['xs'] },
+				{
+					id: 1,
+					label: 'for (const x of xs) { if (x > 1) { retur',
+					inlets: ['xs'],
+					outlets: [],
+					kind: 'control',
+					exits: ['return'],
+					branches: [
+						{
+							name: 'body',
+							graph: {
+								name: 'body',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['x'] },
+									{
+										id: 1,
+										label: 'if (x > 1) { return x; }',
+										inlets: ['x'],
+										outlets: [],
+										kind: 'control',
+										exits: ['return'],
+										branches: [
+											{
+												name: 'consequence',
+												graph: {
+													name: 'consequence',
+													boxes: [
+														{ id: 0, label: 'in', inlets: [], outlets: ['x'] },
+														{ id: 1, label: 'return x;', inlets: ['x'], outlets: [], exit: 'return' },
+													],
+													cords: [{ from: 0, to: 1, name: 'x' }],
+												},
+											},
+										],
+									},
+								],
+								cords: [{ from: 0, to: 1, name: 'x' }],
+							},
+						},
+					],
+				},
+				{ id: 2, label: 'return 0;', inlets: [], outlets: [] },
+			],
+			cords: [{ from: 0, to: 1, name: 'xs' }],
+		});
+	});
+
+	test('writes the receiver of a call whose result is thrown away', async () => {
+		const source = 'function f(cart, x) { cart.items.push(x); const n = count(cart); return n; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['cart', 'x'] },
+				{ id: 1, label: 'cart.items.push', inlets: ['cart', 'x'], outlets: ['cart'] },
+				{ id: 2, label: 'count', inlets: ['cart'], outlets: ['n'] },
+				{ id: 3, label: 'return n;', inlets: ['n'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'cart' },
+				{ from: 0, to: 1, name: 'x' },
+				{ from: 1, to: 2, name: 'cart' },
+				{ from: 2, to: 3, name: 'n' },
+			],
+		});
+	});
+
+	test('reads the object of a property write as an inlet', async () => {
+		const source = 'def f(cart):\n    cart.total = 5\n    return cart';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['cart'] },
+				{ id: 1, label: 'cart.total = 5', inlets: ['cart'], outlets: ['cart'] },
+				{ id: 2, label: 'return cart', inlets: ['cart'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'cart' },
+				{ from: 1, to: 2, name: 'cart' },
+			],
+		});
+	});
+
+	test('puts a lambda in its own box with its body graph', async () => {
+		const source = 'function f(items, tax) { const prices = items.map(i => i.price * tax); return prices; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['items', 'tax'] },
+				{
+					id: 1,
+					label: 'i => i.price * tax',
+					inlets: ['tax'],
+					outlets: ['fn1'],
+					kind: 'function',
+					branches: [
+						{
+							name: 'body',
+							graph: {
+								name: '(anonymous)',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['i', 'tax'] },
+									{ id: 1, label: 'i.price * tax', inlets: ['i', 'tax'], outlets: [] },
+								],
+								cords: [
+									{ from: 0, to: 1, name: 'i' },
+									{ from: 0, to: 1, name: 'tax' },
+								],
+							},
+						},
+					],
+				},
+				{ id: 2, label: 'items.map', inlets: ['items', 'fn1'], outlets: ['prices'] },
+				{ id: 3, label: 'return prices;', inlets: ['prices'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'tax' },
+				{ from: 0, to: 2, name: 'items' },
+				{ from: 1, to: 2, name: 'fn1' },
+				{ from: 2, to: 3, name: 'prices' },
+			],
+		});
+	});
+
+	test('reads a C++ method with a qualified name, reference parameter, compound write and this', async () => {
+		const source = 'int Mixer::mix(const std::vector<int>& in, int gain) { int sum = 0; for (auto& s : in) { sum += s * gain; } auto id = [](int x) { return x; }; this->last = id(sum); return sum; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'cpp'), languages.cpp, 0);
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'Mixer::mix',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['in', 'gain'] },
+				{ id: 1, label: 'int sum = 0;', inlets: [], outlets: ['sum'] },
+				{
+					id: 2,
+					label: 'for (auto& s : in) { sum += s * gain; }',
+					inlets: ['in', 'sum', 'gain'],
+					outlets: ['sum'],
+					kind: 'control',
+					branches: [
+						{
+							name: 'body',
+							graph: {
+								name: 'body',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['sum', 'gain'] },
+									{ id: 1, label: 'sum += s * gain;', inlets: ['sum', 'gain'], outlets: ['sum'] },
+								],
+								cords: [
+									{ from: 0, to: 1, name: 'sum' },
+									{ from: 0, to: 1, name: 'gain' },
+								],
+							},
+						},
+					],
+				},
+				{
+					id: 3,
+					label: '[](int x) { return x; }',
+					inlets: [],
+					outlets: ['fn3'],
+					kind: 'function',
+					branches: [
+						{
+							name: 'body',
+							graph: {
+								name: '(anonymous)',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['x'] },
+									{ id: 1, label: 'return x;', inlets: ['x'], outlets: [] },
+								],
+								cords: [{ from: 0, to: 1, name: 'x' }],
+							},
+						},
+					],
+				},
+				{ id: 4, label: 'auto id = [](int x) { return x; };', inlets: ['fn3'], outlets: ['id'] },
+				{ id: 5, label: 'id', inlets: ['id', 'sum', 'this'], outlets: ['this'] },
+				{ id: 6, label: 'return sum;', inlets: ['sum'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 2, name: 'in' },
+				{ from: 1, to: 2, name: 'sum' },
+				{ from: 0, to: 2, name: 'gain' },
+				{ from: 3, to: 4, name: 'fn3' },
+				{ from: 4, to: 5, name: 'id' },
+				{ from: 2, to: 5, name: 'sum' },
+				{ from: 2, to: 6, name: 'sum' },
+			],
+		});
+	});
+
+	test('reads a Rust method with self and match arms', async () => {
+		const source = 'impl Mixer { fn mix(&mut self, input: Option<i32>, gain: i32) -> i32 { let mut sum = 0; self.last = scale(sum); match input { Some(n) => return n, _ => { log(gain); } } sum } }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'rust'), languages.rust, source.indexOf('sum'));
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'mix',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['self', 'input', 'gain'] },
+				{ id: 1, label: 'let mut sum = 0;', inlets: [], outlets: ['sum'] },
+				{ id: 2, label: 'scale', inlets: ['sum', 'self'], outlets: ['self'] },
+				{
+					id: 3,
+					label: 'match input { Some(n) => return n, _ => ',
+					inlets: ['input', 'gain'],
+					outlets: [],
+					kind: 'control',
+					exits: ['return'],
+					branches: [
+						{
+							name: 'match_arm',
+							graph: {
+								name: 'match_arm',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['n'] },
+									{ id: 1, label: 'return n', inlets: ['n'], outlets: [], exit: 'return' },
+								],
+								cords: [{ from: 0, to: 1, name: 'n' }],
+							},
+						},
+						{
+							name: 'match_arm',
+							graph: {
+								name: 'match_arm',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['gain'] },
+									{ id: 1, label: 'log', inlets: ['gain'], outlets: [] },
+								],
+								cords: [{ from: 0, to: 1, name: 'gain' }],
+							},
+						},
+					],
+				},
+				{ id: 4, label: 'sum', inlets: ['sum'], outlets: [] },
+			],
+			cords: [
+				{ from: 1, to: 2, name: 'sum' },
+				{ from: 0, to: 2, name: 'self' },
+				{ from: 0, to: 3, name: 'input' },
+				{ from: 0, to: 3, name: 'gain' },
+				{ from: 1, to: 4, name: 'sum' },
+			],
+		});
+	});
+
+	test('reads a Go receiver and a C# this as written objects with compound writes', async () => {
+		const goSource = 'package m\nfunc (m *M) Add(n int) { m.total += n }';
+		const goGraph = readGraph(goSource, await loadLanguage(wasmDirs, 'go'), languages.go, goSource.length - 3);
+		const csharpLanguage = await loadLanguage(wasmDirs, 'c-sharp');
+		const csharpSource = 'class M { void Add(int n) { this.total += n; } }';
+		const csharpGraph = readGraph(csharpSource, csharpLanguage, tableFor('csharp', csharpLanguage), csharpSource.length - 5);
+
+		assert.ok(goGraph && csharpGraph);
+		assert.deepStrictEqual([withoutRanges(goGraph), withoutRanges(csharpGraph)], [
+			{
+				name: 'Add',
+				boxes: [
+					{ id: 0, label: 'in', inlets: [], outlets: ['m', 'n'] },
+					{ id: 1, label: 'm.total += n', inlets: ['m', 'n'], outlets: ['m'] },
+				],
+				cords: [
+					{ from: 0, to: 1, name: 'm' },
+					{ from: 0, to: 1, name: 'n' },
+				],
+			},
+			{
+				name: 'Add',
+				boxes: [
+					{ id: 0, label: 'in', inlets: [], outlets: ['n'] },
+					{ id: 1, label: 'this.total += n;', inlets: ['n'], outlets: ['this'] },
+				],
+				cords: [{ from: 0, to: 1, name: 'n' }],
+			},
+		]);
+	});
+
+	test('reads a branch without braces and counts a decrement as a write', async () => {
+		const source = 'int f(int a) { if (a > 1) return g(a); while (a) a--; return a; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'cpp'), languages.cpp, 0);
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+				{
+					id: 1,
+					label: 'if (a > 1) return g(a);',
+					inlets: ['a'],
+					outlets: [],
+					kind: 'control',
+					exits: ['return'],
+					branches: [
+						{
+							name: 'consequence',
+							graph: {
+								name: 'consequence',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+									{ id: 1, label: 'g', inlets: ['a'], outlets: [], exit: 'return' },
+								],
+								cords: [{ from: 0, to: 1, name: 'a' }],
+							},
+						},
+					],
+				},
+				{
+					id: 2,
+					label: 'while (a) a--;',
+					inlets: ['a'],
+					outlets: ['a'],
+					kind: 'control',
+					branches: [
+						{
+							name: 'body',
+							graph: {
+								name: 'body',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
+									{ id: 1, label: 'a--;', inlets: ['a'], outlets: ['a'] },
+								],
+								cords: [{ from: 0, to: 1, name: 'a' }],
+							},
+						},
+					],
+				},
+				{ id: 3, label: 'return a;', inlets: ['a'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'a' },
+				{ from: 0, to: 2, name: 'a' },
+				{ from: 2, to: 3, name: 'a' },
+			],
+		});
+	});
+
+	test('reads Bash if branches whose statements sit directly in the if', async () => {
+		const source = 'f() { if [ "$1" -gt 1 ]; then b=1; else b=3; fi; echo "$b"; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'bash'), languages.shellscript, 0);
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['1'] },
+				{
+					id: 1,
+					label: 'if [ "$1" -gt 1 ]; then b=1; else b=3; f',
+					inlets: ['1'],
+					outlets: ['b'],
+					kind: 'control',
+					branches: [
+						{
+							name: 'body',
+							graph: {
+								name: 'body',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: [] },
+									{ id: 1, label: 'b=1', inlets: [], outlets: ['b'] },
+								],
+								cords: [],
+							},
+						},
+						{
+							name: 'else_clause',
+							graph: {
+								name: 'else_clause',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: [] },
+									{ id: 1, label: 'b=3', inlets: [], outlets: ['b'] },
+								],
+								cords: [],
+							},
+						},
+					],
+				},
+				{ id: 2, label: 'echo', inlets: ['b'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: '1' },
+				{ from: 1, to: 2, name: 'b' },
+			],
+		});
+	});
+
+	test('reads a PowerShell function: name and body without fields, compound write, return keyword', async () => {
+		const source = 'function Add($n) { $total = 0; $total += $n; if ($total -gt 1) { return $total }; return 0 }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'powershell'), languages.powershell, 0);
+
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
 			name: 'Add',
 			boxes: [
-				{ id: 0, label: 'in', inlets: [], outlets: ['n'] },
-				{ id: 1, label: 'this.total += n;', inlets: ['n'], outlets: ['this'] },
-			],
-			cords: [{ from: 0, to: 1, name: 'n' }],
-		},
-	]);
-});
-
-test('reads a branch without braces and counts a decrement as a write', async () => {
-	const source = 'int f(int a) { if (a > 1) return g(a); while (a) a--; return a; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'cpp'), languages.cpp, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-			{
-				id: 1,
-				label: 'if (a > 1) return g(a);',
-				inlets: ['a'],
-				outlets: [],
-				kind: 'control',
-				exits: ['return'],
-				branches: [
-					{
-						name: 'consequence',
-						graph: {
-							name: 'consequence',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-								{ id: 1, label: 'g', inlets: ['a'], outlets: [], exit: 'return' },
-							],
-							cords: [{ from: 0, to: 1, name: 'a' }],
-						},
-					},
-				],
-			},
-			{
-				id: 2,
-				label: 'while (a) a--;',
-				inlets: ['a'],
-				outlets: ['a'],
-				kind: 'control',
-				branches: [
-					{
-						name: 'body',
-						graph: {
-							name: 'body',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['a'] },
-								{ id: 1, label: 'a--;', inlets: ['a'], outlets: ['a'] },
-							],
-							cords: [{ from: 0, to: 1, name: 'a' }],
-						},
-					},
-				],
-			},
-			{ id: 3, label: 'return a;', inlets: ['a'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'a' },
-			{ from: 0, to: 2, name: 'a' },
-			{ from: 2, to: 3, name: 'a' },
-		],
-	});
-});
-
-test('reads Bash if branches whose statements sit directly in the if', async () => {
-	const source = 'f() { if [ "$1" -gt 1 ]; then b=1; else b=3; fi; echo "$b"; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'bash'), languages.shellscript, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['1'] },
-			{
-				id: 1,
-				label: 'if [ "$1" -gt 1 ]; then b=1; else b=3; f',
-				inlets: ['1'],
-				outlets: ['b'],
-				kind: 'control',
-				branches: [
-					{
-						name: 'body',
-						graph: {
-							name: 'body',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: [] },
-								{ id: 1, label: 'b=1', inlets: [], outlets: ['b'] },
-							],
-							cords: [],
-						},
-					},
-					{
-						name: 'else_clause',
-						graph: {
-							name: 'else_clause',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: [] },
-								{ id: 1, label: 'b=3', inlets: [], outlets: ['b'] },
-							],
-							cords: [],
-						},
-					},
-				],
-			},
-			{ id: 2, label: 'echo', inlets: ['b'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: '1' },
-			{ from: 1, to: 2, name: 'b' },
-		],
-	});
-});
-
-test('reads a PowerShell function: name and body without fields, compound write, return keyword', async () => {
-	const source = 'function Add($n) { $total = 0; $total += $n; if ($total -gt 1) { return $total }; return 0 }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'powershell'), languages.powershell, 0);
-
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'Add',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['$n'] },
-			{ id: 1, label: '$total = 0', inlets: [], outlets: ['$total'] },
-			{ id: 2, label: '$total += $n', inlets: ['$total', '$n'], outlets: ['$total'] },
-			{
-				id: 3,
-				label: 'if ($total -gt 1) { return $total }',
-				inlets: ['$total'],
-				outlets: [],
-				kind: 'control',
-				exits: ['return'],
-				branches: [
-					{
-						name: 'statement_block',
-						graph: {
+				{ id: 0, label: 'in', inlets: [], outlets: ['$n'] },
+				{ id: 1, label: '$total = 0', inlets: [], outlets: ['$total'] },
+				{ id: 2, label: '$total += $n', inlets: ['$total', '$n'], outlets: ['$total'] },
+				{
+					id: 3,
+					label: 'if ($total -gt 1) { return $total }',
+					inlets: ['$total'],
+					outlets: [],
+					kind: 'control',
+					exits: ['return'],
+					branches: [
+						{
 							name: 'statement_block',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['$total'] },
-								{ id: 1, label: 'return $total', inlets: ['$total'], outlets: [], exit: 'return' },
-							],
-							cords: [{ from: 0, to: 1, name: '$total' }],
+							graph: {
+								name: 'statement_block',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['$total'] },
+									{ id: 1, label: 'return $total', inlets: ['$total'], outlets: [], exit: 'return' },
+								],
+								cords: [{ from: 0, to: 1, name: '$total' }],
+							},
 						},
-					},
-				],
-			},
-			{ id: 4, label: 'return 0', inlets: [], outlets: [] },
-		],
-		cords: [
-			{ from: 1, to: 2, name: '$total' },
-			{ from: 0, to: 2, name: '$n' },
-			{ from: 2, to: 3, name: '$total' },
-		],
+					],
+				},
+				{ id: 4, label: 'return 0', inlets: [], outlets: [] },
+			],
+			cords: [
+				{ from: 1, to: 2, name: '$total' },
+				{ from: 0, to: 2, name: '$n' },
+				{ from: 2, to: 3, name: '$total' },
+			],
+		});
 	});
-});
 
-test('writes every name of a destructuring pattern', async () => {
-	const source = 'function f(o) { const { a, b } = split(o); return a + b; }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+	test('writes every name of a destructuring pattern', async () => {
+		const source = 'function f(o) { const { a, b } = split(o); return a + b; }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: ['o'] },
-			{ id: 1, label: 'split', inlets: ['o'], outlets: ['a', 'b'] },
-			{ id: 2, label: 'return a + b;', inlets: ['a', 'b'], outlets: [] },
-		],
-		cords: [
-			{ from: 0, to: 1, name: 'o' },
-			{ from: 1, to: 2, name: 'a' },
-			{ from: 1, to: 2, name: 'b' },
-		],
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['o'] },
+				{ id: 1, label: 'split', inlets: ['o'], outlets: ['a', 'b'] },
+				{ id: 2, label: 'return a + b;', inlets: ['a', 'b'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'o' },
+				{ from: 1, to: 2, name: 'a' },
+				{ from: 1, to: 2, name: 'b' },
+			],
+		});
 	});
-});
 
-test('puts a nested function declaration in its own box before its call', async () => {
-	const source = 'function f() { function g(y) { return y; } return g(1); }';
-	const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+	test('puts a nested function declaration in its own box before its call', async () => {
+		const source = 'function f() { function g(y) { return y; } return g(1); }';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
-	assert.ok(graph);
-	assert.deepStrictEqual(withoutRanges(graph), {
-		name: 'f',
-		boxes: [
-			{ id: 0, label: 'in', inlets: [], outlets: [] },
-			{
-				id: 1,
-				label: 'function g(y) { return y; }',
-				inlets: [],
-				outlets: ['g'],
-				kind: 'function',
-				branches: [
-					{
-						name: 'body',
-						graph: {
-							name: 'g',
-							boxes: [
-								{ id: 0, label: 'in', inlets: [], outlets: ['y'] },
-								{ id: 1, label: 'return y;', inlets: ['y'], outlets: [] },
-							],
-							cords: [{ from: 0, to: 1, name: 'y' }],
+		assert.ok(graph);
+		assert.deepStrictEqual(withoutRanges(graph), {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: [] },
+				{
+					id: 1,
+					label: 'function g(y) { return y; }',
+					inlets: [],
+					outlets: ['g'],
+					kind: 'function',
+					branches: [
+						{
+							name: 'body',
+							graph: {
+								name: 'g',
+								boxes: [
+									{ id: 0, label: 'in', inlets: [], outlets: ['y'] },
+									{ id: 1, label: 'return y;', inlets: ['y'], outlets: [] },
+								],
+								cords: [{ from: 0, to: 1, name: 'y' }],
+							},
 						},
-					},
-				],
-			},
-			{ id: 2, label: 'g', inlets: ['g'], outlets: [] },
-		],
-		cords: [{ from: 1, to: 2, name: 'g' }],
+					],
+				},
+				{ id: 2, label: 'g', inlets: ['g'], outlets: [] },
+			],
+			cords: [{ from: 1, to: 2, name: 'g' }],
+		});
 	});
-});
 
-test('loads a grammar after a failed load of it', async () => {
-	// Zig is only in the grammars folder, so the first load fails; the second must not get the cached failure.
-	await assert.rejects(loadLanguage([vsCodeWasmDir], 'zig'));
-	assert.ok(await loadLanguage(wasmDirs, 'zig'));
+	test('loads a grammar after a failed load of it', async () => {
+		// Zig is only in the grammars folder, so the first load fails; the second must not get the cached failure.
+		await assert.rejects(loadLanguage([vsCodeWasmDir], 'zig'));
+		assert.ok(await loadLanguage(wasmDirs, 'zig'));
+	});
 });

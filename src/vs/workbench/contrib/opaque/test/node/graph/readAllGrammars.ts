@@ -8,12 +8,11 @@
  * huge lexer functions of 350 grammars in one process runs V8 out of memory.
  */
 
-import * as path from 'node:path';
-import manifest from '../../grammars.json' with { type: 'json' };
-import { guessedTable } from '../languages.ts';
-import { loadLanguage, readGraph } from '../reader.ts';
+import * as path from '../../../../../../base/common/path.js';
+import { guessedTable } from '../../../common/graph/languages.js';
+import { loadLanguage, manifest, readGraph } from './graphLoader.js';
 
-const wasmDirs = [path.resolve('node_modules/@vscode/tree-sitter-wasm/wasm'), path.resolve('extensions/opaque-graph/grammars')];
+const wasmDirs = [path.join(process.cwd(), 'node_modules/@vscode/tree-sitter-wasm/wasm'), path.join(process.cwd(), 'extensions/opaque-graph/grammars')];
 
 /** A tiny function per programming language: 'twice' calls 'add' on its parameter. Other grammars read 'add(n)'. */
 const samples: Record<string, string> = {

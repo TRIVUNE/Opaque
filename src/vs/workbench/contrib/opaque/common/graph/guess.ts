@@ -3,7 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import type { LanguageTable } from './languages.ts';
+import type { LanguageTable } from './languages.js';
 
 const functionTypes = /(^|_)(function|method|lambda|closure|defun|procedure|proc|subroutine|subprogram|routine|fn|fun|func|funcdef)(_|$)|^(method|singleton_method|func_literal|arrow_function)$/; // named node types that define a function
 const notFunctionTypes = /call|invocation|param|arg|type|name|static|use_|pointer|default|signature|(function|func|fn|fun|method|lambda|closure|proc|procedure|routine)_body|modifier|left|head|specification|identifier|keyword|argument|result|return|attribute|spec|ref|locals|export|desc|op_|bind|mark|_ty$|pattern|alias|external|internal|kind|qualifier|control|flow|declarator/; // types that look like functions but are not

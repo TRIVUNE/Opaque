@@ -3,11 +3,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import type { Box, ExitKind } from '../graph.ts';
-import type { LanguageTable } from '../languages.ts';
-import { collectIdentifiers, collectStatements, formArguments, formRole, isFunction, namedChildren, pushUnique } from './tree.ts';
-import { callCallee } from './calls.ts';
-import { collectReadInlets, collectWrittenIdentifiers } from './writes.ts';
+import type { Box, ExitKind } from '../graph.js';
+import type { LanguageTable } from '../languages.js';
+import { collectIdentifiers, collectStatements, formArguments, formRole, isFunction, namedChildren, pushUnique } from './tree.js';
+import { callCallee } from './calls.js';
+import { collectReadInlets, collectWrittenIdentifiers } from './writes.js';
 
 // Node type names of statements that hold branches, matched generically in every language.
 const CONTROL_TYPES = /(^|_)(if|unless|for|foreach|each|while|until|do|loop|repeat|switch|match|case|select|try|begin|conditional|condition)(_|$)/;

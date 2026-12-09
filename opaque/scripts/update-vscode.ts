@@ -153,7 +153,9 @@ function check(ref: string | undefined, skipBuild: boolean, changesMd: string): 
 			['c2. pnpm run build-fast', () => run('pnpm', ['run', 'build-fast'], true)],
 			// build-fast only transpiles; this catches VS Code API changes that break src/vs/workbench/contrib/opaque/ (D22).
 			['c2b. pnpm run typecheck-client', () => run('pnpm', ['run', 'typecheck-client'], true)],
-			['c3. Opaque tests', () => run(process.execPath, ['--test', 'extensions/opaque-graph/src/test/*.test.ts', 'extensions/opaque-terminal/src/test/*.test.ts', 'opaque/scripts/*.test.ts'])],
+			['c3. Opaque tests', () => run(process.execPath, ['--test', 'extensions/opaque-terminal/src/test/*.test.ts', 'opaque/scripts/*.test.ts'])],
+			// The graph tests live in src/ and run in VS Code's own unit-test runner.
+			['c4. Opaque unit tests', () => process.platform === 'win32' ? run('cmd', ['/c', 'scripts\\test.bat', '--grep', 'Opaque']) : run('scripts/test.sh', ['--grep', 'Opaque'])],
 		];
 		// Stop at the first failure: a failed install makes the build and tests meaningless.
 		steps.every(([name, step]) => report(name, step() ? undefined : 'exit code not 0'));

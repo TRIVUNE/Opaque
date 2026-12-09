@@ -2,9 +2,8 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Graph } from './graph.ts';
-import { inletPoint, outletPoint } from './layout.ts';
-import type { Layout } from './layout.ts';
+import type { Graph } from './graph.js';
+import { inletPoint, outletPoint, type Layout } from './layout.js';
 
 /** Smallest horizontal distance between a cord's end and its control point. */
 const CURVE_MIN = 40;

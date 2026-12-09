@@ -3,9 +3,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import * as path from 'node:path';
-import manifest from '../grammars.json' with { type: 'json' };
-import { guessTable } from './guess.ts';
+import { basename, extname } from '../../../../../base/common/path.js';
+import { guessTable } from './guess.js';
 
 /** The language-specific node type names the generic reader needs. */
 export interface LanguageTable {
@@ -282,35 +281,38 @@ const guessOverrides: Record<string, Partial<LanguageTable>> = {
 };
 
 /** The part of a grammars.json entry that matches a file to its grammar. */
-interface GrammarEntry {
+export interface GrammarEntry {
 	name: string;        // wasm file stem
 	languageIds: string[];
 	fileTypes: string[]; // file extensions without the dot, or whole file names (as in tree-sitter.json)
 }
 
-const grammars: GrammarEntry[] = manifest.grammars;
+/** The part of grammars.json that the reader needs. */
+export interface GrammarManifest {
+	grammars: GrammarEntry[];
+}
 
 /** The document's language id when a table or grammar knows it, else the id of the grammar its file name matches. */
-function resolveLanguageId(languageId: string, fileName: string | undefined): string {
+function resolveLanguageId(grammars: GrammarEntry[], languageId: string, fileName: string | undefined): string {
 	if (languages[languageId] || !fileName || grammars.some(grammar => grammar.languageIds.includes(languageId))) {
 		return languageId;
 	}
-	const baseName = path.basename(fileName);
-	const extension = path.extname(baseName).slice(1).toLowerCase();
+	const baseName = basename(fileName);
+	const extension = extname(baseName).slice(1).toLowerCase();
 	const match = grammars.find(grammar => grammar.fileTypes.includes(baseName)) ?? grammars.find(grammar => grammar.fileTypes.includes(extension));
 	return match?.languageIds[0] ?? languageId;
 }
 
 /** Returns the wasm grammar name for a VS Code language id, else for the file's extension or name. */
-export function grammarFor(languageId: string, fileName?: string): string {
-	const id = resolveLanguageId(languageId, fileName);
+export function grammarFor(grammars: GrammarEntry[], languageId: string, fileName?: string): string {
+	const id = resolveLanguageId(grammars, languageId, fileName);
 	return languages[id]?.grammar ?? grammars.find(grammar => grammar.languageIds.includes(id))?.name ?? id;
 }
 
 /** Returns the hand-written table for a language, or one guessed from its grammar. */
-export function tableFor(languageId: string, language: TreeSitter.Language, fileName?: string): LanguageTable {
-	const id = resolveLanguageId(languageId, fileName);
-	return languages[id] ?? guessedTable(language, grammarFor(id));
+export function tableFor(grammars: GrammarEntry[], languageId: string, language: TreeSitter.Language, fileName?: string): LanguageTable {
+	const id = resolveLanguageId(grammars, languageId, fileName);
+	return languages[id] ?? guessedTable(language, grammarFor(grammars, id));
 }
 
 /** The table guessed from a grammar's node type names, with that grammar's corrections. */

@@ -3,8 +3,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import type { LanguageTable } from '../languages.ts';
-import { firstNamingChild, forEachNode, formArguments, formRole, isFunction, namedChildren, pushUnique } from './tree.ts';
+import type { LanguageTable } from '../languages.js';
+import { firstNamingChild, forEachNode, formArguments, formRole, isFunction, namedChildren, pushUnique } from './tree.js';
 
 // Fields that hold a property name on a write target, not a variable that is written.
 const PROPERTY_FIELDS = ['property', 'attribute', 'field', 'name', 'member'];

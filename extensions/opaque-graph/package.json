@@ -1,67 +1,12 @@
 {
   "name": "opaque-graph",
   "displayName": "Opaque Graph View",
-  "description": "See and edit any function as boxes joined by cords.",
+  "description": "Tree-sitter grammars for the graph view.",
   "version": "0.0.1",
   "publisher": "opaque",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
     "vscode": "^1.70.0"
-  },
-  "main": "./dist/extension",
-  "categories": [
-    "Other"
-  ],
-  "activationEvents": [],
-  "capabilities": {
-    "untrustedWorkspaces": {
-      "supported": true
-    },
-    "virtualWorkspaces": true
-  },
-  "contributes": {
-    "customEditors": [
-      {
-        "viewType": "opaqueGraph.graph",
-        "displayName": "Graph View",
-        "selector": [
-          {
-            "filenamePattern": "*"
-          }
-        ],
-        "priority": "option"
-      }
-    ],
-    "commands": [
-      {
-        "command": "opaqueGraph.toggle",
-        "title": "Toggle Graph View",
-        "category": "Opaque",
-        "icon": "$(type-hierarchy)"
-      },
-      {
-        "command": "opaqueGraph.openToSide",
-        "title": "Open Graph View to the Side",
-        "category": "Opaque"
-      }
-    ],
-    "menus": {
-      "editor/title": [
-        {
-          "command": "opaqueGraph.toggle",
-          "group": "navigation",
-          "when": "resourceScheme == file"
-        }
-      ]
-    },
-    "keybindings": [
-      {
-        "command": "opaqueGraph.toggle",
-        "key": "ctrl+alt+g",
-        "mac": "cmd+alt+g",
-        "when": "editorTextFocus || activeCustomEditorId == 'opaqueGraph.graph'"
-      }
-    ]
   }
 }

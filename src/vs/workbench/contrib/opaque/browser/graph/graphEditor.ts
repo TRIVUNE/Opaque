@@ -16,9 +16,10 @@ import { EditorPane } from '../../../../browser/parts/editor/editorPane.js';
 import { IEditorOpenContext } from '../../../../common/editor.js';
 import { IEditorGroup } from '../../../../services/editor/common/editorGroupsService.js';
 import { GraphEditorInput } from './graphEditorInput.js';
+import { IGraphLanguageService } from './graphLanguageService.js';
 
 /**
- * Editor pane that shows a file as a graph. For now it only shows the file's line count.
+ * Editor pane that shows a file as a graph. For now it only shows the name and box count of the file's first function.
  */
 export class GraphEditor extends EditorPane {
 
@@ -34,6 +35,7 @@ export class GraphEditor extends EditorPane {
 		@IThemeService themeService: IThemeService,
 		@IStorageService storageService: IStorageService,
 		@ITextModelService private readonly _textModelService: ITextModelService,
+		@IGraphLanguageService private readonly _graphLanguageService: IGraphLanguageService,
 	) {
 		super(GraphEditor.ID, group, telemetryService, themeService, storageService);
 	}
@@ -55,9 +57,18 @@ export class GraphEditor extends EditorPane {
 
 		const model = reference.object.textEditorModel;
 		const name = basename(input.resource);
-		const update = () => {
-			if (this._label) {
-				this._label.textContent = localize('opaqueGraph.lineCount', "{0}: {1} lines", name, model.getLineCount());
+		const update = async () => {
+			const version = model.getVersionId();
+			let text: string;
+			try {
+				const graph = await this._graphLanguageService.readGraph(model.getValue(), model.getLanguageId(), name, 0);
+				text = graph ? localize('opaqueGraph.boxCount', "{0}: {1} boxes", graph.name, graph.boxes.length) : localize('opaqueGraph.noFunction', "No function found");
+			} catch {
+				text = localize('opaqueGraph.noGrammar', "No grammar for {0}", model.getLanguageId());
+			}
+			// A later edit or another input may have started a newer read while this one ran.
+			if (this._label && this.input === input && model.getVersionId() === version) {
+				this._label.textContent = text;
 			}
 		};
 		update();

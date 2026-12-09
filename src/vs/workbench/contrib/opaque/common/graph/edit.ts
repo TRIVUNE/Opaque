@@ -3,10 +3,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import type { Box } from './graph.ts';
-import type { LanguageTable } from './languages.ts';
-import { callCallee } from './reader/calls.ts';
-import { collectIdentifiers, namedChildren } from './reader/tree.ts';
+import type { Box } from './graph.js';
+import type { LanguageTable } from './languages.js';
+import { callCallee } from './reader/calls.js';
+import { collectIdentifiers, namedChildren } from './reader/tree.js';
 
 /** Replaces source[start, end) with text. */
 export interface TextEdit {

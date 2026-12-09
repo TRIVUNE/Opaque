@@ -3,8 +3,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import type { LanguageTable } from '../languages.ts';
-import { collectIdentifiers, equationLeft, firstNamingChild, formFunction, functionBody, isFunction, isParameterField, isTypeLike, namedChildren, pushUnique } from './tree.ts';
+import type { LanguageTable } from '../languages.js';
+import { collectIdentifiers, equationLeft, firstNamingChild, formFunction, functionBody, isFunction, isParameterField, isTypeLike, namedChildren, pushUnique } from './tree.js';
 
 export function findParameterList(fn: TreeSitter.Node, body: TreeSitter.Node | null, table: LanguageTable): TreeSitter.Node | undefined {
 	const form = formFunction(fn, table);

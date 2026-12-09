@@ -3,14 +3,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import type { Box, Branch, Cord, Graph } from '../graph.ts';
-import type { LanguageTable } from '../languages.ts';
-import { type BindingParts, bindingForm } from './bindings.ts';
-import { callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.ts';
-import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, isBranchClause } from './control.ts';
-import { collectLooseParameters, collectParameterNames, findParameterList, functionName, graphName, isValueDefinition, looseParameterNodes } from './names.ts';
-import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, namedChildren, pushUnique } from './tree.ts';
-import { collectOutlets, collectPropertyWriteInlets, collectReadInlets } from './writes.ts';
+import type { Box, Branch, Cord, Graph } from '../graph.js';
+import type { LanguageTable } from '../languages.js';
+import { type BindingParts, bindingForm } from './bindings.js';
+import { callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.js';
+import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, isBranchClause } from './control.js';
+import { collectLooseParameters, collectParameterNames, findParameterList, functionName, graphName, isValueDefinition, looseParameterNodes } from './names.js';
+import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, namedChildren, pushUnique } from './tree.js';
+import { collectOutlets, collectPropertyWriteInlets, collectReadInlets } from './writes.js';
 
 export function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number): Graph | undefined {
 	const functions = collectFunctions(root, table);

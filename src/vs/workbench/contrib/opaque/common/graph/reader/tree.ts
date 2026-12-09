@@ -3,7 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import type { FormRole, LanguageTable } from '../languages.ts';
+import type { FormRole, LanguageTable } from '../languages.js';
 
 export function collectStatements(body: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
 	let statements = table.blocks.includes(body.type) ? namedChildren(body) : [body];

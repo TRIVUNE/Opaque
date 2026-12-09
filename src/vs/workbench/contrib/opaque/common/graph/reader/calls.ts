@@ -3,9 +3,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import type { LanguageTable } from '../languages.ts';
-import { firstLineText, forEachNode, formHead, formRole, isFunction, isKeywordLeaf, namedChildren, pushUnique } from './tree.ts';
-import { collectReadInlets, collectWriteTargets } from './writes.ts';
+import type { LanguageTable } from '../languages.js';
+import { firstLineText, forEachNode, formHead, formRole, isFunction, isKeywordLeaf, namedChildren, pushUnique } from './tree.js';
+import { collectReadInlets, collectWriteTargets } from './writes.js';
 
 // Fields of a callee that hold the receiver of a method call.
 const RECEIVER_FIELDS = ['object', 'receiver', 'operand', 'value', 'argument', 'expression'];
