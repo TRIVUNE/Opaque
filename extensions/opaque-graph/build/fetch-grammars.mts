@@ -39,10 +39,10 @@ const extensionDir = path.join(import.meta.dirname, '..');
 const grammarsDir = path.join(extensionDir, 'grammars');
 const manifest: Manifest = JSON.parse(fs.readFileSync(path.join(extensionDir, 'grammars.json'), 'utf8'));
 
-/** GETs a URL with node:https, following redirects. Not fetch(): GitLab answers its requests with 406. */
+/** GETs a URL with node:https, following redirects. Not fetch(): GitLab answers its requests with 406. sr.ht answers 403 without a User-Agent. */
 function get(url: string, redirects = 5): Promise<Buffer> {
 	return new Promise((resolve, reject) => {
-		https.get(url, response => {
+		https.get(url, { headers: { 'User-Agent': 'fetch-grammars' } }, response => {
 			const { statusCode = 0, headers } = response;
 			if (statusCode >= 300 && statusCode < 400 && headers.location && redirects > 0) {
 				response.resume();
