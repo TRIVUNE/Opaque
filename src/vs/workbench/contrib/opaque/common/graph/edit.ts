@@ -85,26 +85,27 @@ function isStatementHolder(node: TreeSitter.Node, table: LanguageTable): boolean
 }
 
 /**
- * Edits that insert a new statement calling `callee` with `args` on the line after `after`, or before `firstStatement`
- * when `after` is the parameters box. The call copies an existing call's shape; with `result`, the statement copies an
- * existing write's shape and the call becomes its value.
+ * The edit that inserts one empty line for a new statement: after the line where `after` ends, or before `firstStatement`
+ * when `after` is the parameters box, indented like that neighbour and with the source's own line break. `cursor` is
+ * the offset in the new text at the end of the new line's indentation. Undefined when there is no statement to place
+ * the line next to (an empty body).
  */
-export function insertCall(source: string, root: TreeSitter.Node, table: LanguageTable, after: Box, firstStatement: Box | undefined, callee: string, args: string[], result?: string): TextEdit[] {
-	const call = callText(source, root, table, callee, args);
-	const statement = result ? writeText(source, root, table, call, result) : call;
+export function insertLine(source: string, after: Box, firstStatement: Box | undefined): { edit: TextEdit; cursor: number } | undefined {
+	const eol = source.includes('\r\n') ? '\r\n' : '\n';
 	if (after.id === 0) {
 		if (!firstStatement) {
-			return [];
+			return undefined;
 		}
 		const start = startOfLine(source, firstStatement.start);
-		return [{ start, end: start, text: `${indentation(source, firstStatement.start)}${statement}\n` }];
+		const indent = indentation(source, firstStatement.start);
+		return { edit: { start, end: start, text: indent + eol }, cursor: start + indent.length };
 	}
 	const indent = indentation(source, after.start);
 	const lineEnd = endOfLine(source, after.end);
 	if (lineEnd < source.length) {
-		return [{ start: lineEnd + 1, end: lineEnd + 1, text: `${indent}${statement}\n` }];
+		return { edit: { start: lineEnd + 1, end: lineEnd + 1, text: indent + eol }, cursor: lineEnd + 1 + indent.length };
 	}
-	return [{ start: lineEnd, end: lineEnd, text: `\n${indent}${statement}` }];
+	return { edit: { start: lineEnd, end: lineEnd, text: eol + indent }, cursor: lineEnd + eol.length + indent.length };
 }
 
 /** The first node of a call type inside the box, in document order. */
@@ -160,93 +161,6 @@ function isParenthesised(list: TreeSitter.Node): boolean {
 
 function hasAnonymousComma(list: TreeSitter.Node): boolean {
 	return list.children.some(child => child !== null && !child.isNamed && child.text === ',');
-}
-
-interface CallShape {
-	before: string;    // the call's text before its callee
-	between: string;   // its text between the callee and the argument list
-	open: string;      // the argument list's opening token
-	close: string;     // its closing token
-	separator: string; // between two arguments
-	delimited: boolean; // whether the arguments sit between tokens, rather than one after another
-}
-
-/** The new call's text, built from the shape of the first call in the file with a plain identifier as its callee. */
-function callText(source: string, root: TreeSitter.Node, table: LanguageTable, callee: string, args: string[]): string {
-	const shape = findCallShape(source, root, table);
-	if (!shape) {
-		return `${callee}(${args.join(', ')})`;
-	}
-	if (shape.delimited) {
-		return shape.before + callee + shape.between + shape.open + args.join(shape.separator) + shape.close;
-	}
-	return shape.before + callee + (args.length > 0 ? shape.between + args.join(shape.separator) : '');
-}
-
-function findCallShape(source: string, root: TreeSitter.Node, table: LanguageTable): CallShape | undefined {
-	for (const call of root.descendantsOfType(table.calls)) {
-		if (!call) {
-			continue;
-		}
-		const callee = callCallee(call, table);
-		if (!callee || !table.identifiers.includes(callee.type)) {
-			continue;
-		}
-		const list = argumentList(call, table);
-		if (!list) {
-			continue;
-		}
-		const bracketed = isParenthesised(list);
-		const delimited = bracketed || hasAnonymousComma(list);
-		return {
-			before: source.slice(call.startIndex, callee.startIndex),
-			between: source.slice(callee.endIndex, list.startIndex),
-			open: bracketed ? list.firstChild?.text ?? '' : '',
-			close: bracketed ? list.lastChild?.text ?? '' : '',
-			separator: delimited ? ', ' : ' ',
-			delimited,
-		};
-	}
-	return undefined;
-}
-
-/** The new statement's text, built from the shape of the first write in the file with one plain identifier as its target. */
-function writeText(source: string, root: TreeSitter.Node, table: LanguageTable, call: string, result: string): string {
-	for (const node of root.descendantsOfType(table.writes.map(write => write.type))) {
-		// sum += x also reads its target, so it is no shape for a plain assignment.
-		if (!node || table.readWrites?.includes(node.type)) {
-			continue;
-		}
-		const write = table.writes.find(entry => entry.type === node.type && entry.field !== undefined);
-		if (!write?.field) {
-			continue;
-		}
-		const targets = node.childrenForFieldName(write.field).filter((child): child is TreeSitter.Node => child !== null);
-		const names = targets.flatMap(target => collectIdentifiers(target, table));
-		if (names.length !== 1) {
-			continue;
-		}
-		const value = node.childForFieldName('value') ?? node.childForFieldName('right') ?? node.lastNamedChild;
-		if (!value) {
-			continue;
-		}
-		const statement = sameLineAncestor(source, node);
-		return source.slice(statement.startIndex, names[0].startIndex) + result
-			+ source.slice(names[0].endIndex, value.startIndex) + call
-			+ source.slice(value.endIndex, statement.endIndex);
-	}
-	return call;
-}
-
-/** The outermost node around `node` that starts and ends on its lines, so `const`, `let` and `;` are kept. */
-function sameLineAncestor(source: string, node: TreeSitter.Node): TreeSitter.Node {
-	const lineStart = startOfLine(source, node.startIndex);
-	const lineEnd = endOfLine(source, node.endIndex);
-	let statement = node;
-	for (let parent = node.parent; parent && lineStart <= parent.startIndex && parent.endIndex <= lineEnd; parent = parent.parent) {
-		statement = parent;
-	}
-	return statement;
 }
 
 function startOfLine(source: string, offset: number): number {
