@@ -1,6 +1,6 @@
 # Handoff: where OPX stands and what comes next
 
-Written 2026-12-09. Read this first when you resume on any machine, then `CLAUDE.md` and `opaque/docs/PLAN.md` (the only plan).
+Written 2026-12-09, updated 2026-12-10. Read this first when you resume on any machine, then `CLAUDE.md` and `opaque/docs/PLAN.md` (the only plan).
 
 ## Done (all committed)
 - Graph view built into the workbench (D22): `src/vs/workbench/contrib/opaque/`. Draws boxes and cords; delete and drag cords; Ctrl+Z / Ctrl+Y one step per edit; Ctrl+Alt+G toggles code and graph; double-click opens a box or the called function.
@@ -20,12 +20,37 @@ Written 2026-12-09. Read this first when you resume on any machine, then `CLAUDE
 - L1 and L2 part 1: the code box works in 114 of 138 languages (was 90). UI1: Cursor's colours and syntax colours in Opaque Classic; VS Code's experimental modern UI off by default.
 - All 15 findings of the ponytail review of the code box fixed (91 tests).
 
+## Done 2026-12-10 (committed)
+- Plan: fixes for the risks of the verification skill and of import cords (V1, SY1; be62c10ba25).
+- V1, the verification skill `verify-opx` (82fce0593c7, 63f664cc4e5): starts OPX from its own clean profile, drives it as a user does, proves it with screenshots and the saved file, stops only its own processes. End every unit with one of its journeys: `opaque/.claude/skills/verify-opx/SKILL.md`.
+- Your user PATH now holds `C:\Users\Rog\bin` (the `pnpm` shim), so `pnpm` works in a new PowerShell. The old PATH is in `.workers/resume/user-path-backup.txt`. To try OPX yourself: `pnpm run build-fast`, then `.\scripts\code.bat`.
+
+## Stopped 2026-12-10: resume here
+Two units are in the working tree, not committed and not checked. Keep them in two commits, and name the paths when committing.
+
+**A. L2 part 2 (OCaml, Nickel, Jsonnet, Pkl, OpenSCAD).** The agent was stopped after `add` reached 119 of 138; the tests, the coverage check, lint and the in-app journey had not run. Its task: `.workers/resume/l2b-brief.md`.
+1. Read the diff of `src/vs/workbench/contrib/opaque/common/graph/edit.ts`, `test/node/graph/edit.test.ts` and `test/node/graph/editCoverage.ts`, as unreviewed work.
+2. Run the brief's checks: typecheck, build, all Opaque tests, `editCoverage.js --write` (119 / 19, no `ok` cell lost), `coverage.js --write` (a line-ending-only change to `COVERAGE.md`: `git checkout` it), oxlint, then the verify-opx `code-box` journey.
+3. Commit with `opaque/docs/research/EDIT_COVERAGE.md`, and note L2 part 2 in `PLAN.md`.
+
+**B. The brand, from `C:\Users\Rog\Downloads\opaque-brand_1` (user, 2026-12-10).** The two kits before it are dropped.
+- Already in the tree: the kit in `opaque/brand/` (its README says where each file is used); the app icons in `resources/` (the silver X); the 14 installer images redrawn (`.workers/resume/inno.ps1`); `code-icon.svg` and `vscode-icon.svg` from `icon/opx-icon.svg`; the faint mark of an empty editor (the 6 `letterpress-*.svg`) from the flat mono X in each theme's colour; `opaque/OPAQUE_CHANGES.md` updated.
+- Left:
+  1. Title-bar icon: copy `.workers/resume/look.css` over `src/vs/workbench/contrib/opaque/browser/look/look.css` (adds `--opx-icon`, the flat mono X, and a rule that draws it in the title bar's text colour).
+  2. An empty window shows VS Code's view, the faint mark with the shortcut list (the user likes it): in `src/vs/workbench/contrib/opaque/browser/start/start.contribution.ts` delete `StartEditorOpenContribution`, its registration and the imports only it used; update the comment above `workbench.startupEditor`. The start page stays as the command "Show Start Page".
+  3. Build, then check in the running app with verify-opx (File > Close Folder gives the empty window): the title-bar icon, the faint mark, the start page from its command. Commit.
+
 ## Next, in order
-Follow `PLAN.md` Step 5.c, section "Order":
+After A and B, follow `PLAN.md` Step 5.c, section "Order" (user, 2026-12-10: keep the plan's order):
 1. UI2: `look/tokens.css` (VS Code's registered size variables set to Cursor's values) and the merge guard test.
-2. L2 part 2: `let ... in` chains (OCaml, SML, Nickel, Jsonnet, Pkl, OpenSCAD), creating a group (Faust, Clarity), Agda. Then L0 (the `name` column), L3 to L7.
+2. L2 part 3: Faust and Clarity (create the group), Agda, Roc. Then L0 (the `name` column), L3 to L7.
 3. UI3 to UI6 alongside; SY1 to SY4 after track L.
 Work as pstack with Sonnet subagents (user, 2026-12-09); one unit per commit; Claude reviews, tests and commits.
+
+Found, not acted on:
+- `src/vs/sessions/contrib/aquarium/browser/vscodeLogoPath.ts` draws the VS Code logo in the Agents window's aquarium.
+- `resources/win32/VisualElementsManifest.xml` names the Start tile "Code - OSS"; check whether the build replaces it.
+- The upstream launcher's `cleanup.ps1` does not stop `OPX.exe`; verify-opx's `stop.ps1` does it itself.
 
 Known: the open code box keeps its first position while the graph redraws around it; undo after closing an empty box first restores the blank line.
 
