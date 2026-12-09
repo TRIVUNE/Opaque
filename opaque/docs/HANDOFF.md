@@ -18,7 +18,7 @@ Written 2026-12-09. Read this first when you resume on any machine, then `CLAUDE
 1. Rest of C: check by hand in Python and one more language; an unfed inlet of a call box takes a typed literal. Then tick C.
 2. Review the code of 2026-12-09 for readability (user rule: human-readable code; see memory) with ponytail-review.
 3. Warp: study the installed `C:\Program Files\Warp\warp.exe` again with REA on this machine (the old note `research/apps/WARP.md` came from another machine); Cursor was studied today (`research/apps/CURSOR.md`).
-4. OPX look (S2) in Apple style (emil:apple-design): only in `src/vs/workbench/contrib/opaque/` and the Opaque Classic theme, so VS Code merges stay conflict-free.
+4. OPX look (S2) like Cursor's, not Apple-style (user, 2026-12-09): `research/apps/CURSOR.md` values in the Opaque Classic theme and `contrib/opaque/browser/look/`, so VS Code merges stay conflict-free.
 5. C2: drag from a port into empty space opens a menu (code box first, then matching functions).
 6. E2: connect (72/138) and delete (103/138) gaps. Reader coverage: `research/COVERAGE.md` (138 languages).
 7. Step 3.c item 11: selection both ways; Reader D, E, F, G; later items as in PLAN.md.
