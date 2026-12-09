@@ -6,6 +6,7 @@ import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { Box } from './graph.js';
 import type { LanguageTable } from './languages.js';
 import { formatPortLine, parsePortLine, PortLine } from './ports.js';
+import { bindingForm } from './reader/bindings.js';
 import { callCallee } from './reader/calls.js';
 import { collectIdentifiers, namedChildren } from './reader/tree.js';
 
@@ -116,6 +117,15 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
 		const indent = indentation(source, firstStatement.start);
 		return { edit: { start, end: start, text: indent + eol }, cursor: start + indent.length };
 	}
+	const lastBinding = after.kind === 'binding' ? lastBindingOfBox(source, root, table, after) : undefined;
+	if (lastBinding) {
+		// A new binding goes inside the group, below its last binding and indented like it.
+		const bindingIndent = indentation(source, lastBinding.startIndex);
+		const bindingLineEnd = endOfLine(source, lastBinding.endIndex);
+		const lineBreakAt = source[bindingLineEnd - 1] === '\r' ? bindingLineEnd - 1 : bindingLineEnd;
+		const at = Math.max(lineBreakAt, lastBinding.endIndex);
+		return { edit: { start: at, end: at, text: eol + bindingIndent }, cursor: at + eol.length + bindingIndent.length };
+	}
 	const indent = indentation(source, after.start);
 	const statement = statementOfBox(source, root, table, after)?.node;
 	const statementEnd = statement?.endIndex ?? after.end;
@@ -128,6 +138,22 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
 		return { edit: { start: lineEnd + 1, end: lineEnd + 1, text: indent + eol }, cursor: lineEnd + 1 + indent.length };
 	}
 	return { edit: { start: lineEnd, end: lineEnd, text: eol + indent }, cursor: lineEnd + eol.length + indent.length };
+}
+
+/**
+ * The last definition of a binding box's group (a Haskell where, a Nix let), found in the tree; undefined when the
+ * group's names come from values only (Lisp's let pairs) or when the last binding shares its line with other code
+ * (Fennel's `[f v] (body)`), where a new line inside the group would not parse.
+ */
+export function lastBindingOfBox(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box): TreeSitter.Node | undefined {
+	let group = root.descendantForIndex(box.start, Math.max(box.start, box.end - 1));
+	while (group?.parent && group.parent.startIndex >= box.start && group.parent.endIndex <= box.end) {
+		group = group.parent;
+	}
+	const parts = group ? bindingForm(group, table)?.parts : undefined;
+	const last = parts?.outputs ? undefined : parts?.bindings.at(-1);
+	const restOfLine = last ? source.slice(last.endIndex, endOfLine(source, last.endIndex)) : '';
+	return /^[ \t]*[;,]?[ \t\r]*$/.test(restOfLine) ? last : undefined;
 }
 
 /** Whether the top-level node that contains `statement` ends where the line ends, so `statement` is the last thing in it. */

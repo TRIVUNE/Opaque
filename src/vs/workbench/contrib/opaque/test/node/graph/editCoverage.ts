@@ -13,7 +13,7 @@
 import * as fs from 'fs';
 import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, deleteBox, insertLine, statementOfBox, type TextEdit } from '../../../common/graph/edit.js';
+import { addArgument, deleteBox, insertLine, lastBindingOfBox, statementOfBox, type TextEdit } from '../../../common/graph/edit.js';
 import type { Box, Graph } from '../../../common/graph/graph.js';
 import type { LanguageTable } from '../../../common/graph/languages.js';
 import { withTree } from './graphLoader.js';
@@ -28,27 +28,39 @@ interface Lever {
 	missing: (graph: Graph, box: Box, changed: Graph) => string | undefined; // what the new graph lacks, or undefined when it shows the change
 }
 
+/** Every box of the graph, those of inner graphs included. */
+function allBoxes(graph: Graph): Box[] {
+	return graph.boxes.flatMap(box => [box, ...(box.branches ?? []).flatMap(branch => allBoxes(branch.graph))]);
+}
+
 const levers = {
 	add: {
 		boxes: graph => graph.boxes.filter(box => box.id > 0).slice(0, 1),
 		// A code box after the first statement, with a copy of that statement typed into it: valid code in most languages.
 		edits: (source, root, table, box) => {
 			const line = insertLine(source, root, table, box, undefined);
-			const statement = statementOfBox(source, root, table, box);
+			// Of a binding group (where, let ... in) one binding is copied, not the whole group.
+			const statement = (box.kind === 'binding' ? lastBindingOfBox(source, root, table, box) : undefined) ?? statementOfBox(source, root, table, box)?.node;
 			if (!line || !statement) {
 				return undefined;
 			}
 			// A terminator (`;`, `,`, `.`) right after the statement stays with the copy.
-			const lineEnd = source.indexOf('\n', statement.node.endIndex);
-			const restOfLine = source.slice(statement.node.endIndex, lineEnd < 0 ? source.length : lineEnd);
+			const lineEnd = source.indexOf('\n', statement.endIndex);
+			const restOfLine = source.slice(statement.endIndex, lineEnd < 0 ? source.length : lineEnd);
 			const terminator = /^[ \t]*[;,.]/.exec(restOfLine)?.[0].trimStart() ?? '';
-			const copy = source.slice(statement.node.startIndex, statement.node.endIndex) + terminator;
+			const copy = source.slice(statement.startIndex, statement.endIndex) + terminator;
 			const at = line.cursor - line.edit.start;
 			return [{ ...line.edit, text: line.edit.text.slice(0, at) + copy + line.edit.text.slice(at) }];
 		},
 		missing: (graph, box, changed) => {
-			const countOf = (candidate: Graph) => candidate.boxes.filter(other => other.label === box.label).length;
-			return countOf(changed) === countOf(graph) + 1 ? undefined : 'one more box with the same code';
+			// A binding group gets one more binding: the last box of its inner graph. Otherwise the box itself is copied.
+			const labels = [box.label];
+			if (box.kind === 'binding') {
+				labels.push(box.branches?.[0].graph.boxes.at(-1)?.label ?? box.label);
+			}
+			// A box is counted once by its place in the text: the reader gives some groups (Elm's let) twice.
+			const countOf = (candidate: Graph, label: string) => new Set(allBoxes(candidate).filter(other => other.label === label).map(other => other.start)).size;
+			return labels.some(label => countOf(changed, label) === countOf(graph, label) + 1) ? undefined : 'one more box with the same code';
 		},
 	},
 	connect: {

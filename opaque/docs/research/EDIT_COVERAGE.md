@@ -15,7 +15,7 @@ Languages: 138.
 | language | add | connect | delete |
 | --- | --- | --- | --- |
 | ada | ok | MISSING (gain) | ok |
-| agda | MISSING (one more box with the same code) | NOT OFFERED | ok |
+| agda | PARSE ERROR | NOT OFFERED | ok |
 | amber | ok | ok | ok |
 | apex | ok | ok | ok |
 | arduino | ok | ok | ok |
@@ -39,11 +39,11 @@ Languages: 138.
 | cython | ok | ok | ok |
 | d | ok | ok | ok |
 | dart | ok | NOT OFFERED | ok |
-| dhall | MISSING (one more box with the same code) | ok | PARSE ERROR |
+| dhall | ok | ok | PARSE ERROR |
 | eiffel | PARSE ERROR | PARSE ERROR | MISSING (one box fewer) |
 | elisp | ok | MISSING (gain) | MISSING (one box fewer) |
 | elixir | NOT OFFERED | NOT OFFERED | NOT OFFERED |
-| elm | MISSING (one more box with the same code) | ok | PARSE ERROR |
+| elm | ok | ok | PARSE ERROR |
 | elvish | ok | NOT OFFERED | ok |
 | enforce | ok | NOT OFFERED | ok |
 | erlang | ok | MISSING (gain) | PARSE ERROR |
@@ -63,12 +63,12 @@ Languages: 138.
 | glimmer-typescript | ok | ok | ok |
 | glsl | ok | ok | ok |
 | go | ok | ok | ok |
-| gren | MISSING (one more box with the same code) | ok | PARSE ERROR |
+| gren | ok | ok | PARSE ERROR |
 | groovy | ok | ok | ok |
 | hack | ok | MISSING (gain) | ok |
 | hare | ok | PARSE ERROR | ok |
 | haskell-literate | NO GRAPH | NO GRAPH | NO GRAPH |
-| haskell | MISSING (one more box with the same code) | ok | ok |
+| haskell | ok | ok | ok |
 | haxe | ok | PARSE ERROR | ok |
 | hlsl | ok | ok | ok |
 | idris | PARSE ERROR | NOT OFFERED | PARSE ERROR |
@@ -92,7 +92,7 @@ Languages: 138.
 | moonbit | ok | ok | ok |
 | move | ok | ok | ok |
 | nickel | PARSE ERROR | ok | PARSE ERROR |
-| nix | PARSE ERROR | ok | PARSE ERROR |
+| nix | ok | ok | PARSE ERROR |
 | nqc | ok | NOT OFFERED | ok |
 | nu | MISSING (one more box with the same code) | NOT OFFERED | ok |
 | objc | ok | ok | ok |
@@ -111,7 +111,7 @@ Languages: 138.
 | purescript | PARSE ERROR | ok | PARSE ERROR |
 | python | ok | ok | ok |
 | qmljs | ok | ok | ok |
-| quint | PARSE ERROR | MISSING (gain) | PARSE ERROR |
+| quint | ok | MISSING (gain) | PARSE ERROR |
 | r | ok | ok | ok |
 | racket | ok | ok | ok |
 | rescript | ok | ok | MISSING (one box fewer) |
@@ -137,7 +137,7 @@ Languages: 138.
 | tact | ok | ok | ok |
 | tcl | ok | NOT OFFERED | ok |
 | teal | ok | ok | ok |
-| tlaplus | PARSE ERROR | NOT OFFERED | PARSE ERROR |
+| tlaplus | ok | NOT OFFERED | PARSE ERROR |
 | tolk | ok | ok | ok |
 | tsx | ok | ok | ok |
 | typescript | ok | ok | ok |
@@ -152,4 +152,4 @@ Languages: 138.
 | wgsl | ok | NOT OFFERED | ok |
 | zig | ok | PARSE ERROR | ok |
 | zsh | ok | ok | ok |
-| **ok / other** | 107 / 31 | 72 / 66 | 103 / 35 |
+| **ok / other** | 114 / 24 | 72 / 66 | 103 / 35 |

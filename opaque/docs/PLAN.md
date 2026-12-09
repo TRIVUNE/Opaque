@@ -157,6 +157,7 @@ A cell is done when it is `ok`. It may be `n/a` only when the language lacks the
   - In these languages a code box is a binding. The box editor opens on `value1 = |`, with the name selected.
   - The tree decides where the group is; the table gives only the text form.
   - *Check:* these 16 languages pass `add` and `name`; one unit test per family.
+  - Done 2026-12-09, part 1: a new line goes inside an existing `where` or `let` group, after its last binding (`add` 107 to 114: Haskell, Dhall, Elm, Gren, Nix, TLA+, Quint). Left: the `let ... in` chains (OCaml, SML, Nickel, Jsonnet, Pkl, OpenSCAD), creating a group (Faust, Clarity), Agda (a copied binding does not parse), and the reader gives Elm's `let` box twice (L4).
 - [ ] L3. Literate files. `common/graph/embedded.ts` reads the code lines of a literate file (Bird `>` lines, `\begin{code}` blocks) with the base grammar, through an offset map back to the file. Edits go back through the same map and keep the `>` marks. *Check:* the `haskell-literate` row is ok in every column.
 - [ ] L4. The reader finds the right function and the right statements (families D and G):
   - F# `member`; SystemVerilog function statements; Nushell `def`; Elixir `def ... do`; bass, as a Lisp; batch, from a label to `exit /b`; Forth `: ... ;`; Koka `fun`.

@@ -237,6 +237,54 @@ suite('Opaque - Graph edit', () => {
     (clamp sum)))`);
 	});
 
+	test('inserts a line inside a Haskell where, after its last binding and indented like it', async () => {
+		const source = `mix input gain = f y
+  where
+    f = \\x -> x * gain
+    y = scale input gain
+`;
+		const language = await loadLanguage(wasmDirs, 'haskell');
+		const table = languages.haskell;
+		const graph = readGraph(source, language, table, 0);
+		const after = graph?.boxes.find(box => box.kind === 'binding');
+		assert.ok(after);
+
+		assert.deepStrictEqual(typeLine(source, placeLine(source, language, table, after, undefined), 'z = y'), `mix input gain = f y
+  where
+    f = \\x -> x * gain
+    y = scale input gain
+    z = y
+`);
+	});
+
+	test('inserts a line inside a Nix let, after its last binding and before the in', async () => {
+		const source = `{ lib }:
+{
+  mix = input: gain:
+    let
+      f = x: x * gain;
+      y = f input;
+    in
+    f y;
+}`;
+		const language = await loadLanguage(wasmDirs, 'nix');
+		const table = tableFor('nix', language);
+		const graph = readGraph(source, language, table, source.indexOf('f = '));
+		const after = graph?.boxes.find(box => box.kind === 'binding');
+		assert.ok(after);
+
+		assert.deepStrictEqual(typeLine(source, placeLine(source, language, table, after, undefined), 'z = y;'), `{ lib }:
+{
+  mix = input: gain:
+    let
+      f = x: x * gain;
+      y = f input;
+      z = y;
+    in
+    f y;
+}`);
+	});
+
 	test('inserts a line after the whole statement of a box that sits inside an expression', async () => {
 		const source = `mix(Input, Gain) ->
     Sum = lists:foldl(fun(S, Acc) -> Acc + S * Gain end, 0, Input),
