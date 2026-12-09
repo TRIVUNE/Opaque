@@ -237,12 +237,13 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 - [ ] SY4. Steps graphs from GitHub Actions jobs and `needs`, Docker Compose services and `depends_on`, Makefile targets; read-only first, with the graph/code switch. *Check:* unit tests on one file of each kind.
 
 #### Verification skill (V1)
-- [ ] V1. A project skill, `opaque/.claude/skills/verify-opx/` (pstack create-verification-skill), that starts the dev build and drives the graph view as a user does: open a function as a graph, add a code box, set ports, drag cords. Every later unit ends with one of its journeys.
+- [x] V1. A project skill, `opaque/.claude/skills/verify-opx/` (pstack create-verification-skill), that starts the dev build and drives the graph view as a user does: open a function as a graph, add a code box, set ports, drag cords. Every later unit ends with one of its journeys.
   - A clean profile: the launcher gets `--source-user-data-dir` set to a seed folder the skill makes, so a run never reads or copies the user's own dev profile (`~/.vscode-oss-dev`), and every run starts the same. The seed's settings turn off first-run screens.
   - Clean-up with the launcher's own `cleanup.ps1 -RunDir`, which stops only the processes of that run, never by name.
   - Journeys wait for what the user would see (an element, a tab title), not fixed pauses; they share one TypeScript helper module.
   - Proof is the file on disk after saving, plus screenshots, kept in `.workers/verify/<run>/` after clean-up.
   - *Check:* one journey runs end to end and its proof is still there after clean-up.
+  - Done 2026-12-09: journeys `open-graph` and `code-box` pass on fresh instances (4 runs); ports, cords and the look are mapped, with no journey yet. OPX runs as `OPX.exe`, which the launcher's clean-up does not stop, so `stop.ps1` stops this run's processes itself, found by their run folder.
 
 #### Order
 1. Done 2026-12-09: L1, L2 part 1, UI1 and the fixes from the ponytail review of that day's code.

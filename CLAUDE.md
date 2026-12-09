@@ -44,6 +44,7 @@ step is done and tested.
 - Build: `pnpm run build-fast --client-only` (client only) or `pnpm run build-fast` (with extensions).
 - Built-in extensions only: `pnpm run gulp compile-extensions`.
 - Run the dev build: `scripts\code.bat`.
+- Prove a change in the running app with the `verify-opx` skill: `opaque/.claude/skills/verify-opx/SKILL.md`.
 - Unit tests: `scripts\test.bat --grep <name>`; integration tests: `scripts\test-integration.bat`.
 - Lint changed files: `pnpm run oxlint <files>`. Layer check only when imports between layers change:
   `pnpm run valid-layers-check`.
