@@ -18,11 +18,13 @@
 	margin: auto;
 }
 
+/* The mono OPX logo (opaque-brand), tinted with the theme's text color. Its drawing starts 10.6% in from the left edge, hence the negative margin. */
 .opaque-start .opaque-start-title {
-	margin: 0;
-	font-size: 40px;
-	font-weight: 600;
-	line-height: 1.2;
+	margin: 0 0 0 -19px;
+	width: 180px;
+	height: 81px;
+	background-color: var(--vscode-foreground);
+	mask: url('./opx-logo.svg') no-repeat left center / contain;
 }
 
 .opaque-start .opaque-start-tagline {

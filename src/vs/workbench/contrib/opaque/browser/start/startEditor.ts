@@ -59,7 +59,8 @@ export class StartEditor extends EditorPane {
 		const root = append(parent, $('.opaque-start'));
 		const column = append(root, $('.opaque-start-column'));
 
-		append(column, $('h1.opaque-start-title')).textContent = this._productService.nameLong;
+		// The logo is drawn by CSS; the heading keeps the product name for screen readers.
+		append(column, $('h1.opaque-start-title')).setAttribute('aria-label', this._productService.nameLong);
 		append(column, $('p.opaque-start-tagline')).textContent = localize('opaqueStart.tagline', "See and edit any function as boxes joined by cords.");
 
 		const actions = append(column, $('.opaque-start-actions'));
