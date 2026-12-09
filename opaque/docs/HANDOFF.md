@@ -1,0 +1,110 @@
+# Handoff: where OPX stands and what comes next
+
+Written 2026-12-09. Read this first when you resume on any machine, then `CLAUDE.md` and `opaque/docs/PLAN.md` (the only plan).
+
+## Done (all committed)
+- Graph view built into the workbench (D22): `src/vs/workbench/contrib/opaque/`. Draws boxes and cords; delete and drag cords; Ctrl+Z / Ctrl+Y one step per edit; Ctrl+Alt+G toggles code and graph; double-click opens a box or the called function.
+- OPX start page (logo, Open Folder, Clone Repository, New File, recent projects); first-launch screen says "Opaque" with the big X logo; VS Code's Copilot kept; no "Dev" in the name.
+- Update command `opaque/scripts/update-vscode.ts` (see `opaque/docs/UPDATING.md`) also type-checks OPX's own code.
+- Code box step 1: `insertLine` in `edit.ts`; Add Function and `insertCall` removed; adding a code box works in 90 of 138 languages (`research/EDIT_COVERAGE.md`).
+
+## Next, in order
+1. Code box, the pane (step C, D24): `N` or double-click on empty canvas adds a box with a real code editor inside. Task text below.
+2. Rest of C: ports set by hand, kept as one comment line above the code; a bare expression gets a name (`value1`) when a cord is dragged from it.
+3. C2: drag from a port into empty space opens a menu (code box first, then matching functions).
+4. E2: connect (72/138) and delete (103/138) gaps.
+5. Step 3.c item 11: selection both ways (box and code).
+6. Reader: D (known misses), E and F (typed ports, language-server types), G (download a grammar).
+7. S2: OPX stylesheet; remaining "VS Code" texts in menus; check `OPAQUE_CHANGES.md` against the upstream diff.
+8. Later: hand-placed box positions (D12), reorder by dragging the number (D11), audio engine, visual engine.
+
+## How to work (user rules)
+- Workers are OpenCode (`opencode run -m opencode/big-pickle`), task files in `.workers/` (gitignored).
+- While workers run, commit by naming paths: `git commit -- <paths>`.
+- Commits are the user's alone: no Co-Authored-By, no mention of Claude or Anthropic anywhere in the repo.
+- Never push.
+
+## Task for step 1 (copy into `.workers/c1b-code-box-pane.md` and give it to a worker)
+
+    > **Status 2026-12-09:** parts 1 (`insertLine` in `edit.ts`, `insertCall` deleted, tests) and 3 (edit coverage lever, `EDIT_COVERAGE.md`: add 90/138) are done and committed (89e0241e785). Do only parts 2 (the pane: `N` / double-click on empty canvas, embedded `CodeEditorWidget`) and 4 (the "Add Code Box" command). Test count now: 57.
+
+    # Task C1: the code box (add a box, type code in it)
+
+    ## Goal
+    OPX (`C:\Users\Theodor\Programming\Opaque`) is a VS Code fork. It shows any function as boxes (one per statement) joined by cords (variables). The code is the only truth: the graph is read from the text, and graph edits are text edits.
+
+    Read decision D24 and step C in `opaque/docs/PLAN.md`. This task is the first part of C:
+    - Adding a box inserts an empty line in the function's code.
+    - A real code editor then opens inside a new box on the graph, showing only that line.
+    - The user types any code in the file's language, with completion and all language features.
+    - When they finish, the graph reads the new statement like every other box.
+    - "Add Function" is gone for good: delete `insertCall`.
+
+    Not in this task (later parts of C): port overrides kept as a comment, and naming a bare expression.
+
+    ## Read first (only these, plus the declaring file of each VS Code API you use)
+    - `src/vs/workbench/contrib/opaque/browser/graph/graphEditor.ts`
+    - `graph.contribution.ts`
+    - `graphLanguageService.ts`
+    - `media/graphEditor.css`
+    - `src/vs/workbench/contrib/opaque/common/graph/edit.ts`
+    - `graph.ts`
+    - `layout.ts`
+    - `render.ts`
+    - `src/vs/workbench/contrib/opaque/test/node/graph/edit.test.ts`
+    - `editCoverage.ts`
+    - `editCoverage.test.ts`
+    - `samples.ts`
+    - `opaque/docs/research/EDIT_COVERAGE.md`
+    - `.github/copilot-instructions.md` (the Coding Guidelines and Code Quality sections)
+
+    ## What to build
+    1. **`edit.ts`: `insertLine(source, root, table, after: Box, firstStatement: Box | undefined): TextEdit`.** It returns the edit that inserts one empty line for a new statement:
+       - Put the line after `after`'s statement. If `after` is box 0 (the parameters), put it before `firstStatement`.
+       - Indent the line like that neighbour statement. Reuse the private helpers `indentation` and `startOfLine` that `insertCall` uses.
+       - Use no per-language text: only the source's own line breaks and indentation. Detect CRLF from the source.
+       - Return the edit plus the offset where the cursor goes, which is at the end of the new line's indentation.
+       - If there is no statement to anchor to (an empty body), return `undefined`. The caller then shows a localized notice.
+       - Delete `insertCall` and every helper only it used (check with grep), along with its 4 tests in `edit.test.ts`.
+       - Add tests for `insertLine` in TypeScript, Python (indentation matters) and one brace language with CRLF. Each test is a snapshot `assert.deepStrictEqual` of the resulting source.
+    2. **The pane (`graphEditor.ts`): adding a box.** There are two ways to add one:
+       - press `N` while the graph has focus;
+       - double-click on empty canvas.
+
+       Either way, insert after the selected box, or after the last statement box when nothing is selected. Then:
+       - Apply the `insertLine` edit as one undo stop, the way the existing `_edit` does.
+       - Show a box drawn by the pane, not read from the code, at the place `layout` would give the next box. Put a `CodeEditorWidget` inside it, on the SAME `ITextModel` (`this._textModel.textEditorModel`). Use `setHiddenAreas` so the widget shows only that line. Look up how other workbench code embeds a `CodeEditorWidget`; reuse `getSimpleEditorOptions` or a similar helper if one exists, and keep language features on (`isSimpleWidget: false`) so completion works. Size it to about 320px by one line, growing with the text up to 5 lines (the hidden areas follow the edit as the user types more lines).
+       - Focus the widget, with the cursor at the returned offset.
+       - Finish when the widget loses focus, or on Escape or Ctrl+Enter. Dispose the widget, then read the graph again.
+       - If the line is still empty (only whitespace) when the user finishes, remove it so the code is unchanged. Do this as part of the same undo stop if you can, otherwise as one more edit.
+       - Enter inside the widget makes a new line, which is normal editor behaviour.
+       - Double-clicking an existing box keeps its current behaviour (open the box, or open the called function's graph).
+    3. **The edit coverage lever (`editCoverage.ts`).** Replace the `insertCall` lever with an "add code box" lever:
+       - Insert the line after the first statement box.
+       - Type a copy of that box's own statement text into it, since a repeated statement is valid code in most languages.
+       - It passes when the graph read from the result has exactly one more box and the new box has the same label as the copied one.
+       - Regenerate `opaque/docs/research/EDIT_COVERAGE.md` with the script, as its header says. The add column changes; connect and delete must stay exactly the same. Paste the old and new totals line.
+    4. **Commands.** Add an "Add Code Box" action, category "OPX", in `graph.contribution.ts`. It runs the same path as `N` when the Graph pane is active. Do not add a keybinding beyond the pane's own `N`.
+
+    ## Constraints
+    - Change only files in `src/vs/workbench/contrib/opaque/` and `opaque/docs/research/EDIT_COVERAGE.md`. If another VS Code file seems needed, stop and say why.
+    - Follow VS Code style:
+      - tabs and `.js` import specifiers;
+      - user-facing strings through `localize`;
+      - no `any`;
+      - every disposable registered (the widget and its listeners go in a store that is cleared when the box closes or the input changes);
+      - keep the layering (`common` imports no `browser`).
+    - Use only APIs that exist: open the declaring file before you use one. Before writing a helper, search for one to reuse.
+    - Change nothing that this task does not need.
+    - Create no helper files (.bat, .ps1, .js, notes) in the repo.
+    - Do not stage (no `git add`, no `git mv`) and do not commit.
+
+    ## Done when (from the repo root; paste the last lines of each)
+    1. `pnpm run typecheck-client` and `pnpm run valid-layers-check` pass.
+    2. `pnpm run build-fast --client-only` passes.
+    3. `cmd //c "scripts\\test.bat --grep Opaque"` passes. The count is 57, minus the 4 removed `insertCall` tests, plus your new tests.
+    4. The new `EDIT_COVERAGE.md` totals line is pasted, and the connect and delete columns are unchanged (`git diff` shows changes only in the add column, its header and the totals).
+    5. `git status` shows only files this task names.
+    6. Do not open the app; the manager checks it by hand.
+
+    List every file you changed, what you did, what you reused, what you added new, and your assumptions. Say exactly how to add a box by hand and what should happen.
