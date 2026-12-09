@@ -8,15 +8,22 @@ Written 2026-12-09. Read this first when you resume on any machine, then `CLAUDE
 - Update command `opaque/scripts/update-vscode.ts` (see `opaque/docs/UPDATING.md`) also type-checks OPX's own code.
 - Code box step 1: `insertLine` in `edit.ts`; Add Function and `insertCall` removed; adding a code box works in 90 of 138 languages (`research/EDIT_COVERAGE.md`).
 
+## Done 2026-12-09 (second session, machine "Rog")
+- Code box pane: `N` or double-click on empty canvas adds a line and opens a real code editor inside the graph (72ba5d2f46a, 09ac9da8da2).
+- Ports set by hand: a statement under `opx in(a: number, b) out(c)` is one box with those ports (c9e24bdf89b); `P` on a box edits them, the line is written only when it differs from the reading, clearing removes it (1a375ec7103).
+- Naming a value: a box with no outlet gets an empty outlet; dragging from it asks for a name (`value1`) and writes the assignment (table in `assignments.ts`, else copied from the function) and the connection in one edit (3241b3cf716).
+- This machine: Node 24.22.3 (winget), VS 2026 Spectre libraries, `pnpm` shim in `~/bin`, grammars fetched (`fetch-grammars.mts` now sends a User-Agent).
+
 ## Next, in order
-1. Code box, the pane (step C, D24): `N` or double-click on empty canvas adds a box with a real code editor inside. Task text below.
-2. Rest of C: ports set by hand, kept as one comment line above the code; a bare expression gets a name (`value1`) when a cord is dragged from it.
-3. C2: drag from a port into empty space opens a menu (code box first, then matching functions).
-4. E2: connect (72/138) and delete (103/138) gaps.
-5. Step 3.c item 11: selection both ways (box and code).
-6. Reader: D (known misses), E and F (typed ports, language-server types), G (download a grammar).
-7. S2: OPX stylesheet; remaining "VS Code" texts in menus; check `OPAQUE_CHANGES.md` against the upstream diff.
-8. Later: hand-placed box positions (D12), reorder by dragging the number (D11), audio engine, visual engine.
+1. Rest of C: check by hand in Python and one more language; an unfed inlet of a call box takes a typed literal. Then tick C.
+2. Review the code of 2026-12-09 for readability (user rule: human-readable code; see memory) with ponytail-review.
+3. Warp: study the installed `C:\Program Files\Warp\warp.exe` again with REA on this machine (the old note `research/apps/WARP.md` came from another machine); Cursor was studied today (`research/apps/CURSOR.md`).
+4. OPX look (S2) in Apple style (emil:apple-design): only in `src/vs/workbench/contrib/opaque/` and the Opaque Classic theme, so VS Code merges stay conflict-free.
+5. C2: drag from a port into empty space opens a menu (code box first, then matching functions).
+6. E2: connect (72/138) and delete (103/138) gaps. Reader coverage: `research/COVERAGE.md` (138 languages).
+7. Step 3.c item 11: selection both ways; Reader D, E, F, G; later items as in PLAN.md.
+
+Known: the open code box keeps its first position while the graph redraws around it; undo after closing an empty box first restores the blank line.
 
 ## How to work (user rules)
 - Workers are OpenCode (`opencode run -m opencode/big-pickle`), task files in `.workers/` (gitignored).
