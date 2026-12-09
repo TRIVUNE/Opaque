@@ -37,6 +37,10 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 | D21 | Look | The Opaque icon (`opaque-x-final`, user, 2026-12-08) everywhere VS Code shows its own logo. Default theme **Opaque Classic** (flat dark greys, no borders; user's own colours), shipped as the built-in extension `extensions/opaque-theme-classic`, which also defaults the activity bar to the top and hides indent guides. The compact menu and the hidden command center cannot be set from an extension (application-scoped settings); they wait for Step 2's start-screen and layout work. |
 | D24 | Code box instead of Add Function | (user, 2026-12-09) Adding a box inserts an empty line in the code and opens a real code editor inside the box on that line; the user writes any code in the file's language (completion offers the workspace's functions). Its inlets and outlets are read from that code like every other box. When the reading is wrong, the user sets the box's ports by hand (how many, their names, what each expects); that choice is kept in the code as one comment line above the box's code, in the language's own comment syntax, written only when the user overrides (user, 2026-12-09). Replaces Add Function, which copied a call's and a write's shape from the file and broke the code in most languages (`research/EDIT_COVERAGE.md`). |
 | D25 | Cords and ports, from gen and Unreal | (user, 2026-12-09; studies `research/MAX_GEN.md`, `research/apps/UNREAL.md`) Deleting a cord into a call removes that argument; the callee's default applies, and a required parameter gets a "needs a value" mark. A second cord dropped on a fed inlet replaces the first. A cord whose types do not match is refused, with the reason on hover; no automatic conversion (a visible Convert box may come later). One rule decides what fits, used for refusing cords, dimming inlets while dragging and filtering menus. A call box takes its ports from the callee's signature (unfed parameters with their defaults, by-reference parameters as outlets). |
+| D26 | Cursor's UI over full VS Code | (user, 2026-12-09) Nothing removed; layout and icons stay. Three layers, safest first: theme colours, VS Code's own registered size variables, about 40 rules on selectors VS Code already uses, in `contrib/opaque/browser/look/`; a test fails the VS Code update when a styled class or variable disappears. Colours are built from Cursor's system (one off-white `#F5F5F5` at fixed strengths, chrome `#141414`, editor `#191919`), not transcribed from its unlicensed file; Cursor's syntax colours; solid pop-ups, no frosted glass; dark first, light later. |
+| D27 | Motion | (user, 2026-12-09, from the apple-design skill) Little in the workbench: hover, focus and selection change at once; pop-ups open from what opened them in 100 to 150 ms. Full in the graph: a dragged box follows the pointer from the grab point, panning keeps its momentum, boxes open and close from where they sit, a new code box grows out of its place. Reduced motion gives cross-fades only. |
+| D28 | Every language means every cell | (user, 2026-12-09) A coverage cell is done when it is `ok`; `n/a` only when the language lacks the construct, with the reason written down; "not fixable" only with the user's yes. In expression languages (Haskell, OCaml, Elm, Nix, Faust, the Lisps...) a code box is a binding: it opens as `value1 = ` with the name selected, inside the function's `where`, `let` or `with` group, which OPX creates when there is none. |
+| D29 | Systems graph | (user, 2026-12-09, after Warp's Factory blueprint) First the code itself, zoomed out: workspace, folders and files as group boxes with import cords, a file's functions with call cords, then today's function graph; read from code in every language, read-only first. Then steps graphs from workflow files the project already has (GitHub Actions, Docker Compose, Makefile). No OPX-only steps file: the code stays the only truth. |
 | D18 | Licences | No Microsoft branding, Marketplace or telemetry. Only permissive code (MIT, BSD, Apache, ISC, Unlicense, CC0; user, 2026-12-08) enters the repo. |
 
 ## Order
@@ -200,7 +204,7 @@ Craft rules (from the apple-design skill, inside Cursor's look):
 - Reduced motion gives cross-fades only, when the OS or `workbench.reduceMotion` asks for it.
 
 Units:
-- [ ] UI1. Colours in Opaque Classic from Cursor Dark. *Check:* screenshot pairs for the editor, explorer, tabs and status bar.
+- [ ] UI1. Colours in Opaque Classic built from Cursor's system, plus Cursor's syntax colours (D26). *Check:* screenshot pairs for the editor, explorer, tabs and status bar.
 - [ ] UI2. `look/tokens.css` and the merge guard test. *Check:* `look.test.ts` passes; screenshot pairs.
 - [ ] UI3. Part rules, one part per commit, in the order of the spec's section 2. *Check:* a screenshot pair per part.
 - [ ] UI4. Motion for pop-ups, and reduced motion. *Check:* by hand with reduced motion on and off.
@@ -211,34 +215,26 @@ Units:
   - Panning keeps its momentum.
   - A box opens and closes from where it sits, and a new code box grows out of its place.
   - *Check:* by hand; a screenshot.
+- [ ] UI6. Graph pane controls, from Warp's blueprint (D29): zoom out, zoom in and fit in a corner; a graph/code switch button in the pane; `if` and loop bodies drawn inside their box as group boxes, so they read without opening. *Check:* by hand; unit tests for the group box layout.
+- [ ] UI7. Later: an OPX light theme after Cursor Light; an outline side panel listing every box.
 
 Screenshot pairs: a script in the scratchpad opens the same folder in two apps.
 - OPX starts through the launch skill.
 - Cursor starts with a throwaway profile (`--user-data-dir` in the scratchpad), so the user's own Cursor is not touched.
 - The script saves 8 views side by side: editor with explorer, tabs, search, settings, command palette, context menu, notifications and terminal.
 
-#### Track SY: engineering and systems graph (like Warp's Factory blueprint)
-A proposal, settled by grilling:
-- SY1. Zoom out of the same graph, drawn from code in every language. The levels are:
-  - the workspace;
-  - folders and modules as group boxes, with import cords;
-  - a file's functions, with call cords;
-  - a function's statements (today's view).
-
-  Double-click zooms in; the breadcrumb zooms out. Read-only first.
-- SY2. Steps graphs from workflow files the project already has: GitHub Actions jobs and `needs`, Docker Compose services and `depends_on`, Makefile targets. The file stays the truth. A graph/text toggle switches views, as in the blueprint.
-- SY3. From the blueprint, for both:
-  - group boxes that show their nested boxes inside;
-  - an outline side panel;
-  - zoom controls in a corner;
-  - status marks on boxes.
-- [ ] SY0. Grilling: which of SY1 to SY3, in what order, and what a box shows. Then units like L and UI.
+#### Track SY: engineering and systems graph (D29)
+What a box shows: its name; a file box shows how many functions it holds; a function box shows its parameters as inlets and its results as outlets. Status marks (tests, git changes) come later.
+- [ ] SY1. Workspace level, read-only: folders and files as group boxes; import cords between files, resolved by relative path; command "Show Workspace Graph" opens it in the Graph pane. *Check:* this repo's `src/vs/workbench/contrib/opaque/` draws; unit tests on a 3-file TypeScript and Python sample.
+- [ ] SY2. File level: a file's functions as boxes with call cords (calls are already in the tables); double-click opens a function's graph; the breadcrumb reads workspace › folder › file › function. *Check:* by hand; unit tests.
+- [ ] SY3. A coverage lever for imports and calls in every language, like `COVERAGE.md`. *Check:* the table is saved and its test passes.
+- [ ] SY4. Steps graphs from GitHub Actions jobs and `needs`, Docker Compose services and `depends_on`, Makefile targets; read-only first, with the graph/code switch. *Check:* unit tests on one file of each kind.
 
 #### Order
-1. L0 and L1 (running now), then a ponytail review of the code written on 2026-12-09.
-2. UI1 and UI2, in parallel with L2: their files do not overlap.
-3. L2, L3, L4, L5, L6 and L7, one at a time. UI3, UI4 and UI5 run alongside.
-4. SY after the SY0 grilling.
+1. L1 is done. A ponytail review of the code written on 2026-12-09 runs next, read-only.
+2. UI1 and L2 run in parallel: their files do not overlap. Then UI2.
+3. L0, L3, L4, L5, L6 and L7, one at a time. UI3 to UI6 run alongside.
+4. SY1 to SY4 after track L.
 
 ### Step 4.b: terminal (user, 2026-12-08)
 - [x] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's behaviour and a look at its binary's strings (user); nothing copied. Terminals open as editor tabs; Ctrl+Alt+T full window; Ctrl+Shift+D / Ctrl+Shift+E split; layouts in `.opaque/terminals.json`; send text to all terminals; long-command alerts. *Check:* by hand in the dev build (2026-12-08: full window and restore, both splits, a 3-pane layout with `cwd` and commands, send to 6 terminals).

@@ -15,13 +15,11 @@ Written 2026-12-09. Read this first when you resume on any machine, then `CLAUDE
 - This machine: Node 24.22.3 (winget), VS 2026 Spectre libraries, `pnpm` shim in `~/bin`, grammars fetched (`fetch-grammars.mts` now sends a User-Agent).
 
 ## Next, in order
-1. Rest of C: check by hand in Python and one more language; an unfed inlet of a call box takes a typed literal. Then tick C.
-2. Review the code of 2026-12-09 for readability (user rule: human-readable code; see memory) with ponytail-review.
-3. Warp: study the installed `C:\Program Files\Warp\warp.exe` again with REA on this machine (the old note `research/apps/WARP.md` came from another machine); Cursor was studied today (`research/apps/CURSOR.md`).
-4. S2: full VS Code with Cursor's UI drawn over it (user, 2026-12-09): nothing removed, layout and icons stay; one stylesheet in `contrib/opaque/browser/look/` measured from Cursor (`research/apps/CURSOR.md`), no VS Code CSS edited.
-5. C2: drag from a port into empty space opens a menu (code box first, then matching functions).
-6. E2: connect (72/138) and delete (103/138) gaps. Reader coverage: `research/COVERAGE.md` (138 languages).
-7. Step 3.c item 11: selection both ways; Reader D, E, F, G; later items as in PLAN.md.
+Follow `PLAN.md` Step 5.c, section "Order" (decisions D26 to D29, settled with the user on 2026-12-09):
+1. Read-only ponytail review of the code written on 2026-12-09; findings go to the user before any edit.
+2. UI1 (Opaque Classic colours from Cursor's system, plus its syntax colours) and L2 (binding groups for expression languages) in parallel; then UI2 (tokens and the merge guard test).
+3. L0, L3 to L7 one at a time; UI3 to UI6 alongside; SY1 to SY4 after track L.
+Sources: `research/EDIT_COVERAGE.md` (add 107 of 138 after L1), `research/COVERAGE.md`, `research/apps/CURSOR_UI.md`, `research/apps/WARP.md`.
 
 Known: the open code box keeps its first position while the graph redraws around it; undo after closing an empty box first restores the blank line.
 
