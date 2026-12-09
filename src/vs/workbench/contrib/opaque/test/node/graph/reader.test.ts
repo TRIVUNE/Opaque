@@ -1094,6 +1094,44 @@ func f(items []int) int {
 		});
 	});
 
+	test('uses an opx port line above a statement', async () => {
+		const typescriptSource = `function f(a: number, b: number) {
+	// opx in(a) out(y)
+	const x = foo(a, b);
+	return y;
+}`;
+		const pythonSource = `def f(a, b):
+    # opx in(a) out(y)
+    x = foo(a, b)
+    return y`;
+		const expected = [
+			{ id: 0, label: 'in', inlets: [], outlets: ['a', 'b'] },
+			{ id: 1, label: 'const x = foo(a, b);', inlets: ['a'], outlets: ['y'] },
+			{ id: 2, label: 'return y;', inlets: ['y'], outlets: [] },
+		];
+		const expectedPython = [
+			{ id: 0, label: 'in', inlets: [], outlets: ['a', 'b'] },
+			{ id: 1, label: 'x = foo(a, b)', inlets: ['a'], outlets: ['y'] },
+			{ id: 2, label: 'return y', inlets: ['y'], outlets: [] },
+		];
+
+		const ts = readGraph(typescriptSource, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		const py = readGraph(pythonSource, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
+
+		assert.ok(ts);
+		assert.ok(py);
+		assert.deepStrictEqual(ts.boxes.map(box => ({ id: box.id, label: box.label, inlets: box.inlets, outlets: box.outlets })), expected);
+		assert.deepStrictEqual(py.boxes.map(box => ({ id: box.id, label: box.label, inlets: box.inlets, outlets: box.outlets })), expectedPython);
+		assert.deepStrictEqual(ts.cords, [
+			{ from: 0, to: 1, name: 'a' },
+			{ from: 1, to: 2, name: 'y' },
+		]);
+		assert.deepStrictEqual(py.cords, [
+			{ from: 0, to: 1, name: 'a' },
+			{ from: 1, to: 2, name: 'y' },
+		]);
+	});
+
 	test('loads a grammar after a failed load of it', async () => {
 		// Zig is only in the grammars folder, so the first load fails; the second must not get the cached failure.
 		await assert.rejects(loadLanguage([vsCodeWasmDir], 'zig'));

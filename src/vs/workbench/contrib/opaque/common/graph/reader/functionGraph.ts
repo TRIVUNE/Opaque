@@ -5,6 +5,7 @@
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { Box, Branch, Cord, Graph } from '../graph.js';
 import type { LanguageTable } from '../languages.js';
+import { parsePortLine } from '../ports.js';
 import { type BindingParts, bindingForm } from './bindings.js';
 import { callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.js';
 import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, isBranchClause } from './control.js';
@@ -114,6 +115,24 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 	const boxes: Box[] = [];
 	const queue = statements.slice();
 	for (let statement = queue.shift(); statement; statement = queue.shift()) {
+		const previous = portLineComment(statement);
+		if (previous) {
+			const line = parsePortLine(previous.text);
+			if (line) {
+				const box: Box = {
+					id: boxes.length + 1,
+					label: firstLineText(statement),
+					start: statement.startIndex,
+					end: statement.endIndex,
+					inlets: line.inlets.map(port => port.name),
+					outlets: line.outlets.map(port => port.name),
+				};
+				boxes.push(box);
+				box.outlets.forEach(name => known.add(name));
+				continue;
+			}
+		}
+
 		const binding = bindingForm(statement, table);
 		if (binding) {
 			const { form, parts } = binding;
@@ -332,6 +351,32 @@ function readFunctionBox(id: number, fn: TreeSitter.Node, table: LanguageTable, 
 function collectCapturedInlets(fn: TreeSitter.Node, table: LanguageTable, known: Set<string>, parameters: TreeSitter.Node | undefined): string[] {
 	// What a function inside it captures, it captures too (Nix's acc: s: acc + s * gain).
 	return collectReadInlets(fn, table, known, node => node.id === parameters?.id, true);
+}
+
+/** The comment on the line directly above `statement`, which may hold its port line. */
+function portLineComment(statement: TreeSitter.Node): TreeSitter.Node | undefined {
+	const direct = commentBefore(statement, statement.startPosition.row);
+	if (direct) {
+		return direct;
+	}
+	// A comment before the block that holds the first statement (Python puts the comment between ':' and the block).
+	const parent = statement.parent;
+	if (parent && !statement.previousNamedSibling) {
+		return commentBefore(parent, statement.startPosition.row);
+	}
+	return undefined;
+}
+
+function commentBefore(node: TreeSitter.Node, statementRow: number): TreeSitter.Node | undefined {
+	for (let previous = node.previousSibling; previous; previous = previous.previousSibling) {
+		if (previous.type.includes('comment')) {
+			return previous.endPosition.row === statementRow - 1 ? previous : undefined;
+		}
+		if (previous.isNamed) {
+			return undefined;
+		}
+	}
+	return undefined;
 }
 
 function collectCords(boxes: Box[]): Cord[] {
