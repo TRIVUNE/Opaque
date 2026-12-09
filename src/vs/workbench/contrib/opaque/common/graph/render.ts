@@ -32,11 +32,34 @@ export function escapeXml(text: string): string {
 	return text.replace(/[&<>"']/g, character => XML_ENTITIES[character] ?? character);
 }
 
-/** Turns the graph and its layout into one standalone SVG string; colours come from the webview styles. */
+/** One SVG element as plain data: the pane turns it into DOM, `renderGraph` into a string. */
+export interface SvgNode {
+	tag: string;
+	attributes: Record<string, string>;
+	text?: string;
+	children?: SvgNode[];
+}
+
+/** Turns the graph and its layout into one standalone SVG string; colours come from the pane's styles. */
 export function renderGraph(graph: Graph, layout: Layout): string {
-	const parts: string[] = [
-		`<svg xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}">`,
-	];
+	return serialize(renderTree(graph, layout));
+}
+
+/** Writes the element as SVG text: one line per element, children between their parent's tags. */
+function serialize(node: SvgNode): string {
+	const attributes = Object.entries(node.attributes).map(([name, value]) => ` ${name}="${escapeXml(value)}"`).join('');
+	if (node.children) {
+		return [`<${node.tag}${attributes}>`, ...node.children.map(serialize), `</${node.tag}>`].join('\n');
+	}
+	if (node.text !== undefined) {
+		return `<${node.tag}${attributes}>${escapeXml(node.text)}</${node.tag}>`;
+	}
+	return `<${node.tag}${attributes}/>`;
+}
+
+/** Turns the graph and its layout into the tree of one standalone SVG element. */
+export function renderTree(graph: Graph, layout: Layout): SvgNode {
+	const children: SvgNode[] = [];
 
 	for (const cord of graph.cords) {
 		const from = layout.places.get(cord.from);
@@ -49,11 +72,11 @@ export function renderGraph(graph: Graph, layout: Layout): string {
 		const start = outletPoint(from, Math.max(0, sender.outlets.indexOf(cord.name)));
 		const end = inletPoint(to, Math.max(0, receiver.inlets.indexOf(cord.name)));
 		const bend = Math.max(CURVE_MIN, (end.x - start.x) / 2);
-		const data = `data-from="${escapeXml(String(cord.from))}" data-to="${escapeXml(String(cord.to))}" data-name="${escapeXml(cord.name)}"`;
+		const data = { 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name };
 		const d = `M ${start.x} ${start.y} C ${start.x + bend} ${start.y} ${end.x - bend} ${end.y} ${end.x} ${end.y}`;
 		// A wide transparent copy under the cord makes it easy to click.
-		parts.push(`<path class="cord-hit" ${data} d="${d}"/>`);
-		parts.push(`<path class="cord" ${data} d="${d}"/>`);
+		children.push({ tag: 'path', attributes: { class: 'cord-hit', ...data, d } });
+		children.push({ tag: 'path', attributes: { class: 'cord', ...data, d } });
 	}
 
 	for (const box of graph.boxes) {
@@ -67,26 +90,26 @@ export function renderGraph(graph: Graph, layout: Layout): string {
 		}
 		const right = place.x + place.width;
 		const exits = box.exits ?? (box.exit ? [box.exit] : []);
-		parts.push(`<g class="box" data-id="${escapeXml(String(box.id))}">`);
-		parts.push(`<rect class="${classes.join(' ')}" x="${place.x}" y="${place.y}" width="${place.width}" height="${place.height}"/>`);
-		parts.push(`<text class="label" x="${place.x + TEXT_INSET}" y="${place.y + HEADER_BASELINE}">${escapeXml(box.label)}</text>`);
-		parts.push(`<text class="order" x="${place.x + TEXT_INSET}" y="${place.y + ORDER_BASELINE}">${escapeXml(String(box.id))}</text>`);
+		const parts: SvgNode[] = [
+			{ tag: 'rect', attributes: { class: classes.join(' '), x: String(place.x), y: String(place.y), width: String(place.width), height: String(place.height) } },
+			{ tag: 'text', attributes: { class: 'label', x: String(place.x + TEXT_INSET), y: String(place.y + HEADER_BASELINE) }, text: box.label },
+			{ tag: 'text', attributes: { class: 'order', x: String(place.x + TEXT_INSET), y: String(place.y + ORDER_BASELINE) }, text: String(box.id) },
+		];
 		for (const [index, name] of box.inlets.entries()) {
 			const point = inletPoint(place, index);
-			parts.push(`<circle class="inlet" cx="${point.x}" cy="${point.y}" r="${PORT_RADIUS}" data-box="${escapeXml(String(box.id))}" data-name="${escapeXml(name)}" data-side="in"/>`);
-			parts.push(`<text class="port" x="${place.x + TEXT_INSET}" y="${point.y + PORT_BASELINE}">${escapeXml(name)}</text>`);
+			parts.push({ tag: 'circle', attributes: { class: 'inlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), 'data-box': String(box.id), 'data-name': name, 'data-side': 'in' } });
+			parts.push({ tag: 'text', attributes: { class: 'port', x: String(place.x + TEXT_INSET), y: String(point.y + PORT_BASELINE) }, text: name });
 		}
 		for (const [index, name] of box.outlets.entries()) {
 			const point = outletPoint(place, index);
-			parts.push(`<circle class="outlet" cx="${point.x}" cy="${point.y}" r="${PORT_RADIUS}" data-box="${escapeXml(String(box.id))}" data-name="${escapeXml(name)}" data-side="out"/>`);
-			parts.push(`<text class="port" x="${right - TEXT_INSET}" y="${point.y + PORT_BASELINE}" text-anchor="end">${escapeXml(name)}</text>`);
+			parts.push({ tag: 'circle', attributes: { class: 'outlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), 'data-box': String(box.id), 'data-name': name, 'data-side': 'out' } });
+			parts.push({ tag: 'text', attributes: { class: 'port', x: String(right - TEXT_INSET), y: String(point.y + PORT_BASELINE), 'text-anchor': 'end' }, text: name });
 		}
 		if (exits.length > 0) {
-			parts.push(`<text class="exit" x="${right - TEXT_INSET}" y="${place.y + HEADER_BASELINE}" text-anchor="end">${escapeXml(exits.join(', '))}</text>`);
+			parts.push({ tag: 'text', attributes: { class: 'exit', x: String(right - TEXT_INSET), y: String(place.y + HEADER_BASELINE), 'text-anchor': 'end' }, text: exits.join(', ') });
 		}
-		parts.push('</g>');
+		children.push({ tag: 'g', attributes: { class: 'box', 'data-id': String(box.id) }, children: parts });
 	}
 
-	parts.push('</svg>');
-	return parts.join('\n');
+	return { tag: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: String(layout.width), height: String(layout.height) }, children };
 }

@@ -29,4 +29,36 @@ suite('Opaque - Graph render', () => {
 		].map(attribute => svg.includes(attribute));
 		assert.deepStrictEqual(found, [true, true, true]);
 	});
+
+	test('writes every element, attribute and text in a fixed order', () => {
+		const controlBox: Graph = {
+			name: 'f',
+			boxes: [
+				twoBoxes.boxes[0],
+				{ id: 1, label: 'if x', start: 0, end: 5, inlets: ['x'], outlets: [], kind: 'control', exits: ['return'] },
+			],
+			cords: twoBoxes.cords,
+		};
+		assert.strictEqual(renderGraph(controlBox, layoutGraph(controlBox)), [
+			'<svg xmlns="http://www.w3.org/2000/svg" width="260" height="78">',
+			'<path class="cord-hit" data-from="0" data-to="1" data-name="x" d="M 100 50 C 140 50 120 50 160 50"/>',
+			'<path class="cord" data-from="0" data-to="1" data-name="x" d="M 100 50 C 140 50 120 50 160 50"/>',
+			'<g class="box" data-id="0">',
+			'<rect class="box-rect" x="20" y="20" width="80" height="38"/>',
+			'<text class="label" x="26" y="35">in</text>',
+			'<text class="order" x="26" y="16">0</text>',
+			'<circle class="outlet" cx="100" cy="50" r="5" data-box="0" data-name="x" data-side="out"/>',
+			'<text class="port" x="94" y="54" text-anchor="end">x</text>',
+			'</g>',
+			'<g class="box" data-id="1">',
+			'<rect class="box-rect control" x="160" y="20" width="80" height="38"/>',
+			'<text class="label" x="166" y="35">if x</text>',
+			'<text class="order" x="166" y="16">1</text>',
+			'<circle class="inlet" cx="160" cy="50" r="5" data-box="1" data-name="x" data-side="in"/>',
+			'<text class="port" x="166" y="54">x</text>',
+			'<text class="exit" x="234" y="35" text-anchor="end">return</text>',
+			'</g>',
+			'</svg>',
+		].join('\n'));
+	});
 });

@@ -2,7 +2,7 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Language } from '@vscode/tree-sitter-wasm';
+import type { Language, Node } from '@vscode/tree-sitter-wasm';
 import { importAMDNodeModule } from '../../../../../amdX.js';
 import { VSBuffer } from '../../../../../base/common/buffer.js';
 import { Lazy } from '../../../../../base/common/lazy.js';
@@ -15,8 +15,8 @@ import { InstantiationType, registerSingleton } from '../../../../../platform/in
 import { createDecorator } from '../../../../../platform/instantiation/common/instantiation.js';
 import { getModuleLocation } from '../../../../services/treeSitter/browser/treeSitterLibraryService.js';
 import { Graph } from '../../common/graph/graph.js';
-import { GrammarManifest, grammarFor, tableFor } from '../../common/graph/languages.js';
-import { loadCachedLanguage, readGraph } from '../../common/graph/reader.js';
+import { GrammarManifest, grammarFor, LanguageTable, tableFor } from '../../common/graph/languages.js';
+import { loadCachedLanguage, readGraph, withTree } from '../../common/graph/reader.js';
 
 export const IGraphLanguageService = createDecorator<IGraphLanguageService>('opaqueGraphLanguageService');
 
@@ -31,6 +31,12 @@ export interface IGraphLanguageService {
 	 * Rejects when no grammar for the language loads.
 	 */
 	readGraph(source: string, languageId: string, fileName: string, offset: number): Promise<Graph | undefined>;
+
+	/**
+	 * Parses `source` and runs `use` on the tree's root node and the language's table; undefined when parsing is not possible.
+	 * The tree is deleted afterwards, so `use` must finish its work on it. Rejects when no grammar for the language loads.
+	 */
+	withTree<T>(source: string, languageId: string, fileName: string, use: (root: Node, table: LanguageTable) => T): Promise<T | undefined>;
 }
 
 class GraphLanguageService implements IGraphLanguageService {
@@ -58,11 +64,22 @@ class GraphLanguageService implements IGraphLanguageService {
 	}
 
 	async readGraph(source: string, languageId: string, fileName: string, offset: number): Promise<Graph | undefined> {
+		const { language, table } = await this._language(languageId, fileName);
+		const parserClass = await this._treeSitterLibraryService.getParserClass();
+		return readGraph(parserClass, source, language, table, offset);
+	}
+
+	async withTree<T>(source: string, languageId: string, fileName: string, use: (root: Node, table: LanguageTable) => T): Promise<T | undefined> {
+		const { language, table } = await this._language(languageId, fileName);
+		const parserClass = await this._treeSitterLibraryService.getParserClass();
+		return withTree(parserClass, source, language, root => use(root, table));
+	}
+
+	private async _language(languageId: string, fileName: string): Promise<{ language: Language; table: LanguageTable }> {
 		const { grammars } = await this._manifest.value;
 		const grammar = grammarFor(grammars, languageId, fileName);
 		const language = await loadCachedLanguage(this._loadedLanguages, grammar, () => this._loadGrammar(grammar));
-		const parserClass = await this._treeSitterLibraryService.getParserClass();
-		return readGraph(parserClass, source, language, tableFor(grammars, languageId, language, fileName), offset);
+		return { language, table: tableFor(grammars, languageId, language, fileName) };
 	}
 
 	private async _loadGrammar(grammar: string): Promise<Language> {

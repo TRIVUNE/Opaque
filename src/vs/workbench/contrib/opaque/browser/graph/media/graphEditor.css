@@ -1,0 +1,95 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+.opaque-graph-editor {
+	background-color: var(--vscode-editor-background);
+	color: var(--vscode-editor-foreground);
+	overflow: auto;
+	/* A native scrollbar, so it takes the theme's slider colour instead of the browser's white track. */
+	scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
+}
+
+.opaque-graph-editor .title {
+	padding: 8px 12px;
+	font-family: var(--monaco-monospace-font);
+}
+
+.opaque-graph-editor .crumb {
+	cursor: pointer;
+}
+
+.opaque-graph-editor .crumb:hover {
+	text-decoration: underline;
+}
+
+.opaque-graph-editor .box-rect {
+	fill: var(--vscode-editorWidget-background);
+	stroke: var(--vscode-editorWidget-border);
+	rx: 4;
+	ry: 4;
+}
+
+.opaque-graph-editor .box-rect.control {
+	stroke: var(--vscode-charts-purple);
+	stroke-dasharray: 6 3;
+}
+
+.opaque-graph-editor .box-rect.function {
+	stroke: var(--vscode-charts-green);
+}
+
+.opaque-graph-editor .cord {
+	fill: none;
+	stroke: var(--vscode-charts-blue);
+	stroke-width: 1.5;
+	cursor: pointer;
+}
+
+.opaque-graph-editor .cord.selected {
+	stroke: var(--vscode-focusBorder);
+	stroke-width: 3;
+}
+
+.opaque-graph-editor .cord-hit {
+	fill: none;
+	stroke: transparent;
+	stroke-width: 8;
+	cursor: pointer;
+}
+
+.opaque-graph-editor .draft {
+	fill: none;
+	stroke: var(--vscode-charts-blue);
+	stroke-width: 1.5;
+	stroke-dasharray: 4 3;
+	pointer-events: none;
+}
+
+.opaque-graph-editor .box.selected .box-rect {
+	stroke: var(--vscode-focusBorder);
+	stroke-width: 2;
+}
+
+.opaque-graph-editor .inlet,
+.opaque-graph-editor .outlet {
+	fill: var(--vscode-charts-blue);
+	cursor: crosshair;
+}
+
+.opaque-graph-editor .label {
+	fill: var(--vscode-editor-foreground);
+	font-family: var(--monaco-monospace-font);
+	font-size: 12px;
+}
+
+.opaque-graph-editor .port,
+.opaque-graph-editor .order {
+	fill: var(--vscode-descriptionForeground);
+	font-size: 10px;
+}
+
+.opaque-graph-editor .exit {
+	fill: var(--vscode-charts-orange);
+	font-size: 10px;
+}

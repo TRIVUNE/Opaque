@@ -2,15 +2,29 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
+import { Codicon } from '../../../../../base/common/codicons.js';
+import { KeyCode, KeyMod } from '../../../../../base/common/keyCodes.js';
 import { Disposable } from '../../../../../base/common/lifecycle.js';
-import { localize } from '../../../../../nls.js';
+import { Schemas } from '../../../../../base/common/network.js';
+import { isCodeEditor } from '../../../../../editor/browser/editorBrowser.js';
+import { RedoCommand, UndoCommand } from '../../../../../editor/browser/editorExtensions.js';
+import { EditorContextKeys } from '../../../../../editor/common/editorContextKeys.js';
+import { localize, localize2 } from '../../../../../nls.js';
+import { Action2, MenuId, registerAction2 } from '../../../../../platform/actions/common/actions.js';
+import { ICommandService } from '../../../../../platform/commands/common/commands.js';
+import { ContextKeyExpr } from '../../../../../platform/contextkey/common/contextkey.js';
 import { SyncDescriptor } from '../../../../../platform/instantiation/common/descriptors.js';
-import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
+import { IInstantiationService, ServicesAccessor } from '../../../../../platform/instantiation/common/instantiation.js';
+import { KeybindingWeight } from '../../../../../platform/keybinding/common/keybindingsRegistry.js';
 import { Registry } from '../../../../../platform/registry/common/platform.js';
+import { IUndoRedoService } from '../../../../../platform/undoRedo/common/undoRedo.js';
 import { EditorPaneDescriptor, IEditorPaneRegistry } from '../../../../browser/editor.js';
+import { REOPEN_ACTIVE_EDITOR_WITH_COMMAND_ID } from '../../../../browser/parts/editor/editorCommands.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../../common/contributions.js';
-import { EditorExtensions, IEditorFactoryRegistry } from '../../../../common/editor.js';
+import { ActiveEditorContext, EditorAreaFocusContext, ResourceContextKey } from '../../../../common/contextkeys.js';
+import { DEFAULT_EDITOR_ASSOCIATION, EditorExtensions, IEditorFactoryRegistry } from '../../../../common/editor.js';
 import { IEditorResolverService, RegisteredEditorPriority } from '../../../../services/editor/common/editorResolverService.js';
+import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
 import { GraphEditor } from './graphEditor.js';
 import { GraphEditorInput, GraphEditorInputSerializer } from './graphEditorInput.js';
 
@@ -56,3 +70,86 @@ class GraphEditorResolverContribution extends Disposable implements IWorkbenchCo
 }
 
 registerWorkbenchContribution2(GraphEditorResolverContribution.ID, GraphEditorResolverContribution, WorkbenchPhase.BlockStartup);
+
+const category = localize2('opaqueGraph.category', "OPX");
+
+/**
+ * Swaps the active text editor for the graph of the same file in place, at the cursor, and the graph back for the text.
+ */
+class ToggleGraphViewAction extends Action2 {
+
+	constructor() {
+		super({
+			id: 'opaqueGraph.toggle',
+			title: localize2('opaqueGraph.toggle', "Toggle Graph View"),
+			category,
+			icon: Codicon.typeHierarchy,
+			f1: true,
+			keybinding: {
+				weight: KeybindingWeight.WorkbenchContrib,
+				primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyG,
+				when: ContextKeyExpr.or(EditorContextKeys.editorTextFocus, ContextKeyExpr.and(ActiveEditorContext.isEqualTo(GraphEditor.ID), EditorAreaFocusContext)),
+			},
+			menu: {
+				id: MenuId.EditorTitle,
+				group: 'navigation',
+				when: ResourceContextKey.Scheme.isEqualTo(Schemas.file),
+			},
+		});
+	}
+
+	async run(accessor: ServicesAccessor): Promise<void> {
+		const editorService = accessor.get(IEditorService);
+		const commandService = accessor.get(ICommandService);
+		// Reopening carries the text editor's selection in the options; the graph shows the function at its start.
+		if (editorService.activeEditor instanceof GraphEditorInput) {
+			await commandService.executeCommand(REOPEN_ACTIVE_EDITOR_WITH_COMMAND_ID, DEFAULT_EDITOR_ASSOCIATION.id);
+		} else if (isCodeEditor(editorService.activeTextEditorControl)) {
+			await commandService.executeCommand(REOPEN_ACTIVE_EDITOR_WITH_COMMAND_ID, GraphEditorInput.EDITOR_ID);
+		}
+	}
+}
+
+/**
+ * Opens the graph of the active text editor's file beside it, at the cursor.
+ */
+class OpenGraphViewToSideAction extends Action2 {
+
+	constructor() {
+		super({
+			id: 'opaqueGraph.openToSide',
+			title: localize2('opaqueGraph.openToSide', "Open Graph View to the Side"),
+			category,
+			f1: true,
+		});
+	}
+
+	async run(accessor: ServicesAccessor): Promise<void> {
+		const editorService = accessor.get(IEditorService);
+		const control = editorService.activeTextEditorControl;
+		if (!isCodeEditor(control) || !control.hasModel()) {
+			return;
+		}
+		await editorService.openEditor({ resource: control.getModel().uri, options: { override: GraphEditorInput.EDITOR_ID, selection: control.getSelection() } }, SIDE_GROUP);
+	}
+}
+
+registerAction2(ToggleGraphViewAction);
+registerAction2(OpenGraphViewToSideAction);
+
+/**
+ * Undo and redo in the Graph pane act on its file's text edits, which is where every graph edit lives.
+ * Returns false when the active editor is not a graph, so the next implementation runs.
+ */
+function undoRedoInActiveGraph(accessor: ServicesAccessor, undo: boolean): boolean | Promise<void> {
+	const input = accessor.get(IEditorService).activeEditor;
+	if (!(input instanceof GraphEditorInput)) {
+		return false;
+	}
+	const undoRedoService = accessor.get(IUndoRedoService);
+	return (undo ? undoRedoService.undo(input.resource) : undoRedoService.redo(input.resource)) ?? true;
+}
+
+// The same priority custom editors use, below the explorer's and the focused text editor's.
+UndoCommand.addImplementation(105, 'opaque-graph', accessor => undoRedoInActiveGraph(accessor, true));
+RedoCommand.addImplementation(105, 'opaque-graph', accessor => undoRedoInActiveGraph(accessor, false));
