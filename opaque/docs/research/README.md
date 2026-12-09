@@ -33,6 +33,7 @@ public SDK or source, decompilation) and marks what is observed versus inferred.
 | [SUPERCOLLIDER.md](SUPERCOLLIDER.md) | installed docs | yes, IDE opened |
 | [apps/SPATIAL_PLUGINS.md](apps/SPATIAL_PLUGINS.md) | IEM and SPARTA/COMPASS binaries decompiled (strings, RTTI) | from their option texts |
 | [apps/ENVELOP.md](apps/ENVELOP.md) | Envelop for Live source (GPLv2): devices, decoders, patchers | from device parameters |
+| [apps/UNREAL.md](apps/UNREAL.md) | Unreal Engine 5.8 headers read for study (nothing copied): how Blueprints turn C++ into boxes | no — editor not opened |
 
 ## Decisions
 All decided on 2026-11-20 (Daisy both ways, the message layer, every wishlist item, everything before 1.0) and written into [docs/PLAN.md](../PLAN.md).
