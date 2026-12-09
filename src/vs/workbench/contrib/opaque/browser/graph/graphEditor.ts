@@ -16,6 +16,7 @@ import { CodeEditorWidget } from '../../../../../editor/browser/widget/codeEdito
 import { EditOperation } from '../../../../../editor/common/core/editOperation.js';
 import { EditorOption } from '../../../../../editor/common/config/editorOptions.js';
 import { Range } from '../../../../../editor/common/core/range.js';
+import { ILanguageConfigurationService } from '../../../../../editor/common/languages/languageConfigurationRegistry.js';
 import { ITextModel } from '../../../../../editor/common/model.js';
 import { KeyCode } from '../../../../../base/common/keyCodes.js';
 import { ILanguageFeaturesService } from '../../../../../editor/common/services/languageFeatures.js';
@@ -26,6 +27,7 @@ import { IConfigurationService } from '../../../../../platform/configuration/com
 import { IEditorOptions, ITextEditorOptions, ITextEditorSelection } from '../../../../../platform/editor/common/editor.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
+import { IQuickInputService } from '../../../../../platform/quickinput/common/quickInput.js';
 import { IStorageService } from '../../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { IThemeService } from '../../../../../platform/theme/common/themeService.js';
@@ -34,10 +36,11 @@ import { DEFAULT_EDITOR_ASSOCIATION, IEditorOpenContext } from '../../../../comm
 import { IEditorGroup } from '../../../../services/editor/common/editorGroupsService.js';
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
 import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
-import { addArgument, deleteBox, insertLine, removeArgument, renameInlet, TextEdit } from '../../common/graph/edit.js';
+import { addArgument, deleteBox, insertLine, removeArgument, renameInlet, setPortLine, TextEdit } from '../../common/graph/edit.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
 import { layoutGraph, Place } from '../../common/graph/layout.js';
+import { formatPortLine, parsePortLine, PortLine } from '../../common/graph/ports.js';
 import { renderTree } from '../../common/graph/render.js';
 import { GraphEditorInput } from './graphEditorInput.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
@@ -124,7 +127,9 @@ export class GraphEditor extends EditorPane {
 		@ICodeEditorService private readonly _codeEditorService: ICodeEditorService,
 		@IEditorService private readonly _editorService: IEditorService,
 		@ILanguageFeaturesService private readonly _languageFeaturesService: ILanguageFeaturesService,
+		@ILanguageConfigurationService private readonly _languageConfigurationService: ILanguageConfigurationService,
 		@INotificationService private readonly _notificationService: INotificationService,
+		@IQuickInputService private readonly _quickInputService: IQuickInputService,
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IInstantiationService private readonly _instantiationService: IInstantiationService,
 	) {
@@ -457,6 +462,16 @@ export class GraphEditor extends EditorPane {
 				}
 			}
 		}
+		if (event.key === 'p' || event.key === 'P') {
+			if (!event.ctrlKey && !event.altKey && !event.metaKey) {
+				const active = getWindow(this._root).document.activeElement;
+				if (active === this._root) {
+					event.preventDefault();
+					void this.setPorts();
+					return;
+				}
+			}
+		}
 		const selection = this._selection;
 		if ((event.key !== 'Delete' && event.key !== 'Backspace') || !selection) {
 			return;
@@ -512,6 +527,42 @@ export class GraphEditor extends EditorPane {
 		}
 		const position = model.getPositionAt(insertion.cursor);
 		this._openNewBoxEditor(model, position.lineNumber, position, layoutGraph(shown).places.get(anchor.id), anchor.id === 0);
+	}
+
+	/** Writes, replaces or removes the port comment above the selected box. */
+	async setPorts(): Promise<void> {
+		const selection = this._selection;
+		const box = selection?.kind === 'box' ? this._shownBox(selection.id) : undefined;
+		if (!box || box.id === 0 || box.kind) {
+			return;
+		}
+		const model = this._textModel?.textEditorModel;
+		if (!model) {
+			return;
+		}
+		const token = this._languageConfigurationService.getLanguageConfiguration(model.getLanguageId()).comments?.lineCommentToken;
+		if (!token) {
+			this._notificationService.info(localize('opaqueGraph.noLineComments', "{0} has no line comments; ports cannot be kept in the code.", model.getLanguageId()));
+			return;
+		}
+		// Start from the port line already above the box (it keeps types), else from the automatic reading.
+		const boxLine = model.getPositionAt(box.start).lineNumber;
+		const existing = boxLine > 1 ? parsePortLine(model.getLineContent(boxLine - 1)) : undefined;
+		const current: PortLine = existing ?? { inlets: box.inlets.map(name => ({ name })), outlets: box.outlets.map(name => ({ name })) };
+		const value = formatPortLine(current).slice('opx '.length);
+		const text = await this._quickInputService.input({
+			value,
+			prompt: localize('opaqueGraph.setPortsPrompt', "Ports of this box, e.g. in(a: number, b) out(c). Empty removes the line."),
+			validateInput: async value => value.trim().length > 0 && !parsePortLine('opx ' + value)
+				? localize('opaqueGraph.setPortsInvalid', "Write the ports as in(a: number, b) out(c).")
+				: undefined,
+		});
+		// The line is written only when the user overrides: unchanged text, or clearing a box with no line, changes nothing.
+		if (text === undefined || text.trim() === value || (text.trim().length === 0 && !existing)) {
+			return;
+		}
+		const ports = text.trim().length === 0 ? undefined : parsePortLine('opx ' + text);
+		await this._edit((_root, _table, source) => [setPortLine(source, box, ports, token)], '');
 	}
 
 	private _connect(to: number, name: string, inlet: string | undefined): void {

@@ -156,9 +156,32 @@ class AddCodeBoxAction extends Action2 {
 	}
 }
 
+/**
+ * Sets the ports of the selected box in the active graph editor.
+ */
+class SetPortsAction extends Action2 {
+
+	constructor() {
+		super({
+			id: 'opaqueGraph.setPorts',
+			title: localize2('opaqueGraph.setPorts', "Set Ports of Box"),
+			category,
+			f1: true,
+		});
+	}
+
+	async run(accessor: ServicesAccessor): Promise<void> {
+		const pane = accessor.get(IEditorService).activeEditorPane;
+		if (pane instanceof GraphEditor) {
+			await pane.setPorts();
+		}
+	}
+}
+
 registerAction2(ToggleGraphViewAction);
 registerAction2(OpenGraphViewToSideAction);
 registerAction2(AddCodeBoxAction);
+registerAction2(SetPortsAction);
 
 /**
  * Undo and redo in the Graph pane act on its file's text edits, which is where every graph edit lives.

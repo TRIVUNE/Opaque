@@ -5,6 +5,7 @@
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { Box } from './graph.js';
 import type { LanguageTable } from './languages.js';
+import { formatPortLine, parsePortLine, PortLine } from './ports.js';
 import { callCallee } from './reader/calls.js';
 import { collectIdentifiers, namedChildren } from './reader/tree.js';
 
@@ -106,6 +107,30 @@ export function insertLine(source: string, after: Box, firstStatement: Box | und
 		return { edit: { start: lineEnd + 1, end: lineEnd + 1, text: indent + eol }, cursor: lineEnd + 1 + indent.length };
 	}
 	return { edit: { start: lineEnd, end: lineEnd, text: eol + indent }, cursor: lineEnd + eol.length + indent.length };
+}
+
+/**
+ * The edit that writes `line` as the port comment above the box: replaces the comment already there, or inserts one.
+ * With no `line`, removes the comment. `commentToken` is the language's line comment mark, such as `//`.
+ */
+export function setPortLine(source: string, box: Box, line: PortLine | undefined, commentToken: string): TextEdit {
+	const lineStart = startOfLine(source, box.start);
+	const aboveStart = lineStart > 0 ? startOfLine(source, lineStart - 1) : lineStart;
+	const existing = lineStart > 0 && parsePortLine(source.slice(aboveStart, endOfLine(source, aboveStart))) !== undefined;
+	if (!line) {
+		if (!existing) {
+			return { start: box.start, end: box.start, text: '' };
+		}
+		const end = endOfLine(source, aboveStart);
+		return { start: aboveStart, end: end < source.length ? end + 1 : end, text: '' };
+	}
+	const text = `${indentation(source, box.start)}${commentToken} ${formatPortLine(line)}`;
+	if (!existing) {
+		const eol = source.includes('\r\n') ? '\r\n' : '\n';
+		return { start: lineStart, end: lineStart, text: text + eol };
+	}
+	const end = endOfLine(source, aboveStart);
+	return { start: aboveStart, end: source[end - 1] === '\r' ? end - 1 : end, text };
 }
 
 /** The first node of a call type inside the box, in document order. */

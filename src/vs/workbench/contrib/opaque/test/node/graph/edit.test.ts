@@ -5,9 +5,10 @@
 import assert from 'assert';
 import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, deleteBox, insertLine, removeArgument, renameInlet, type TextEdit } from '../../../common/graph/edit.js';
+import { addArgument, deleteBox, insertLine, removeArgument, renameInlet, setPortLine, type TextEdit } from '../../../common/graph/edit.js';
 import type { Box, Graph } from '../../../common/graph/graph.js';
 import { languages, type LanguageTable } from '../../../common/graph/languages.js';
+import type { PortLine } from '../../../common/graph/ports.js';
 import { loadLanguage, readGraph, withTree } from './graphLoader.js';
 import { applyEdits } from './samples.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
@@ -25,6 +26,8 @@ const typescriptSource = `function mix(input: number[], gain: number) {
 const haskellSource = `mix input gain = f y
   where
     y = scale input gain`;
+
+const ports: PortLine = { inlets: [{ name: 'a', type: 'number' }], outlets: [{ name: 'c' }] };
 
 function findBox(graph: Graph, label: string): Box | undefined {
 	for (const box of graph.boxes) {
@@ -221,5 +224,78 @@ suite('Opaque - Graph edit', () => {
 
 		assert.deepStrictEqual(typeLine(source, insertLine(source, after, undefined), 'clamp(sum);'),
 			'fn mix(input: &[f32], gain: f32) -> f32 {\r\n    let sum = total(input);\r\n    clamp(sum);\r\n    scale(sum, gain)\r\n}');
+	});
+
+	test('writes a port line above the box, indented like it, with the language\'s comment mark', async () => {
+		const { graph } = await readTestGraph(typescriptSource, 'typescript', languages.typescript);
+		const box = findBox(graph, 'total');
+		assert.ok(box);
+
+		assert.deepStrictEqual(applyEdits(typescriptSource, [setPortLine(typescriptSource, box, ports, '//')]), `function mix(input: number[], gain: number) {
+	// opx in(a: number) out(c)
+	const sum = total(input);
+	const y = scale(sum, 2);
+	return y;
+}`);
+	});
+
+	test('writes a Python port line at the indentation of the box', async () => {
+		const source = `def mix(input, gain):
+    if gain > 1:
+        sum = total(input)
+    return sum`;
+		const { graph } = await readTestGraph(source, 'python', languages.python);
+		const box = findBox(graph, 'total');
+		assert.ok(box);
+
+		assert.deepStrictEqual(applyEdits(source, [setPortLine(source, box, ports, '#')]), `def mix(input, gain):
+    if gain > 1:
+        # opx in(a: number) out(c)
+        sum = total(input)
+    return sum`);
+	});
+
+	test('replaces the port line above the box', async () => {
+		const source = `function mix(input: number[]) {
+	// opx in(x) out(y)
+	const sum = total(input);
+}`;
+		const { graph } = await readTestGraph(source, 'typescript', languages.typescript);
+		const box = findBox(graph, 'const sum = total(input);');
+		assert.ok(box);
+
+		assert.deepStrictEqual(applyEdits(source, [setPortLine(source, box, ports, '//')]), `function mix(input: number[]) {
+	// opx in(a: number) out(c)
+	const sum = total(input);
+}`);
+	});
+
+	test('removes the port line above the box, and nothing when there is none', async () => {
+		const source = `function mix(input: number[]) {
+	// opx in(x) out(y)
+	const sum = total(input);
+}`;
+		const { graph } = await readTestGraph(source, 'typescript', languages.typescript);
+		const box = findBox(graph, 'const sum = total(input);');
+		const bare = findBox(graph, 'in');
+		assert.ok(box);
+		assert.ok(bare);
+
+		assert.deepStrictEqual([
+			applyEdits(source, [setPortLine(source, box, undefined, '//')]),
+			setPortLine(typescriptSource, bare, undefined, '//'),
+		], [`function mix(input: number[]) {
+	const sum = total(input);
+}`, { start: bare.start, end: bare.start, text: '' }]);
+	});
+
+	test('writes a port line into a CRLF source with its own line break', async () => {
+		const source = 'fn mix(input: &[f32], gain: f32) -> f32 {\r\n    let sum = total(input);\r\n    scale(sum, gain)\r\n}';
+		const { graph } = await readTestGraph(source, 'rust', languages.rust);
+		const box = findBox(graph, 'total');
+		assert.ok(box);
+
+		assert.deepStrictEqual(applyEdits(source, [setPortLine(source, box, ports, '//')]),
+			'fn mix(input: &[f32], gain: f32) -> f32 {\r\n    // opx in(a: number) out(c)\r\n    let sum = total(input);\r\n    scale(sum, gain)\r\n}');
 	});
 });
