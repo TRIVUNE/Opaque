@@ -23,9 +23,11 @@ step is done and tested.
 ## Rules
 - **Small fork diff (D16).** Change VS Code's own files only for: product name and icons (`product.json`), Open
   VSX as the gallery, no Microsoft telemetry, default layout and start screen. List every change outside
-  `extensions/opaque-*` in `opaque/OPAQUE_CHANGES.md`. Everything else goes in `extensions/opaque-*`.
-- **No merge conflicts with VS Code releases.** New Opaque files go only in `opaque/` or `extensions/opaque-*`
-  (upstream has neither), never at the repo root or in upstream folders. Before editing an upstream file, prefer
+  `extensions/opaque-*` and `src/vs/workbench/contrib/opaque/` in `opaque/OPAQUE_CHANGES.md`. Everything else goes in
+  `extensions/opaque-*`, or in `src/vs/workbench/contrib/opaque/` when it must be built in (D22: the graph editor; D23:
+  the OPX stylesheet), loaded by one import line.
+- **No merge conflicts with VS Code releases.** New Opaque files go only in `opaque/`, `extensions/opaque-*` or
+  `src/vs/workbench/contrib/opaque/` (upstream has none of them), never at the repo root or in upstream folders. Before editing an upstream file, prefer
   an extension API or a contribution point; if the edit is unavoidable, keep it to a few lines.
 - **Upstream:** remote `upstream` = microsoft/vscode. Take new VS Code releases by merge only.
 - No Microsoft branding, Marketplace or telemetry: Code - OSS is MIT, the Microsoft product around it is not.
