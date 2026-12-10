@@ -41,6 +41,7 @@ Journeys are TypeScript on `playwright-core` (resolved from the repo `node_modul
 - `node opaque/.claude/skills/verify-opx/journeys/open-graph.ts`
 - `node opaque/.claude/skills/verify-opx/journeys/code-box.ts`
 - `node opaque/.claude/skills/verify-opx/journeys/code-box-languages.ts`
+- `node opaque/.claude/skills/verify-opx/journeys/drag-box.ts` (drags a box; checks 1:1 follow, kept place, Escape; ends in the text editor)
 - `node opaque/.claude/skills/verify-opx/journeys/brand.ts`
 - `node opaque/.claude/skills/verify-opx/journeys/look.ts`
 - `node opaque/.claude/skills/verify-opx/journeys/recommended.ts` (downloads 3 extensions from Open VSX; a few minutes)

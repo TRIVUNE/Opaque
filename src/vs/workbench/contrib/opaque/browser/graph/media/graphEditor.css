@@ -30,6 +30,15 @@
 	ry: 4;
 }
 
+.opaque-graph-editor g.box {
+	cursor: grab;
+}
+
+.opaque-graph-editor.dragging-box,
+.opaque-graph-editor.dragging-box g.box {
+	cursor: grabbing;
+}
+
 .opaque-graph-editor .box-rect.control {
 	stroke: var(--vscode-charts-purple);
 	stroke-dasharray: 6 3;

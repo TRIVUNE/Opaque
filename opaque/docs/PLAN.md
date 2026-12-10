@@ -179,7 +179,7 @@ A cell is done when it is `ok`. It may be `n/a` only when the language lacks the
 
 #### Track G: placing and editing boxes (user, 2026-12-10; D12)
 - [x] G1. Vertical graph: boxes top to bottom by data flow, inlets on the top edge, outlets on the bottom edge, cords as vertical curves. *Check:* layout and render tests; journey `open-graph`. Done 2026-12-10: rows by data flow, centred; port names in a band above and below the label; the new-box editor opens below.
-- [ ] G2. Drag a box anywhere; positions kept per function in workspace storage, keyed by the box's code and its occurrence; a new box appears where it was added. *Check:* unit tests for the keys; by hand: drag, close, reopen.
+- [x] G2. Drag a box anywhere; positions kept per function in workspace storage, keyed by the box's code and its occurrence. *Check:* unit tests for the keys; journey `drag-box`. Done 2026-12-10: `common/graph/positions.ts`; a press on a box body drags it (not on a port), under 3 px is a click, Escape puts it back. A new box placed where it was added moves to G4.
 - [ ] G3. Tidy button: layers by data flow, order inside a layer to reduce crossings, clears hand positions. *Check:* unit test that a crossing sample gets fewer crossings.
 - [ ] G4. Right-click: on empty canvas "Add Code Box Here"; on a box Edit Code, Open, Set Ports, Delete. Double-click on a box edits its code in the box; Enter opens it. *Check:* journey `code-box` extended.
 - [ ] G5. Journey `cords` (user, 2026-12-10), after G4: in TypeScript add a function box `const f = (x) => x * 2;`, a value box `const v = 0.5;` and a call box `f()`, drag a cord from `v` onto the call, and check the saved file reads `f(v)`. *Check:* the journey passes.

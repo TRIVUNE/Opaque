@@ -28,7 +28,7 @@ import { IEditorOptions, ITextEditorOptions, ITextEditorSelection } from '../../
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { IQuickInputService } from '../../../../../platform/quickinput/common/quickInput.js';
-import { IStorageService } from '../../../../../platform/storage/common/storage.js';
+import { IStorageService, StorageScope, StorageTarget } from '../../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { IThemeService } from '../../../../../platform/theme/common/themeService.js';
 import { EditorPane } from '../../../../browser/parts/editor/editorPane.js';
@@ -40,7 +40,8 @@ import { assignmentForm, freeValueName } from '../../common/graph/assignments.js
 import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, TextEdit } from '../../common/graph/edit.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
-import { layoutGraph, Place } from '../../common/graph/layout.js';
+import { layoutGraph, Layout, Place } from '../../common/graph/layout.js';
+import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
 import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
 import { collectIdentifiers } from '../../common/graph/reader/tree.js';
 import { renderTree } from '../../common/graph/render.js';
@@ -68,6 +69,19 @@ interface Draft {
 	start: { x: number; y: number };
 	svg: SVGSVGElement;
 	path: SVGPathElement;
+}
+
+/** A box being dragged to a new position. */
+interface BoxDrag {
+	id: number;
+	key: string;
+	graphKey: string;
+	names: string[];
+	start: { x: number; y: number };
+	offset: { x: number; y: number };
+	svg: SVGSVGElement;
+	originalPositions: Positions;
+	moved: boolean;
 }
 
 /** The pane-owned code editor for a new line, before the graph is read again. */
@@ -109,9 +123,12 @@ export class GraphEditor extends EditorPane {
 	private _reads = 0;
 	private _selection: GraphSelection | undefined;
 	private _draft: Draft | undefined;
+	private _boxDrag: BoxDrag | undefined;
 	/** A drag ends with a click on the common ancestor; that click must not clear the selection. */
 	private _suppressClick = false;
 	private readonly _newBox = this._register(new MutableDisposable<NewBoxEditor>());
+	private readonly _storageKey = 'opaqueGraph.positions';
+	private readonly _positionsByGraph = new Map<string, Positions>();
 
 	private readonly _inputDisposables = this._register(new DisposableStore());
 	private readonly _dragListeners = this._register(new MutableDisposable<DisposableStore>());
@@ -121,7 +138,7 @@ export class GraphEditor extends EditorPane {
 		group: IEditorGroup,
 		@ITelemetryService telemetryService: ITelemetryService,
 		@IThemeService themeService: IThemeService,
-		@IStorageService storageService: IStorageService,
+		@IStorageService private readonly _storageService: IStorageService,
 		@ITextModelService private readonly _textModelService: ITextModelService,
 		@IGraphLanguageService private readonly _graphLanguageService: IGraphLanguageService,
 		@ICodeEditorService private readonly _codeEditorService: ICodeEditorService,
@@ -133,7 +150,7 @@ export class GraphEditor extends EditorPane {
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IInstantiationService private readonly _instantiationService: IInstantiationService,
 	) {
-		super(GraphEditor.ID, group, telemetryService, themeService, storageService);
+		super(GraphEditor.ID, group, telemetryService, themeService, _storageService);
 	}
 
 	protected createEditor(parent: HTMLElement): void {
@@ -284,29 +301,27 @@ export class GraphEditor extends EditorPane {
 
 	/** Draws the shown graph: the top graph, or the first branch of the last opened box. */
 	private _draw(): void {
-		const state = this._state;
-		if (!state || !this._title || !this._graph) {
+		const shown = this._shownGraph();
+		if (!shown || !this._title || !this._graph) {
 			return;
 		}
-		const opened = openedBoxes(state.top, state.path);
-		state.path = opened.map(box => box.id);
-		const graph = shownGraph(state.top, opened);
-		const names = [state.top.name, ...opened.map(box => box.label)];
-		const tree = renderTree(graph, layoutGraph(graph));
-		const drawn = JSON.stringify([names, tree]);
+		const tree = renderTree(shown.graph, this._layoutShownGraph(shown.graph, shown.names));
+		const drawn = JSON.stringify([shown.names, tree]);
 		if (drawn === this._drawn) {
 			return;
 		}
 		this._drawn = drawn;
-		this._cancelDrag();
+		if (!this._boxDrag) {
+			this._cancelDrag();
+		}
 
 		// Every name but the last is a breadcrumb back to its graph.
 		const crumbs: Array<HTMLElement | string> = [];
-		for (const [depth, name] of names.entries()) {
+		for (const [depth, name] of shown.names.entries()) {
 			if (depth > 0) {
 				crumbs.push(' \u203a ');
 			}
-			crumbs.push(depth < names.length - 1 ? $('span.crumb', { 'data-depth': String(depth) }, name) : name);
+			crumbs.push(depth < shown.names.length - 1 ? $('span.crumb', { 'data-depth': String(depth) }, name) : name);
 		}
 		reset(this._title, ...crumbs);
 		if (this._newBox.value) {
@@ -344,47 +359,208 @@ export class GraphEditor extends EditorPane {
 		}
 	}
 
+	private _shownGraph(): { graph: Graph; names: string[]; key: string } | undefined {
+		const state = this._state;
+		const input = this.input;
+		if (!state || !(input instanceof GraphEditorInput)) {
+			return undefined;
+		}
+		const opened = openedBoxes(state.top, state.path);
+		state.path = opened.map(box => box.id);
+		const graph = shownGraph(state.top, opened);
+		const names = [state.top.name, ...opened.map(box => box.label)];
+		return { graph, names, key: this._graphKey(input, names) };
+	}
+
+	private _graphKey(input: GraphEditorInput, names: readonly string[]): string {
+		return `${input.resource.toString()}::${names.join(' › ')}`;
+	}
+
+	private _readAllPositions(): Record<string, Positions> {
+		const raw = this._storageService.get(this._storageKey, StorageScope.WORKSPACE);
+		if (!raw) {
+			return {};
+		}
+		try {
+			const parsed = JSON.parse(raw);
+			if (!parsed || typeof parsed !== 'object') {
+				return {};
+			}
+			return parsed as Record<string, Positions>;
+		} catch {
+			return {};
+		}
+	}
+
+	private _readPositions(graphKey: string): Positions {
+		const cached = this._positionsByGraph.get(graphKey);
+		if (cached) {
+			return { ...cached };
+		}
+		const all = this._readAllPositions();
+		const positions = all[graphKey] ?? {};
+		this._positionsByGraph.set(graphKey, { ...positions });
+		return { ...positions };
+	}
+
+	private _setPositions(graphKey: string, positions: Positions): void {
+		this._positionsByGraph.set(graphKey, { ...positions });
+	}
+
+	private _storePositions(graphKey: string): void {
+		const all = this._readAllPositions();
+		const positions = this._positionsByGraph.get(graphKey) ?? {};
+		all[graphKey] = { ...positions };
+		this._storageService.store(this._storageKey, JSON.stringify(all), StorageScope.WORKSPACE, StorageTarget.MACHINE);
+	}
+
+	private _layoutShownGraph(graph: Graph, names: readonly string[]): Layout {
+		const input = this.input;
+		if (!(input instanceof GraphEditorInput)) {
+			return layoutGraph(graph);
+		}
+		return placeBoxes(layoutGraph(graph), graph, this._readPositions(this._graphKey(input, names)));
+	}
+
 	private _onPointerDown(event: PointerEvent): void {
 		this._suppressClick = false;
-		const outlet = event.target instanceof Element ? event.target.closest('circle[data-side="out"]') : null;
+		const target = event.target instanceof Element ? event.target : null;
+		const outlet = target?.closest('circle[data-side="out"]') ?? null;
+		const boxElement = target?.closest('g.box') ?? null;
 		const svg = this._graph?.querySelector('svg');
-		if (!outlet || !svg || event.button !== 0) {
+		if (!svg || event.button !== 0) {
+			return;
+		}
+		if (outlet) {
+			event.preventDefault();
+			this._cancelDrag();
+			const path = svgElement({ tag: 'path', attributes: { class: 'draft' } }) as SVGPathElement;
+			svg.appendChild(path);
+			this._draft = {
+				from: Number(outlet.getAttribute('data-box')),
+				name: outlet.getAttribute('data-name') ?? '',
+				start: { x: Number(outlet.getAttribute('cx')), y: Number(outlet.getAttribute('cy')) },
+				svg,
+				path,
+			};
+			const listeners = new DisposableStore();
+			const targetWindow = getWindow(svg);
+			listeners.add(addDisposableListener(targetWindow, EventType.POINTER_MOVE, (moveEvent: PointerEvent) => this._onDragMove(moveEvent)));
+			listeners.add(addDisposableListener(targetWindow, EventType.POINTER_UP, (upEvent: PointerEvent) => this._onDragEnd(upEvent)));
+			this._dragListeners.value = listeners;
+			this._onDragMove(event);
+			return;
+		}
+		// An inlet is a drop target, not a handle.
+		if (!boxElement || target?.closest('circle[data-side]')) {
 			return;
 		}
 		event.preventDefault();
+		const id = Number(boxElement.getAttribute('data-id'));
+		const graph = this._shownGraph();
+		const box = graph?.graph.boxes.find(entry => entry.id === id);
+		if (!graph || !box) {
+			return;
+		}
+		const place = this._layoutShownGraph(graph.graph, graph.names).places.get(id);
+		if (!place) {
+			return;
+		}
+		const point = this._svgPoint(svg, event);
 		this._cancelDrag();
-		const path = svgElement({ tag: 'path', attributes: { class: 'draft' } }) as SVGPathElement;
-		svg.appendChild(path);
-		this._draft = {
-			from: Number(outlet.getAttribute('data-box')),
-			name: outlet.getAttribute('data-name') ?? '',
-			start: { x: Number(outlet.getAttribute('cx')), y: Number(outlet.getAttribute('cy')) },
+		this._boxDrag = {
+			id,
+			key: boxKey(box, graph.graph.boxes),
+			graphKey: graph.key,
+			names: graph.names,
+			start: point,
+			offset: { x: point.x - place.x, y: point.y - place.y },
 			svg,
-			path,
+			originalPositions: this._readPositions(graph.key),
+			moved: false,
 		};
 		const listeners = new DisposableStore();
 		const targetWindow = getWindow(svg);
-		listeners.add(addDisposableListener(targetWindow, EventType.POINTER_MOVE, (moveEvent: PointerEvent) => this._onDragMove(moveEvent)));
-		listeners.add(addDisposableListener(targetWindow, EventType.POINTER_UP, (upEvent: PointerEvent) => this._onDragEnd(upEvent)));
+		listeners.add(addDisposableListener(targetWindow, EventType.POINTER_MOVE, (moveEvent: PointerEvent) => this._onBoxDragMove(moveEvent)));
+		listeners.add(addDisposableListener(targetWindow, EventType.POINTER_UP, (upEvent: PointerEvent) => this._onBoxDragEnd(upEvent)));
 		this._dragListeners.value = listeners;
-		this._onDragMove(event);
+	}
+
+	private _svgPoint(svg: SVGSVGElement, event: PointerEvent): { x: number; y: number } {
+		const matrix = svg.getScreenCTM();
+		if (!matrix) {
+			return { x: event.clientX, y: event.clientY };
+		}
+		const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+		return { x: point.x, y: point.y };
 	}
 
 	private _onDragMove(event: PointerEvent): void {
 		const draft = this._draft;
-		const matrix = draft?.svg.getScreenCTM();
-		if (!draft || !matrix) {
+		if (!draft) {
 			return;
 		}
-		const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+		const point = this._svgPoint(draft.svg, event);
 		const bend = Math.max(40, (point.y - draft.start.y) / 2);
 		draft.path.setAttribute('d', `M ${draft.start.x} ${draft.start.y} C ${draft.start.x} ${draft.start.y + bend} ${point.x} ${point.y - bend} ${point.x} ${point.y}`);
+	}
+
+	private _onBoxDragMove(event: PointerEvent): void {
+		const drag = this._boxDrag;
+		if (!drag) {
+			return;
+		}
+		const svg = this._graph?.querySelector('svg');
+		if (!svg) {
+			return;
+		}
+		drag.svg = svg;
+		const point = this._svgPoint(svg, event);
+		const distance = Math.hypot(point.x - drag.start.x, point.y - drag.start.y);
+		if (!drag.moved && distance < 3) {
+			return;
+		}
+		drag.moved = true;
+		this._root?.classList.add('dragging-box');
+		const positions = this._readPositions(drag.graphKey);
+		// The drawing starts at 0, 0: a box left of or above it would be cut off.
+		positions[drag.key] = { x: Math.max(0, point.x - drag.offset.x), y: Math.max(0, point.y - drag.offset.y) };
+		this._setPositions(drag.graphKey, positions);
+		this._draw();
+	}
+
+	private _onBoxDragEnd(event: PointerEvent): void {
+		const drag = this._boxDrag;
+		if (!drag) {
+			return;
+		}
+		this._onBoxDragMove(event);
+		this._dragListeners.clear();
+		this._boxDrag = undefined;
+		this._root?.classList.remove('dragging-box');
+		if (drag.moved) {
+			this._storePositions(drag.graphKey);
+			this._suppressClick = true;
+			this._selection = { kind: 'box', id: drag.id };
+			this._paintSelection();
+		}
+	}
+
+	private _cancelBoxDrag(restore: boolean): void {
+		const drag = this._boxDrag;
+		this._dragListeners.clear();
+		this._boxDrag = undefined;
+		this._root?.classList.remove('dragging-box');
+		if (drag && restore && drag.moved) {
+			this._setPositions(drag.graphKey, drag.originalPositions);
+			this._draw();
+		}
 	}
 
 	private _cancelDrag(): void {
 		this._draft?.path.remove();
 		this._draft = undefined;
-		this._dragListeners.clear();
+		this._cancelBoxDrag(false);
 	}
 
 	/** Dropping on a box passes the cord's value to it; dropping on an inlet makes that inlet read it instead (D25). */
@@ -454,6 +630,10 @@ export class GraphEditor extends EditorPane {
 
 	private _onKeyDown(event: KeyboardEvent): void {
 		if (event.key === 'Escape') {
+			if (this._boxDrag) {
+				this._cancelBoxDrag(true);
+				return;
+			}
 			this._cancelDrag();
 			return;
 		}
@@ -507,6 +687,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
+		const names = [state.top.name, ...openedBoxes(state.top, state.path).map(box => box.label)];
 		const selection = this._selection;
 		const selected = selection?.kind === 'box' ? shown.boxes.find(box => box.id === selection.id) : undefined;
 		const anchor = selected ?? defaultAnchor(shown.boxes);
@@ -525,7 +706,7 @@ export class GraphEditor extends EditorPane {
 		}
 		const position = model.getPositionAt(insertion.cursor);
 		const insertedLine = insertedLineText(insertion.edit, insertion.cursor);
-		this._openNewBoxEditor(model, position.lineNumber, position, layoutGraph(shown).places.get(anchor.id), insertedLine, insertion.name);
+		this._openNewBoxEditor(model, position.lineNumber, position, this._layoutShownGraph(shown, names).places.get(anchor.id), insertedLine, insertion.name);
 	}
 
 	/** Writes, replaces or removes the port comment above the selected box. */
