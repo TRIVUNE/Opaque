@@ -208,6 +208,7 @@ Craft rules (from the apple-design skill, inside Cursor's look):
 Units:
 - [x] UI1. Colours in Opaque Classic built from Cursor's system, plus Cursor's syntax colours (D26). VS Code 1.151's experimental modern UI is off by default in OPX (a theme extension default; anyone can turn it on): Cursor has none of it, and it brings frosted glass. Done 2026-12-09: pixels of the dev build match Cursor's values (editor `#191919`; title bar, tab bar, side bar and status bar `#141414`; line highlight `#2A2A2A`). *Check:* screenshot pairs for the editor, explorer, tabs and status bar.
 - [ ] UI2. `look/tokens.css` and the merge guard test. *Check:* `look.test.ts` passes; screenshot pairs.
+- [ ] X1. Recommended extensions on the start page (user, 2026-12-10), installed from Open VSX with one click, in place of Cursor's own builds (Anysphere's, from Cursor's private gallery, with no licence for OPX): clangd for C/C++, Python with basedpyright, and C# (Free OmniSharp) once its licence is read and is permissive. Our own code in `contrib/opaque/browser/start/`; nothing bundled, no `product.json` change. The remote extensions (SSH, WSL, Dev Containers) wait for the OPX server (Step 6). *Check:* a clean profile installs each one from the start page; the journey `brand` still passes.
 - [ ] UI3. Part rules, one part per commit, in the order of the spec's section 2. *Check:* a screenshot pair per part.
 - [ ] UI4. Motion for pop-ups, and reduced motion. *Check:* by hand with reduced motion on and off.
 - [ ] UI5. The graph view in the same look:
@@ -249,7 +250,7 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 #### Order
 1. Done 2026-12-09: L1, L2 part 1, UI1 and the fixes from the ponytail review of that day's code.
 2. V1, the verification skill.
-3. L2 part 2, test first: one failing test per language family. Then UI2.
+3. L2 part 2, test first: one failing test per language family. Then UI2, then X1.
 4. L0, L3, L4, L5, L6 and L7, one at a time. UI3 to UI6 run alongside.
 5. SY1 to SY4 after track L.
 
@@ -261,3 +262,4 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 - [ ] Changing the order by dragging a box's number (D11).
 - [ ] An audio engine (notes in `opaque/docs/`).
 - [ ] A visual engine, with TouchDesigner as the reference.
+- [ ] OPX server for remote work (user, 2026-12-10), with the first OPX release. SSH, WSL and Dev Containers run a server on the other machine that must match the OPX release exactly, and `open-remote-ssh` downloads VSCodium's by default. Build the Linux server (x64 and arm64) with VS Code's existing build tasks, put it next to each release at a public address (the repo is private until 1.0), and point `open-remote-ssh` at it through OPX's default settings. Then recommend `open-remote-ssh`, `open-remote-wsl` and a Dev Containers extension like X1. *Check:* connect to a Linux machine over SSH and to WSL, and open a file as a graph there.
