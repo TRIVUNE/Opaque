@@ -495,7 +495,7 @@ Status bar
 
 Light theme main surfaces for reference: foreground #1C1C1C, editor and tab.active #FFFFFF, sideBar, activityBar, titleBar, statusBar, panel, menu, notifications, editorWidget #FCFCFC, button #1680F3, focusBorder #1C1C1C33, widget.border #1C1C1C1F, list hover and selection #1C1C1C14, input.border #1C1C1C33, scrollbarSlider #1C1C1C24, commandCenter.background #1C1C1C14.
 
-Syntax (token layer, dark): keyword #82D2CE, function #EFB080, string #E394DC, number #EBC88C, constant and type #F8C762, comment #E4E4E45E, variable and foreground #D6D6DD, link #87C3FF.
+Syntax of the chat code blocks (token layer, dark; the editor theme differs, see `CURSOR_STUDY.md` section 9): keyword #82D2CE, function #EFB080, string #E394DC, number #EBC88C, constant and type #F8C762, comment #E4E4E45E, variable and foreground #D6D6DD, link #87C3FF.
 
 ## 4. What Cursor hides or removes, and OPX decision
 

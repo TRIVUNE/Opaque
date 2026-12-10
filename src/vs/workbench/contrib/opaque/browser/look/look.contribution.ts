@@ -1,0 +1,15 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../../platform/configuration/common/configurationRegistry.js';
+import { Registry } from '../../../../../platform/registry/common/platform.js';
+
+// Application settings, which an extension's `configurationDefaults` may not set, so OPX sets them here:
+// Cursor's title bar has no search box in the middle (CURSOR_STUDY.md, section 3), and its pop-ups are solid (D26).
+Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([{
+	overrides: {
+		'window.commandCenter': false,
+		'workbench.modernUIFrostedGlass': false,
+	}
+}]);

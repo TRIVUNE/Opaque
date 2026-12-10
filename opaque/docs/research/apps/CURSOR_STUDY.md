@@ -170,6 +170,40 @@ A second attempt to capture with `CopyFromScreen` caught another application on 
 
 Process check at 20:45:01: `Get-Process -Name Cursor` returned nothing, and no process with `cursor-run` in its command line exists. Only the PID I kept (22448) and its 18 child processes were stopped (graceful close, then force for 2 extension-host children). No other Cursor or OPX process was touched.
 
+## 8. The running Cursor side by side with OPX (2026-12-10)
+
+Cursor 3.34, signed in, default theme, a throwaway window on a copy of the OPX demo workspace; screenshots in `.workers/cursor-shots/compare/` (not in the repo), colours sampled by pixel at 200 % scaling.
+
+| Part | Cursor | OPX before | OPX now |
+| --- | --- | --- | --- |
+| Title bar | No search box; the title in the middle | Search box (command center) | Off by default (`look.contribution.ts`) |
+| Tab row | Same colour as the side bar (#141414) | #2B2B2B: Modern UI's connected tab strip | `editorGroupHeader.connectedTabsBackground` #141414 |
+| Side bar icons | In the middle of the top row | At the left | Centred (`activityBar.css`) |
+| Section headers | Uppercase | Mixed case | `modernUIUppercaseViewHeaders` on by default |
+| Editor tabs | Classic tabs joined to the editor | Same (connected) | Unchanged; the pill style was tried and dropped |
+| Pop-ups | Solid; context menu flat, no blur | Frosted glass | `workbench.modernUIFrostedGlass` off by default (D26) |
+| Palette | 820 px wide, flat, at the top | VS Code's width | Unchanged (VS Code sets the width from code) |
+| Layout | Agent chat left, explorer right | Side bar left, chat right | Unchanged: decided (user, 2026-12-10) |
+| Panels | Flat, edge to edge | Floating rounded cards (Modern UI) | Unchanged: D23 |
+
+## 9. Editor syntax colours (Cursor Dark, measured)
+
+Measured on a 13-line TypeScript sample (`sample.ts`), the dominant colour of each token. These are not the chat code-block colours in `CURSOR_UI.md`.
+
+| Token | Colour |
+| --- | --- |
+| Keywords (`export`, `if`, `while`), primitive types | #FF9690 |
+| Declaration words (`const`, `let`, `class`, `interface`, `function`, `type`) | #FF9690 italic |
+| Functions and methods, declared and called | #FF8750 |
+| Strings | #AD90FF |
+| Numbers | #FFACCB |
+| Variables, parameters, `true`, `null`, `undefined`, class, interface and type names | #ACCFFF |
+| Unused code | faded to 50 % (`editorUnnecessaryCode.opacity` #00000080; an unused class name shows as #63748C) |
+| Built-in objects (`console`, `Math`, `JSON`) | #5BC6B3 |
+| Properties, operators | #F5F5F5 (the editor foreground) |
+| Brackets, first level | #C6DEFF |
+| Comments | #A4A4A4 italic |
+
 ## What OPX should take
 
 Priorities are for the plan units: **UI3** part rules, **UI4** motion, **UI5** graph look, **UI6** graph controls, **new unit** for anything else.
@@ -202,7 +236,7 @@ Priorities are for the plan units: **UI3** part rules, **UI4** motion, **UI5** g
 
 ## Unknowns
 
-- Cursor Dark in the running classic window: not seen (sign-in gate). Rendering of hovers, context menus and the palette is inferred from CSS only.
+- Cursor Dark in the running classic window: seen signed in on 2026-12-10 (sections 8 and 9). Hovers and notifications are still inferred from CSS only.
 - The exact cause of the sign-in gate (first run, updated build, network) is unknown. A signed-in or pre-configured profile would remove it; the user may sign in themselves if a running study is wanted.
 - Whether 3.34.8 changed any rule from 3.33.38 other than the version: not checked beyond the theme spot check.
 - Cursor's dark classic screenshots from the web: none found; the official images are the agents window in light.

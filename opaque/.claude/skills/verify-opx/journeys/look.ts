@@ -18,7 +18,6 @@ interface PartRule {
 
 // UI3: one row per part rule worth checking; each proves the OPX rule wins over VS Code's own.
 const partRules: PartRule[] = [
-	{ selector: '.part.titlebar .command-center .action-item.command-center-center', property: 'border-top-left-radius', expected: '6px' },
 	{ selector: '.part.titlebar > .titlebar-container > .titlebar-right > .action-toolbar-container', property: 'padding-right', expected: '8px' },
 	{ selector: '.monaco-pane-view .pane > .pane-header', property: 'height', expected: '22px' },
 	{ selector: '.monaco-pane-view .pane > .pane-header h3.title', property: 'font-weight', expected: '700' },
@@ -66,6 +65,16 @@ await runJourney('look', async (page, result) => {
 	}
 	result.seen.partRules = seenRules;
 	result.steps.push(`${partRules.length} part rules of look/*.css win over VS Code's (UI3)`);
+	const searchBoxes = await page.locator('.part.titlebar .command-center').count();
+	result.seen.titleBarSearchBoxes = searchBoxes;
+	check(searchBoxes === 0, `the title bar has no search box, as in Cursor (window.commandCenter is off by default; seen ${searchBoxes})`);
+	const stripColours = await page.evaluate(() => {
+		const tabRow = document.querySelector('.part.editor .tabs-and-actions-container');
+		const sideBar = document.querySelector('.part.sidebar');
+		return { tabRow: tabRow ? getComputedStyle(tabRow).backgroundColor : 'none', sideBar: sideBar ? getComputedStyle(sideBar).backgroundColor : 'none' };
+	});
+	result.seen.stripColours = stripColours;
+	check(stripColours.tabRow === stripColours.sideBar, `the tab row has the side bar's colour, as in Cursor (seen ${stripColours.tabRow} and ${stripColours.sideBar})`);
 
 	await page.keyboard.press('F1');
 	const palette = page.locator('.quick-input-widget');

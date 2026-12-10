@@ -26,7 +26,8 @@
       "workbench.preferredDarkColorTheme": "Opaque Classic",
       "workbench.activityBar.location": "top",
       "editor.guides.indentation": false,
-      "editor.guides.highlightActiveIndentation": false
+      "editor.guides.highlightActiveIndentation": false,
+      "workbench.experimental.modernUIUppercaseViewHeaders": true
     }
   }
 }
