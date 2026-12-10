@@ -9,6 +9,7 @@ The code box adds one line of code to the function from the graph: N opens a sma
 - `codebox-cancel` Escape closes an empty or unwanted box and leaves the box count unchanged.
 - `codebox-focus` after closing, focus returns to `.opaque-graph-editor`.
 - `codebox-save` the line is in the file on disk after toggling back and saving.
+- `codebox-languages` the same add/save flow works in Faust, Clarity, Agda and Roc.
 
 ## How to get to it (user POV)
 
@@ -26,6 +27,7 @@ Preconditions:
 - **Cancel.** Press N, wait for `.new-box`, press Escape. `readBoxes(page).length` is unchanged.
 - **Save.** `toggleGraph(page, 'text')`, `saveFile(page)`, then `readWorkspaceFile('demo.ts')` equals the expected text, with `\tconst q = sum * 3;` between `a * 0.5;` and `return sum;`.
 - **Proof.** Run `node opaque/.claude/skills/verify-opx/journeys/code-box.ts`. Screenshots `code-box-1-graph.png`, `code-box-2-added.png`, `code-box-3-text.png` plus `code-box.result.json`.
+- **Proof (languages).** Run `node opaque/.claude/skills/verify-opx/journeys/code-box-languages.ts`. One screenshot per language plus `code-box-languages.result.json`.
 
 ## Gotchas
 
