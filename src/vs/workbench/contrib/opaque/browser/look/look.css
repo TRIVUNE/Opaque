@@ -2,7 +2,19 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-/* The mono OPX logo (opaque-brand), inlined so packaged builds need no extra file. Used as a mask, so it takes the theme's colour. */
+/* The mono OPX logo and icon (opaque/brand/mono), inlined so packaged builds need no extra file. Used as masks, so they take the theme's colour. */
 :root {
 	--opx-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1464' height='660' viewBox='0 0 488 220'%3E%3Crect x='51.8' y='51.8' width='116.4' height='116.4' fill='none' stroke='%23FFFFFF' stroke-width='3.6'/%3E%3Cpolyline points='185.8,170 185.8,51.8 302.2,51.8 302.2,112.4 185.8,112.4' fill='none' stroke='%23FFFFFF' stroke-width='3.6' stroke-linejoin='miter'/%3E%3Csvg x='318' y='50' width='120' height='120' viewBox='10 10 1004 1004'%3E%3Cpath d='M10.0,10.0 H331.28 L512,512 L692.72,10.0 H1014.0 V331.28 L512,512 L1014.0,692.72 V1014.0 H692.72 L512,512 L331.28,1014.0 H10.0 V692.72 L512,512 L10.0,331.28 Z' fill='%23FFFFFF'/%3E%3C/svg%3E%3C/svg%3E");
+	--opx-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1024' height='1024' viewBox='0 0 1024 1024'%3E%3Cpath d='M92.0,92.0 H360.8 L512,512 L663.2,92.0 H932.0 V360.8 L512,512 L932.0,663.2 V932.0 H663.2 L512,512 L360.8,932.0 H92.0 V663.2 L512,512 L92.0,360.8 Z' fill='%23FFFFFF'/%3E%3C/svg%3E");
+}
+
+/* The title bar's icon: the flat mono icon in the title bar's own text colour, so it suits every theme. The body selector outranks VS Code's rule, which sets an image. */
+body .monaco-workbench .part.titlebar > .titlebar-container > .titlebar-left > .window-appicon:not(.codicon) {
+	background-image: none;
+	background-color: var(--vscode-titleBar-activeForeground);
+	mask: var(--opx-icon) no-repeat center / 16px;
+}
+
+body .monaco-workbench .part.titlebar.inactive > .titlebar-container > .titlebar-left > .window-appicon:not(.codicon) {
+	background-color: var(--vscode-titleBar-inactiveForeground);
 }
