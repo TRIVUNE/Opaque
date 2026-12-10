@@ -3,10 +3,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
-import { DisposableStore } from '../../../../../../base/common/lifecycle.js';
+import { DisposableStore, toDisposable } from '../../../../../../base/common/lifecycle.js';
 import { URI } from '../../../../../../base/common/uri.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
-import { workbenchInstantiationService } from '../../../../../test/browser/workbenchTestServices.js';
+import { TextFileEditorModelManager } from '../../../../../services/textfile/common/textFileEditorModelManager.js';
+import { TestServiceAccessor, workbenchInstantiationService } from '../../../../../test/browser/workbenchTestServices.js';
 import { GraphEditorInput, GraphEditorInputSerializer } from '../../../browser/graph/graphEditorInput.js';
 
 suite('Opaque - GraphEditorInput', () => {
@@ -17,9 +18,9 @@ suite('Opaque - GraphEditorInput', () => {
 		const instantiationService = workbenchInstantiationService(undefined, disposables);
 		const resource = URI.file('/src/main.ts');
 
-		const input = disposables.add(new GraphEditorInput(resource));
-		const sameResource = disposables.add(new GraphEditorInput(URI.file('/src/main.ts')));
-		const otherResource = disposables.add(new GraphEditorInput(URI.file('/src/other.ts')));
+		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource));
+		const sameResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/main.ts')));
+		const otherResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/other.ts')));
 
 		const serializer = new GraphEditorInputSerializer();
 		const serialized = serializer.serialize(input);
@@ -46,5 +47,23 @@ suite('Opaque - GraphEditorInput', () => {
 			matchesUntypedGraph: true,
 			matchesUntypedTextEditor: false,
 		});
+	});
+
+	test('is unsaved while its file is, and saves the file', async () => {
+		const disposables = store.add(new DisposableStore());
+		const instantiationService = workbenchInstantiationService(undefined, disposables);
+		const accessor = instantiationService.createInstance(TestServiceAccessor);
+		disposables.add(toDisposable(() => (accessor.textFileService.files as TextFileEditorModelManager).dispose()));
+		const resource = URI.file('/src/main.ts');
+		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource));
+		let dirtyEvents = 0;
+		disposables.add(input.onDidChangeDirty(() => dirtyEvents++));
+
+		const model = disposables.add(await accessor.textFileService.files.resolve(resource));
+		model.textEditorModel?.setValue('changed');
+		const dirtyAfterEdit = input.isDirty();
+		const saved = await input.save(0);
+
+		assert.deepStrictEqual({ dirtyAfterEdit, savedIsInput: saved === input, dirtyAfterSave: input.isDirty(), dirtyEvents }, { dirtyAfterEdit: true, savedIsInput: true, dirtyAfterSave: false, dirtyEvents: 2 });
 	});
 });

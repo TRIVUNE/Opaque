@@ -7,11 +7,12 @@ import { URI, UriComponents } from '../../../../../base/common/uri.js';
 import { localize } from '../../../../../nls.js';
 import { IResourceEditorInput } from '../../../../../platform/editor/common/editor.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
-import { IEditorSerializer, IUntypedEditorInput } from '../../../../common/editor.js';
+import { GroupIdentifier, IEditorSerializer, IRevertOptions, IUntypedEditorInput } from '../../../../common/editor.js';
 import { EditorInput } from '../../../../common/editor/editorInput.js';
+import { ITextFileSaveOptions, ITextFileService } from '../../../../services/textfile/common/textfiles.js';
 
 /**
- * Editor input that shows one file as a graph.
+ * Editor input that shows one file as a graph. Its unsaved state, save and revert are those of the file.
  */
 export class GraphEditorInput extends EditorInput {
 
@@ -19,8 +20,16 @@ export class GraphEditorInput extends EditorInput {
 
 	static readonly EDITOR_ID = 'opaque.graph';
 
-	constructor(readonly resource: URI) {
+	constructor(
+		readonly resource: URI,
+		@ITextFileService private readonly _textFileService: ITextFileService,
+	) {
 		super();
+		this._register(this._textFileService.files.onDidChangeDirty(model => {
+			if (isEqual(model.resource, this.resource)) {
+				this._onDidChangeDirty.fire();
+			}
+		}));
 	}
 
 	override get typeId(): string {
@@ -33,6 +42,19 @@ export class GraphEditorInput extends EditorInput {
 
 	override getName(): string {
 		return localize('opaqueGraph.inputName', "{0} (Graph)", basename(this.resource));
+	}
+
+	override isDirty(): boolean {
+		return this._textFileService.isDirty(this.resource);
+	}
+
+	override async save(group: GroupIdentifier, options?: ITextFileSaveOptions): Promise<EditorInput | undefined> {
+		const saved = await this._textFileService.save(this.resource, options);
+		return saved ? this : undefined;
+	}
+
+	override async revert(group: GroupIdentifier, options?: IRevertOptions): Promise<void> {
+		await this._textFileService.revert(this.resource, options);
 	}
 
 	override matches(otherInput: EditorInput | IUntypedEditorInput): boolean {

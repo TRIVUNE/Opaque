@@ -42,10 +42,10 @@ import { IEditorGroup } from '../../../../services/editor/common/editorGroupsSer
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
 import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
 import { assignmentForm, freeValueName } from '../../common/graph/assignments.js';
-import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, TextEdit } from '../../common/graph/edit.js';
+import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
-import { layoutGraph, Layout, Place } from '../../common/graph/layout.js';
+import { layoutGraph, Layout } from '../../common/graph/layout.js';
 import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
 import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
 import { collectIdentifiers } from '../../common/graph/reader/tree.js';
@@ -89,7 +89,19 @@ interface BoxDrag {
 	moved: boolean;
 }
 
-/** The pane-owned code editor for a new line, before the graph is read again. */
+/** What a code box's editor shows: a range of lines of the file, and where it sits in the graph. */
+interface CodeBoxOptions {
+	firstLine: number;
+	lastLine: number;
+	position: { lineNumber: number; column: number };
+	origin: { x: number; y: number } | undefined;
+	width: number;
+	maxLines: number;
+	/** Set for a new line: it is removed when left empty or untouched, and its name is selected. */
+	newLine?: { insertedLine: string; name: { start: number; end: number } | undefined; at: { x: number; y: number } | undefined };
+}
+
+/** The pane-owned code editor for a range of lines, before the graph is read again. */
 class NewBoxEditor {
 	readonly store = new DisposableStore();
 	height = 0;
@@ -101,6 +113,8 @@ class NewBoxEditor {
 
 /** Maximum number of visible lines for the new-box editor. */
 const NEW_BOX_MAX_LINES = 5;
+/** Maximum number of visible lines for the editor of an existing box; it scrolls beyond that. */
+const EDIT_BOX_MAX_LINES = 12;
 /** Width of the new-box editor. */
 const NEW_BOX_WIDTH = 320;
 /** Space between a box and a new-box editor below it. */
@@ -480,7 +494,9 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		if (outlet) {
+			// preventDefault stops the browser from focusing the graph, which its keys need.
 			event.preventDefault();
+			this._root?.focus();
 			this._cancelDrag();
 			const path = svgElement({ tag: 'path', attributes: { class: 'draft' } }) as SVGPathElement;
 			svg.appendChild(path);
@@ -504,6 +520,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		event.preventDefault();
+		this._root?.focus();
 		const id = Number(boxElement.getAttribute('data-id'));
 		const graph = this._shownGraph();
 		const box = graph?.graph.boxes.find(entry => entry.id === id);
@@ -691,7 +708,7 @@ export class GraphEditor extends EditorPane {
 
 	/** The menu of a box. The parameters box (id 0) has only Edit Code: it cannot be opened or deleted. */
 	private _boxActions(id: number): IAction[] {
-		const editCode = toAction({ id: 'opaqueGraph.editCode', label: localize('opaqueGraph.editCode', "Edit Code"), run: () => this.editBoxCode(id) });
+		const editCode = toAction({ id: 'opaqueGraph.editCode', label: localize('opaqueGraph.editCode', "Edit Code"), run: () => void this.editBoxCode(id) });
 		if (id === 0) {
 			return [editCode];
 		}
@@ -712,9 +729,35 @@ export class GraphEditor extends EditorPane {
 		];
 	}
 
-	/** Edit Code: the box's code is edited in the graph's own editor. Task G4b fills this in. */
-	private editBoxCode(id: number): void {
-		void id;
+	/** Edit Code: opens the lines of the box's whole statement in a code editor inside the box. */
+	private async editBoxCode(id: number): Promise<void> {
+		const box = this._shownBox(id);
+		const textModel = this._textModel;
+		const model = textModel?.textEditorModel;
+		const input = this.input;
+		if (!box || !textModel || !model || !(input instanceof GraphEditorInput) || textModel.isReadonly()) {
+			return;
+		}
+		const version = model.getVersionId();
+		const source = model.getValue();
+		const range = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => {
+			const found = statementOfBox(source, root, table, box);
+			return found ? { start: found.node.startIndex, end: found.node.endIndex } : { start: box.start, end: box.end };
+		}) ?? { start: box.start, end: box.end };
+		const shown = this._shownGraph();
+		if (model.getVersionId() !== version || !shown) {
+			return;
+		}
+		const place = this._layoutShownGraph(shown.graph, shown.names).places.get(id);
+		const end = model.getPositionAt(range.end);
+		this._openCodeBoxEditor(model, {
+			firstLine: model.getPositionAt(range.start).lineNumber,
+			lastLine: end.lineNumber,
+			position: end,
+			origin: place && { x: place.x, y: place.y },
+			width: Math.max(place?.width ?? 0, NEW_BOX_WIDTH),
+			maxLines: EDIT_BOX_MAX_LINES,
+		});
 	}
 
 	private _onDoubleClick(event: MouseEvent): void {
@@ -724,7 +767,7 @@ export class GraphEditor extends EditorPane {
 		}
 		const box = target.closest('g.box');
 		if (box) {
-			this._open(Number(box.getAttribute('data-id')), event.altKey);
+			void this.editBoxCode(Number(box.getAttribute('data-id')));
 			return;
 		}
 		const svg = this._graph?.querySelector('svg');
@@ -742,8 +785,14 @@ export class GraphEditor extends EditorPane {
 			this._cancelDrag();
 			return;
 		}
-		const isPlainKey = !event.ctrlKey && !event.altKey && !event.metaKey && getWindow(this._root).document.activeElement === this._root;
+		const isRootFocused = getWindow(this._root).document.activeElement === this._root;
+		const isPlainKey = !event.ctrlKey && !event.altKey && !event.metaKey && isRootFocused;
 		const key = event.key.toLowerCase();
+		if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && isRootFocused && this._selection?.kind === 'box') {
+			event.preventDefault();
+			void this._open(this._selection.id, event.altKey);
+			return;
+		}
 		if (isPlainKey && key === 'n') {
 			event.preventDefault();
 			void this.addCodeBox();
@@ -755,7 +804,8 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const selection = this._selection;
-		if ((event.key !== 'Delete' && event.key !== 'Backspace') || !selection) {
+		// Keys typed in a code box's editor bubble up here: they must not delete the selected box.
+		if ((event.key !== 'Delete' && event.key !== 'Backspace') || !selection || !isRootFocused) {
 			return;
 		}
 		event.preventDefault();
@@ -832,7 +882,17 @@ export class GraphEditor extends EditorPane {
 		}
 		const position = model.getPositionAt(insertion.cursor);
 		const insertedLine = insertedLineText(insertion.edit, insertion.cursor);
-		this._openNewBoxEditor(model, position.lineNumber, position, this._layoutShownGraph(shown, names).places.get(anchor.id), insertedLine, insertion.name, at);
+		const place = this._layoutShownGraph(shown, names).places.get(anchor.id);
+		const origin = at ?? (place && { x: place.x, y: place.y + place.height + NEW_BOX_GAP_BELOW });
+		this._openCodeBoxEditor(model, {
+			firstLine: position.lineNumber,
+			lastLine: position.lineNumber,
+			position,
+			origin,
+			width: NEW_BOX_WIDTH,
+			maxLines: NEW_BOX_MAX_LINES,
+			newLine: { insertedLine, name: insertion.name, at },
+		});
 	}
 
 	/** Writes, replaces or removes the port comment above the selected box. */
@@ -981,21 +1041,18 @@ export class GraphEditor extends EditorPane {
 		return true;
 	}
 
-	/** Shows a code editor for the new line `lineNumber`; it closes on Escape, Ctrl+Enter or when it loses focus. */
-	private _openNewBoxEditor(model: ITextModel, lineNumber: number, position: { lineNumber: number; column: number }, place: Place | undefined, insertedLine: string, name: { start: number; end: number } | undefined, at: { x: number; y: number } | undefined): void {
+	/** Shows a code editor for the lines of a code box; it closes on Escape, Ctrl+Enter or when it loses focus. */
+	private _openCodeBoxEditor(model: ITextModel, options: CodeBoxOptions): void {
 		if (!this._graph) {
 			return;
 		}
 		this._newBox.clear();
 
 		const container = append(this._graph, $('.new-box'));
-		container.style.width = `${NEW_BOX_WIDTH}px`;
-		if (at) {
-			container.style.left = `${at.x}px`;
-			container.style.top = `${at.y}px`;
-		} else if (place) {
-			container.style.left = `${place.x}px`;
-			container.style.top = `${place.y + place.height + NEW_BOX_GAP_BELOW}px`;
+		container.style.width = `${options.width}px`;
+		if (options.origin) {
+			container.style.left = `${options.origin.x}px`;
+			container.style.top = `${options.origin.y}px`;
 		}
 
 		const editor = this._instantiationService.createInstance(CodeEditorWidget, container, newBoxEditorOptions(this._configurationService), { isSimpleWidget: false });
@@ -1004,23 +1061,26 @@ export class GraphEditor extends EditorPane {
 		box.store.add(toDisposable(() => container.remove()));
 		editor.setModel(model);
 
-		// The decoration moves with the text, so the line is found again even when lines above it change.
-		const lineMark = editor.createDecorationsCollection([{ range: new Range(lineNumber, 1, lineNumber, 1), options: { description: 'opaque-new-box-line' } }]);
+		// The decoration moves with the text, so the first line is found again even when lines above it change.
+		const lineMark = editor.createDecorationsCollection([{ range: new Range(options.firstLine, 1, options.firstLine, 1), options: { description: 'opaque-new-box-line' } }]);
 		const originalLineCount = model.getLineCount();
-		const showOnlyNewLines = () => this._showOnlyNewLines(editor, box, container, model, lineNumber, originalLineCount);
+		const visibleLines = options.lastLine - options.firstLine + 1;
+		// The box's lines grow and shrink with the lines the user adds or removes.
+		const showOnlyCodeLines = () => this._showOnlyCodeLines(editor, box, container, model, lineMark.getRange(0)?.startLineNumber ?? options.firstLine, Math.max(1, visibleLines + model.getLineCount() - originalLineCount), options.width, options.maxLines);
+		const newLine = options.newLine;
 
 		this._newBox.value = box;
-		showOnlyNewLines();
-		editor.setPosition(position);
+		showOnlyCodeLines();
+		editor.setPosition(options.position);
 		// A new binding opens with its name selected; Tab then moves to where its value goes, which moves as the name is typed.
-		const valueMark = name ? editor.createDecorationsCollection([{ range: Range.fromPositions(position), options: { description: 'opaque-new-box-value', stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges } }]) : undefined;
+		const valueMark = newLine?.name ? editor.createDecorationsCollection([{ range: Range.fromPositions(options.position), options: { description: 'opaque-new-box-value', stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges } }]) : undefined;
 		let tabbedToValue = false;
-		if (name) {
-			editor.setSelection(Range.fromPositions(model.getPositionAt(name.start), model.getPositionAt(name.end)));
+		if (newLine?.name) {
+			editor.setSelection(Range.fromPositions(model.getPositionAt(newLine.name.start), model.getPositionAt(newLine.name.end)));
 		}
-		editor.revealPositionInCenterIfOutsideViewport(position);
+		editor.revealPositionInCenterIfOutsideViewport(options.position);
 		editor.focus();
-		box.store.add(editor.onDidChangeModelContent(showOnlyNewLines));
+		box.store.add(editor.onDidChangeModelContent(showOnlyCodeLines));
 
 		let closing = false;
 		const close = () => {
@@ -1030,12 +1090,12 @@ export class GraphEditor extends EditorPane {
 			closing = true;
 			const currentLine = lineMark.getRange(0)?.startLineNumber;
 			this._newBox.clear();
-			if (currentLine !== undefined) {
+			if (newLine && currentLine !== undefined) {
 				const linesBefore = model.getLineCount();
-				this._trimEmptyLine(model, currentLine, originalLineCount, insertedLine);
+				this._trimEmptyLine(model, currentLine, originalLineCount, newLine.insertedLine);
 				// A removed empty line changes the count; then there is no box to keep.
-				if (at && model.getLineCount() === linesBefore) {
-					this._newBoxPlace = { offset: model.getOffsetAt({ lineNumber: currentLine, column: 1 }), at };
+				if (newLine.at && model.getLineCount() === linesBefore) {
+					this._newBoxPlace = { offset: model.getOffsetAt({ lineNumber: currentLine, column: 1 }), at: newLine.at };
 					this._readScheduler.schedule();
 				}
 			}
@@ -1063,25 +1123,24 @@ export class GraphEditor extends EditorPane {
 		}));
 	}
 
-	/** Hides every line of the file but the new ones (up to NEW_BOX_MAX_LINES) and sizes the editor to them. */
-	private _showOnlyNewLines(editor: CodeEditorWidget, box: NewBoxEditor, container: HTMLElement, model: ITextModel, lineNumber: number, originalLineCount: number): void {
-		const extraLines = Math.max(0, model.getLineCount() - originalLineCount);
-		const endLine = Math.min(model.getLineCount(), lineNumber + Math.min(extraLines, NEW_BOX_MAX_LINES - 1));
+	/** Hides every line of the file but the box's `lineCount` lines from `firstLine`, and sizes the editor to at most `maxLines` of them; it scrolls beyond that. */
+	private _showOnlyCodeLines(editor: CodeEditorWidget, box: NewBoxEditor, container: HTMLElement, model: ITextModel, firstLine: number, lineCount: number, width: number, maxLines: number): void {
+		const endLine = Math.min(model.getLineCount(), firstLine + lineCount - 1);
 		const ranges: Range[] = [];
-		if (lineNumber > 1) {
-			ranges.push(new Range(1, 1, lineNumber - 1, 1));
+		if (firstLine > 1) {
+			ranges.push(new Range(1, 1, firstLine - 1, 1));
 		}
 		if (endLine < model.getLineCount()) {
 			ranges.push(new Range(endLine + 1, 1, model.getLineCount(), model.getLineMaxColumn(model.getLineCount())));
 		}
 		editor.setHiddenAreas(ranges, this);
-		const visibleLines = endLine - lineNumber + 1;
+		const visibleLines = Math.min(endLine - firstLine + 1, maxLines);
 		const lineHeight = editor.getOption(EditorOption.lineHeight);
 		const height = Math.max(NEW_BOX_MIN_HEIGHT, visibleLines * lineHeight);
 		if (height !== box.height) {
 			box.height = height;
 			container.style.height = `${height}px`;
-			editor.layout(new Dimension(NEW_BOX_WIDTH, height));
+			editor.layout(new Dimension(width, height));
 		}
 	}
 
