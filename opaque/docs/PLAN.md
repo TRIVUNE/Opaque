@@ -24,7 +24,7 @@ a text edit to it. Nothing is generated, nothing is stored beside it, and the pr
 | D9 | Changes through properties | `cart.items.push(x)` reads and writes `cart`: the box has an inlet and an outlet `cart`, and later readers take the cord from that outlet. Changes made inside a called function are not seen; D11 still shows the order. |
 | D10 | Functions as values | `items.map(i => i.price * tax)`: the arrow function is its own box plugged into the `map` box; variables it uses from outside (`tax`) are its inlets; double-click opens its inside. |
 | D11 | Order | Every box shows a small number: its position in the code. Moving boxes never changes the order; to change it, edit the code (dragging the number may come later). |
-| D12 | Layout | Automatic, left to right by data flow, ties by code order. Hand-placed positions may come later in a hidden file. |
+| D12 | Layout | (user, 2026-12-10) Top to bottom, as in Max: inlets on top, outlets at the bottom. Boxes are placed freely by dragging; positions are view state in VS Code's workspace storage, never a file in the project. A new box appears where it was added. A Tidy button re-sorts every box top to bottom by data flow, untangles the cords and forgets the hand positions. Double-click on a box edits its code inside the box; Enter and the right-click menu open it. |
 | D13 | Graph edits | Each edit changes only the text it must and keeps formatting and comments: a cord changes an argument, a new box inserts a line where its inputs exist, deleting a box deletes its statement. |
 | D14 | Languages | **Every language** (user, 2026-12-08). One generic reader works on Tree-sitter syntax trees (MIT; VS Code already ships `@vscode/tree-sitter-wasm`); Tree-sitter has grammars for nearly every language in use. Per language only a small table: which node types are functions, calls, assignments, names, `if`/loops/`try`, `return`, plus the text for "assign a call's result" (used when the graph adds a box). A language without a table gets a graph from node-name rules (`call`, `if`, `for`, `while`, `return`, `assign`, `identifier`); a table makes it exact. A language with no grammar still gets a function-level graph from VS Code's outline and call hierarchy (boxes = functions, cords = calls). Port names and types come from VS Code's language features (hover, signature help), so any language extension improves them. Common grammars ship with Opaque; others download on first use. |
 | D15 | Where | A built-in extension `extensions/opaque-graph`: a custom editor on the same file as the text editor, so code and graph share one document and one undo. **Switching is one key**: Ctrl+Alt+G (and a button in the editor title) swaps the tab between code and graph in place; "Open Graph View to the Side" shows both. The graph shows the function the cursor was last in, and selection follows both ways (line ↔ box). |
@@ -175,6 +175,15 @@ A cell is done when it is `ok`. It may be `n/a` only when the language lacks the
 - [ ] L6. E2, connect (66 gaps) and delete (35 gaps): first a read-only diagnosis by family, as for `add`, then one fix per family. *Check:* both columns are ok or n/a in every language.
 - [ ] L7. Reader coverage, the 111 MISSING cells of `COVERAGE.md` (Step 3.c D): family by family, the same way. *Check:* every cell is ok, or n/a with a reason.
 
+#### Track G: placing and editing boxes (user, 2026-12-10; D12)
+- [ ] G1. Vertical graph: boxes top to bottom by data flow, inlets on the top edge, outlets on the bottom edge, cords as vertical curves. *Check:* layout and render tests; journey `open-graph`.
+- [ ] G2. Drag a box anywhere; positions kept per function in workspace storage, keyed by the box's code and its occurrence; a new box appears where it was added. *Check:* unit tests for the keys; by hand: drag, close, reopen.
+- [ ] G3. Tidy button: layers by data flow, order inside a layer to reduce crossings, clears hand positions. *Check:* unit test that a crossing sample gets fewer crossings.
+- [ ] G4. Right-click: on empty canvas "Add Code Box Here"; on a box Edit Code, Open, Set Ports, Delete. Double-click on a box edits its code in the box; Enter opens it. *Check:* journey `code-box` extended.
+
+#### Automatic VS Code merge (user, 2026-12-10)
+- [ ] AU1. `update-vscode.ts --latest` finds the newest VS Code release; a weekly Windows scheduled task merges it and, when every check passes, commits the merge straight onto `main` (user, 2026-12-10). It never pushes; a failed check leaves the merge on `update/<ref>` and says why. *Check:* the script's tests; a dry run against the current release.
+
 #### Track UI: full VS Code drawn with Cursor's UI (replaces S2)
 Rules:
 - Nothing is removed or turned off.
@@ -212,7 +221,7 @@ Units:
   - Done 2026-12-10: VS Code 1.151's radii (2, 4, 6, 8, 12) and spacing ramp already equal Cursor's, so `tokens.css` sets only the shadows (sm, md, lg, xl) and headings 1 and 2 (22 and 17 px). `look.test.ts` fails when a class or variable the look relies on leaves VS Code (checked with a probe file). Journey `look` reads the values in the running app; `brand` still passes.
 - [x] X1. Recommended extensions on the start page (user, 2026-12-10), installed from Open VSX with one click, in place of Cursor's own builds (Anysphere's, from Cursor's private gallery, with no licence for OPX): clangd for C/C++, Python with basedpyright, and C# (Free OmniSharp) once its licence is read and is permissive. Our own code in `contrib/opaque/browser/start/`; nothing bundled, no `product.json` change. The remote extensions (SSH, WSL, Dev Containers) wait for the OPX server (Step 6). *Check:* a clean profile installs each one from the start page; the journey `brand` still passes.
   - Done 2026-12-10: licences read (clangd, Python, basedpyright MIT; Free OmniSharp MIT with MIT and Apache 2.0 parts; Pylance is not on Open VSX and is skipped). The journey `recommended` installs all three in a clean profile with one click each (each new publisher asks for trust once); screenshots before and after, and `brand` still passes.
-- [ ] UI3. Part rules, one part per commit, in the order of the spec's section 2. *Check:* a screenshot pair per part.
+- [ ] UI3. Part rules, one part per commit, in the order of the spec's section 2. Cursor is closed source: we measure its look and write our own CSS, never decompile or copy it (user asked, 2026-12-10; declined for licence). The default layout follows Cursor's (chat on the left, side bar on the right), which D16 allows. *Check:* a screenshot pair per part.
 - [ ] UI4. Motion for pop-ups, and reduced motion. *Check:* by hand with reduced motion on and off.
 - [ ] UI5. The graph view in the same look:
   - Boxes are Cursor cards: a faint fill, a 1 px border at 8 %, a 6 px radius.
@@ -256,6 +265,7 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 3. L2 part 2, test first: one failing test per language family. Then UI2, then X1.
 4. L0, L3, L4, L5, L6 and L7, one at a time. UI3 to UI6 run alongside.
 5. SY1 to SY4 after track L.
+6. (user, 2026-12-10) Next: a journey for the code box in Faust, Clarity, Agda and Roc; L0; the rest of L2; G1 to G4; UI3; AU1.
 
 ### Step 4.b: terminal (user, 2026-12-08)
 - [x] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's behaviour and a look at its binary's strings (user); nothing copied. Terminals open as editor tabs; Ctrl+Alt+T full window; Ctrl+Shift+D / Ctrl+Shift+E split; layouts in `.opaque/terminals.json`; send text to all terminals; long-command alerts. *Check:* by hand in the dev build (2026-12-08: full window and restore, both splits, a 3-pane layout with `cwd` and commands, send to 6 terminals).
