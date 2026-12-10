@@ -1,0 +1,53 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Dialog rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_STUDY.md, section 2, Dialogs). */
+
+/* Cursor: dialog boxes are at least 500px wide, with 10px padding. Corners stay Modern UI's (D23). */
+body .monaco-workbench .monaco-dialog-box {
+	min-width: 500px;
+	padding: 10px;
+}
+
+/* VS Code's vertical dialogs keep their narrower 350px width; the rule above would override it. */
+body .monaco-workbench .monaco-dialog-box.align-vertical {
+	min-width: 350px;
+}
+
+/* Cursor: dialog icons are 48px. */
+body .monaco-workbench .monaco-dialog-box .dialog-message-row > .dialog-icon.codicon {
+	flex: 0 0 48px;
+	height: 48px;
+	font-size: 48px;
+}
+
+/* VS Code's vertical dialogs keep their 64px icon; the rule above would override it. */
+body .monaco-workbench .monaco-dialog-box.align-vertical .dialog-message-row > .dialog-icon.codicon {
+	flex: 0 0 64px;
+	height: 64px;
+	font-size: 64px;
+}
+
+/* Cursor: the dialog message is 18px on 22px lines and at least 48px tall. */
+body .monaco-workbench .monaco-dialog-box .dialog-message-row .dialog-message-container .dialog-message {
+	font-size: 18px;
+	line-height: 22px;
+	min-height: 48px;
+}
+
+/* Cursor: the dialog title actions row is 22px high. */
+body .monaco-workbench .monaco-dialog-box .dialog-toolbar-row {
+	height: 22px;
+}
+
+/* Cursor: the dialog button row has 20px above and 10px on the sides and below. */
+body .monaco-workbench .monaco-dialog-box > .dialog-buttons-row {
+	padding: 20px 10px 10px;
+}
+
+/* Cursor: dialog buttons have 4px by 5px margins and 5px by 10px padding. */
+body .monaco-workbench .monaco-dialog-box > .dialog-buttons-row > .dialog-buttons > .monaco-button {
+	margin: 4px 5px;
+	padding: 5px 10px;
+}

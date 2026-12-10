@@ -1,0 +1,90 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Search, SCM, outline, extension editor and welcome page rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_STUDY.md, section 2). */
+
+/* Cursor: search result rows use weight 500. */
+body .monaco-workbench .search-view .textsearchresult {
+	font-weight: 500;
+}
+
+/* Cursor: the search result icon is 12px and sits 1px from the top. */
+body .monaco-workbench .search-view .textsearchresult .monaco-icon-label .codicon {
+	font-size: 12px;
+	top: 1px;
+}
+
+/* Cursor: the search query details heading is 12px. */
+body .monaco-workbench .search-view .query-details.more h4 {
+	font-size: 12px;
+}
+
+/* Cursor: the SCM input starts 12px from the left. */
+body .monaco-workbench .scm-view .scm-input {
+	padding-left: 12px;
+}
+
+/* Cursor: the SCM button row starts 12px from the left. */
+body .monaco-workbench .scm-view .button-container {
+	padding-left: 12px;
+}
+
+/* Cursor: history item icons are 14px with 2px padding. */
+body .monaco-workbench .scm-view .monaco-list-row .history-item > .label-container > .label > .codicon {
+	font-size: 14px;
+	padding: 2px;
+}
+
+/* Cursor: the current history item's description uses weight 500. */
+body .monaco-workbench .scm-view .monaco-list-row .history-item .monaco-icon-label.history-item-current .label-description {
+	font-weight: 500;
+}
+
+/* Cursor: the SCM provider action icons are 12px. */
+body .monaco-workbench .scm-view .scm-provider > .actions > .monaco-toolbar > .monaco-action-bar > .actions-container > .action-item > .action-label > .codicon {
+	font-size: 12px;
+}
+
+/* Cursor: the extension editor uses at most 80% of the width. */
+body .monaco-workbench .extension-editor {
+	max-width: 80%;
+}
+
+/* Cursor: the extension editor header has 20px on the right and 14px at the bottom. */
+body .monaco-workbench .extension-editor > .header {
+	padding: 20px 20px 14px;
+}
+
+/* Cursor: the extension details start 20px from the left. */
+body .monaco-workbench .extension-editor > .header > .details {
+	padding-left: 20px;
+}
+
+/* Cursor: the extension subtitle line is 20px high. */
+body .monaco-workbench .extension-editor > .header > .details > .subtitle {
+	height: 20px;
+}
+
+/* Cursor: getting started text lines are 22px high. */
+body .monaco-workbench .part.editor > .content .gettingStartedContainer {
+	line-height: 22px;
+}
+
+/* Cursor: category titles are 14px at weight 500. */
+body .monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideCategories .category-title {
+	font-size: 14px;
+	font-weight: 500;
+}
+
+/* Cursor: category rows have 3px top and 6px bottom padding and 13px text. */
+body .monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlide .getting-started-category {
+	padding: 3px 6px 6px;
+	font-size: 13px;
+}
+
+/* Cursor: new badges have 4px corners and 12px text. */
+body .monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlide .getting-started-category .new-badge {
+	border-radius: 4px;
+	font-size: 12px;
+}

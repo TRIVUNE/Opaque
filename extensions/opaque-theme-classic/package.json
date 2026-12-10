@@ -27,6 +27,8 @@
       "workbench.activityBar.location": "top",
       "editor.guides.indentation": false,
       "editor.guides.highlightActiveIndentation": false,
+      "editor.minimap.enabled": false,
+      "workbench.hover.delay": 250,
       "workbench.experimental.modernUIUppercaseViewHeaders": true
     }
   }

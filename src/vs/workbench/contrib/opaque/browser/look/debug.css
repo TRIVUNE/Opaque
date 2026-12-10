@@ -1,0 +1,38 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Debug toolbar and keybinding rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_STUDY.md, section 2). */
+
+/* Cursor: the debug toolbar is 26px high with 7px left padding. Corners stay Modern UI's (D23). */
+body .monaco-workbench .debug-toolbar {
+	height: 26px;
+	padding-left: 7px;
+}
+
+/* Cursor: the debug toolbar drag area is 16px wide. */
+body .monaco-workbench .debug-toolbar .drag-area {
+	width: 16px;
+}
+
+/* Cursor: the debug toolbar select has 22px on the right and 6px on the left. */
+body .monaco-workbench .debug-toolbar .monaco-action-bar .action-item.select-container .monaco-select-box {
+	padding: 0 22px 0 6px;
+}
+
+/* Cursor: the debug toolbar select container has a 7px right margin. */
+body .monaco-workbench .debug-toolbar .monaco-action-bar .action-item.select-container {
+	margin-right: 7px;
+}
+
+/* Cursor: keybinding keys are inline blocks with 3px padding, aligned to the middle. */
+body .monaco-workbench .monaco-keybinding > .monaco-keybinding-key {
+	display: inline-block;
+	padding: 3px;
+	vertical-align: middle;
+}
+
+/* Cursor: the keybindings editor has 12px above and 27px to the left of its content. */
+body .monaco-workbench .keybindings-editor {
+	padding: 12px 0 0 27px;
+}
