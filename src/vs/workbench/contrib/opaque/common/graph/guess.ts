@@ -10,7 +10,7 @@ const notFunctionTypes = /call|invocation|param|arg|type|name|static|use_|pointe
 // Node types that hold a parameter list; a call's argument list never sits in a function's header, so 'arguments' counts too.
 const parameterListTypes = /(^|_)(parameters|params|param_list|parameter_list|parameterlist|parameter_declarations|formal_part|formal_arguments|args|arguments|argument_list|lambda_list|port_list|patterns)$/;
 const parameterTypes = /(^|_)(parameter|param|arg)(_decl|_declaration)?$/; // node types of one parameter, never a type parameter
-const callTypes = /(^|_)(call|invocation|apply|application)(_expression|_expr)?$/; // node types that call something, Nix's apply_expression too
+const callTypes = /(^|_)(call|invocation|apply|application)(_pnc)?(_expression|_expr)?$/; // node types that call something, Nix's apply_expression and Roc's function_call_pnc_expr too
 // Node types that write a variable: assignments, declarations and bindings.
 const writeTypes = /assignment$|assignment_expression$|declarator$|(^|_)(assignment|assign|assign_stmt|declaration|decl|definition|binding|bind|valbind|let|var|set|local|dim|mut)(_|$)/;
 // Write-like node types that define something other than a variable, or only part of a write.

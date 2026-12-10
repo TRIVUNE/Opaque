@@ -26,9 +26,9 @@ Languages: 138.
 | c-sharp | ok | ok | ok |
 | c | ok | ok | ok |
 | c3 | ok | ok | ok |
-| cairo | ok | PARSE ERROR | ok |
-| chuck | ok | PARSE ERROR | ok |
-| circom | ok | PARSE ERROR | ok |
+| cairo | ok | ok | ok |
+| chuck | ok | MISSING (gain) | ok |
+| circom | ok | ok | ok |
 | clarity | ok | ok | PARSE ERROR |
 | clojure | ok | ok | MISSING (one box fewer) |
 | cmake | ok | NOT OFFERED | ok |
@@ -47,12 +47,12 @@ Languages: 138.
 | elvish | ok | NOT OFFERED | ok |
 | enforce | ok | NOT OFFERED | ok |
 | erlang | ok | MISSING (gain) | PARSE ERROR |
-| faust | ok | PARSE ERROR | PARSE ERROR |
+| faust | ok | ok | PARSE ERROR |
 | fennel | ok | ok | MISSING (one box fewer) |
 | fish | ok | NOT OFFERED | ok |
 | forth | NO GRAPH | NO GRAPH | NO GRAPH |
 | fortran | ok | ok | ok |
-| freebasic | ok | PARSE ERROR | ok |
+| freebasic | ok | MISSING (gain) | ok |
 | fsharp | MISSING (one more box with the same code) | NOT OFFERED | PARSE ERROR |
 | func | ok | MISSING (gain) | ok |
 | gap | ok | ok | ok |
@@ -66,10 +66,10 @@ Languages: 138.
 | gren | ok | ok | PARSE ERROR |
 | groovy | ok | ok | ok |
 | hack | ok | MISSING (gain) | ok |
-| hare | ok | PARSE ERROR | ok |
+| hare | ok | ok | ok |
 | haskell-literate | NO GRAPH | NO GRAPH | NO GRAPH |
 | haskell | ok | ok | ok |
-| haxe | ok | PARSE ERROR | ok |
+| haxe | ok | ok | ok |
 | hlsl | ok | ok | ok |
 | idris | PARSE ERROR | NOT OFFERED | PARSE ERROR |
 | ispc | ok | ok | ok |
@@ -87,7 +87,7 @@ Languages: 138.
 | llvm | ok | PARSE ERROR | ok |
 | lua | ok | ok | ok |
 | luau | ok | ok | ok |
-| matlab | ok | PARSE ERROR | ok |
+| matlab | ok | ok | ok |
 | mojo | ok | ok | ok |
 | moonbit | ok | ok | ok |
 | move | ok | ok | ok |
@@ -97,10 +97,10 @@ Languages: 138.
 | nu | MISSING (one more box with the same code) | NOT OFFERED | ok |
 | objc | ok | ok | ok |
 | ocaml | ok | MISSING (gain) | PARSE ERROR |
-| odin | ok | PARSE ERROR | ok |
+| odin | ok | ok | ok |
 | opencl | ok | ok | ok |
 | openscad | ok | ok | PARSE ERROR |
-| pascal | ok | PARSE ERROR | ok |
+| pascal | ok | MISSING (gain) | ok |
 | perl | ok | PARSE ERROR | ok |
 | php-only | ok | MISSING (gain) | ok |
 | php | ok | MISSING (gain) | ok |
@@ -116,7 +116,7 @@ Languages: 138.
 | racket | ok | ok | ok |
 | rescript | ok | ok | MISSING (one box fewer) |
 | ripple | ok | ok | ok |
-| roc | ok | NOT OFFERED | MISSING (one box fewer) |
+| roc | ok | ok | MISSING (one box fewer) |
 | ruby | ok | ok | ok |
 | rust | ok | ok | ok |
 | scala | ok | ok | ok |
@@ -124,15 +124,15 @@ Languages: 138.
 | slang | ok | ok | ok |
 | sml | ok | NOT OFFERED | ok |
 | snakemake | ok | ok | ok |
-| snl | ok | PARSE ERROR | ok |
-| solidity | ok | PARSE ERROR | ok |
+| snl | ok | ok | ok |
+| solidity | ok | ok | ok |
 | sourcepawn | ok | ok | ok |
 | spade | ok | NOT OFFERED | ok |
-| squirrel | ok | PARSE ERROR | ok |
+| squirrel | ok | ok | ok |
 | starlark | ok | ok | ok |
 | sway | ok | ok | ok |
 | swift | ok | PARSE ERROR | ok |
-| systemtap | ok | PARSE ERROR | ok |
+| systemtap | ok | ok | ok |
 | systemverilog | MISSING (one more box with the same code) | NOT OFFERED | MISSING (one box fewer) |
 | tact | ok | ok | ok |
 | tcl | ok | NOT OFFERED | ok |
@@ -144,12 +144,12 @@ Languages: 138.
 | unison | ok | NOT OFFERED | MISSING (one box fewer) |
 | v | ok | ok | ok |
 | vhdl | ok | NOT OFFERED | ok |
-| vim | ok | PARSE ERROR | ok |
+| vim | ok | ok | ok |
 | wast | PARSE ERROR | NOT OFFERED | ok |
 | wat | PARSE ERROR | NOT OFFERED | ok |
 | wesl | ok | ok | ok |
 | wgsl-bevy | ok | NOT OFFERED | ok |
 | wgsl | ok | NOT OFFERED | ok |
-| zig | ok | PARSE ERROR | ok |
+| zig | ok | ok | ok |
 | zsh | ok | ok | ok |
-| **ok / other** | 123 / 15 | 72 / 66 | 103 / 35 |
+| **ok / other** | 123 / 15 | 86 / 52 | 103 / 35 |

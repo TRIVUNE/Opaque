@@ -347,6 +347,17 @@ suite('Opaque - Graph edit', () => {
 		assert.deepStrictEqual(statement, 'sum = List.walk(input, 0, |acc, s| acc + s * gain)');
 	});
 
+	test('adds an argument inside the brackets of a Roc call, which has no argument list node', async () => {
+		const source = 'mix = |input, gain|\n    y = scale(input)\n    y\n';
+		const language = await loadLanguage(wasmDirs, 'roc');
+		const table = tableFor('roc', language);
+		const box = readGraph(source, language, table, 0)?.boxes.find(candidate => candidate.label.startsWith('scale'));
+		assert.ok(box);
+		const edits = withTree(source, language, root => addArgument(root, table, box, 'gain'));
+
+		assert.deepStrictEqual(applyEdits(source, edits ?? []), 'mix = |input, gain|\n    y = scale(input, gain)\n    y\n');
+	});
+
 	test('adds a link before a body that shares the line of the last link', async () => {
 		const source = 'let mix x =\n  let y = x * 2 in y + 1\n';
 		assert.deepStrictEqual(await typeAfterBinding(source, 'ocaml', 0, 'z = y'), 'let mix x =\n  let y = x * 2 in let z = y in y + 1\n');

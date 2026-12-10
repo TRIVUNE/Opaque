@@ -31,8 +31,16 @@ export function addArgument(root: TreeSitter.Node, table: LanguageTable, box: Bo
 	if (!call) {
 		return undefined;
 	}
-	const list = argumentList(call, table);
 	const callee = callCallee(call, table);
+	// Arguments between the call's own brackets after the callee, with no list node around them (Roc's `f(a, b)`; not a Lisp's `(f a b)`).
+	const close = call.lastChild;
+	const open = call.children.find(child => child !== null && !child.isNamed && child.text === '(');
+	const head = call.firstNamedChild;
+	if (!call.childForFieldName('arguments') && head && open && open.startIndex >= head.endIndex && close && !close.isNamed && close.text === ')') {
+		const hasArguments = call.namedChildCount > 1;
+		return [{ start: close.startIndex, end: close.startIndex, text: `${hasArguments ? ', ' : ''}${name}` }];
+	}
+	const list = argumentList(call, table);
 	if (!list) {
 		return callee ? [{ start: callee.endIndex, end: callee.endIndex, text: ` ${name}` }] : [];
 	}
