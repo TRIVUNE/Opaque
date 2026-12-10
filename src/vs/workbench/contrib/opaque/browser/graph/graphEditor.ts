@@ -4,13 +4,14 @@
 
 import './media/graphEditor.css';
 import type { Node as TreeNode } from '@vscode/tree-sitter-wasm';
-import { $, addDisposableListener, append, Dimension, EventType, getWindow, reset, scheduleAtNextAnimationFrame, size } from '../../../../../base/browser/dom.js';
+import { $, addDisposableListener, append, Dimension, EventType, getWindow, isSVGElement, reset, scheduleAtNextAnimationFrame, size } from '../../../../../base/browser/dom.js';
 import { IAction, Separator, toAction } from '../../../../../base/common/actions.js';
 import { RunOnceScheduler } from '../../../../../base/common/async.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { Codicon } from '../../../../../base/common/codicons.js';
 import { DisposableMap, DisposableStore, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { ResourceMap } from '../../../../../base/common/map.js';
+import { clamp } from '../../../../../base/common/numbers.js';
 import { basename, isEqual } from '../../../../../base/common/resources.js';
 import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { ICodeEditor } from '../../../../../editor/browser/editorBrowser.js';
@@ -26,6 +27,7 @@ import { ILanguageFeaturesService } from '../../../../../editor/common/services/
 import { IResolvedTextEditorModel, ITextModelService } from '../../../../../editor/common/services/resolverService.js';
 import { getDefinitionsAtPosition } from '../../../../../editor/contrib/gotoSymbol/browser/goToSymbol.js';
 import { localize } from '../../../../../nls.js';
+import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { IContextMenuService } from '../../../../../platform/contextview/browser/contextView.js';
 import { IEditorOptions, ITextEditorOptions, ITextEditorSelection } from '../../../../../platform/editor/common/editor.js';
@@ -130,6 +132,12 @@ const PAN_FRICTION = 0.95;
 const PAN_FRAME = 16;
 /** The momentum ends under this speed, in pixels per millisecond. */
 const PAN_MIN_SPEED = 0.05;
+/** The smallest and the largest zoom of the drawing. */
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 2;
+/** One step of a zoom button or key, and of one wheel notch (a deltaY of 100): the zoom grows or shrinks by this factor. */
+const ZOOM_STEP = 1.1;
+const WHEEL_NOTCH = 100;
 
 /** A pointer position at a time, kept to measure the speed of a pan. */
 interface PanSample {
@@ -160,6 +168,12 @@ export class GraphEditor extends EditorPane {
 	private _root: HTMLElement | undefined;
 	private _title: HTMLElement | undefined;
 	private _graph: HTMLElement | undefined;
+	/** Shows the zoom as a percent. */
+	private _zoomLevel: HTMLElement | undefined;
+	/** The zoom of the drawing, from `MIN_ZOOM` to `MAX_ZOOM`. */
+	private _zoom = 1;
+	/** The size of the drawing at zoom 1. */
+	private _drawingSize: { width: number; height: number } | undefined;
 
 	/** The offset whose function is shown, per file. */
 	private readonly _offsets = new ResourceMap<number>();
@@ -204,6 +218,7 @@ export class GraphEditor extends EditorPane {
 		@IInstantiationService private readonly _instantiationService: IInstantiationService,
 		@IHoverService private readonly _hoverService: IHoverService,
 		@IContextMenuService private readonly _contextMenuService: IContextMenuService,
+		@ICommandService private readonly _commandService: ICommandService,
 	) {
 		super(GraphEditor.ID, group, telemetryService, themeService, _storageService);
 	}
@@ -213,11 +228,9 @@ export class GraphEditor extends EditorPane {
 		root.tabIndex = 0;
 		const titleRow = append(root, $('.title-row'));
 		const title = this._title = append(titleRow, $('.title'));
-		const tidyLabel = localize('opaqueGraph.tidyHover', "Tidy: Sort Boxes and Untangle Cords");
-		const tidyButton = append(titleRow, $('button.tidy', { 'aria-label': tidyLabel }));
-		append(tidyButton, $('span' + ThemeIcon.asCSSSelector(Codicon.layout)));
-		this._register(this._hoverService.setupDelayedHover(tidyButton, { content: tidyLabel }));
-		this._register(addDisposableListener(tidyButton, EventType.CLICK, () => this.tidy()));
+		this._addButton(titleRow, 'show-code', localize('opaqueGraph.showCode', "Show Code"), Codicon.code, () => void this._commandService.executeCommand('opaqueGraph.toggle'));
+		this._addButton(titleRow, 'tidy', localize('opaqueGraph.tidyHover', "Tidy: Sort Boxes and Untangle Cords"), Codicon.layout, () => this.tidy());
+		this._createZoomControls(root);
 		const graph = this._graph = append(root, $('.graph'));
 
 		this._register(addDisposableListener(title, EventType.CLICK, event => {
@@ -233,12 +246,110 @@ export class GraphEditor extends EditorPane {
 		}));
 		// Any new press or wheel turn stops the momentum of a pan.
 		this._register(addDisposableListener(root, EventType.POINTER_DOWN, () => this._panStore.clear(), true));
-		this._register(addDisposableListener(root, EventType.WHEEL, () => this._panStore.clear(), { passive: true }));
+		this._register(addDisposableListener(root, EventType.WHEEL, event => {
+			this._panStore.clear();
+			this._onWheel(event);
+		}, { passive: false }));
 		this._register(addDisposableListener(graph, EventType.POINTER_DOWN, event => this._onPointerDown(event)));
 		this._register(addDisposableListener(graph, EventType.CLICK, event => this._onClick(event)));
 		this._register(addDisposableListener(root, EventType.DBLCLICK, event => this._onDoubleClick(event)));
 		this._register(addDisposableListener(graph, EventType.CONTEXT_MENU, event => this._onContextMenu(event)));
 		this._register(addDisposableListener(root, EventType.KEY_DOWN, event => this._onKeyDown(event)));
+	}
+
+	/** Adds a 22 px icon button to `parent`, with a delayed hover; `className` is its class. Without an icon it holds text. */
+	private _addButton(parent: HTMLElement, className: string, label: string, icon: ThemeIcon | undefined, run: () => void): HTMLButtonElement {
+		const button = append(parent, $<HTMLButtonElement>(`button.${className}`, { 'aria-label': label }));
+		if (icon) {
+			append(button, $('span' + ThemeIcon.asCSSSelector(icon)));
+		}
+		this._register(this._hoverService.setupDelayedHover(button, { content: label }));
+		this._register(addDisposableListener(button, EventType.CLICK, run));
+		return button;
+	}
+
+	/** Adds the card with Zoom Out, the zoom level, Zoom In and Fit, floating in the bottom-right corner of the pane. */
+	private _createZoomControls(root: HTMLElement): void {
+		const anchor = append(root, $('.zoom-anchor'));
+		const card = append(anchor, $('.zoom-controls'));
+		this._addButton(card, 'zoom-button', localize('opaqueGraph.zoomOut', "Zoom Out"), Codicon.zoomOut, () => this._zoomTo(this._zoom / ZOOM_STEP));
+		this._zoomLevel = this._addButton(card, 'zoom-percent', localize('opaqueGraph.zoomReset', "Reset Zoom"), undefined, () => this._zoomTo(1));
+		this._addButton(card, 'zoom-button', localize('opaqueGraph.zoomIn', "Zoom In"), Codicon.zoomIn, () => this._zoomTo(this._zoom * ZOOM_STEP));
+		this._addButton(card, 'zoom-button', localize('opaqueGraph.zoomFit', "Fit"), Codicon.screenFull, () => this._fit());
+		// A click leaves the focus on the button; the keys of the graph need it back on the pane.
+		this._register(addDisposableListener(card, EventType.CLICK, () => root.focus()));
+		this._applyZoom();
+	}
+
+	/** Ctrl+wheel (Cmd on macOS) zooms around the pointer; a plain wheel scrolls. A wheel turn over a code box is left to it. */
+	private _onWheel(event: WheelEvent): void {
+		const isInCodeBox = event.target instanceof Element && event.target.closest('.new-box');
+		if (!(event.ctrlKey || event.metaKey) || isInCodeBox) {
+			return;
+		}
+		event.preventDefault();
+		// A notch is one step; the small deltas of a trackpad pinch give small steps.
+		const notches = Math.min(1, Math.abs(event.deltaY) / WHEEL_NOTCH);
+		this._zoomTo(this._zoom * ZOOM_STEP ** (-Math.sign(event.deltaY) * notches), { x: event.clientX, y: event.clientY });
+	}
+
+	/** Sets the zoom (within its limits) and keeps the drawing point under `anchor` (client coordinates; the middle of the pane by default) where it is. */
+	private _zoomTo(zoom: number, anchor?: { x: number; y: number }): void {
+		const next = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+		const root = this._root;
+		const svg = this._drawing();
+		if (next === this._zoom) {
+			return;
+		}
+		if (!root || !svg) {
+			this._zoom = next;
+			this._applyZoom();
+			return;
+		}
+		const rootBox = root.getBoundingClientRect();
+		const at = anchor ?? { x: rootBox.left + root.clientWidth / 2, y: rootBox.top + root.clientHeight / 2 };
+		const before = svg.getBoundingClientRect();
+		const drawingPoint = { x: (at.x - before.left) / this._zoom, y: (at.y - before.top) / this._zoom };
+		this._zoom = next;
+		this._applyZoom();
+		const after = svg.getBoundingClientRect();
+		root.scrollLeft += after.left + drawingPoint.x * next - at.x;
+		root.scrollTop += after.top + drawingPoint.y * next - at.y;
+	}
+
+	/** The drawing: the first child of the graph; a code box is added after it. */
+	private _drawing(): SVGElement | undefined {
+		const drawing = this._graph?.firstElementChild;
+		return drawing && isSVGElement(drawing) ? drawing : undefined;
+	}
+
+	/** Zooms so the whole drawing shows in the visible area (never above 100 %), and scrolls to its top-left. */
+	private _fit(): void {
+		const root = this._root;
+		const graph = this._graph;
+		const size = this._drawingSize;
+		if (!root || !graph || !size) {
+			return;
+		}
+		const graphTop = graph.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+		this._zoomTo(Math.min(1, root.clientWidth / size.width, (root.clientHeight - graphTop) / size.height));
+		root.scrollLeft = 0;
+		root.scrollTop = 0;
+	}
+
+	/** Scales the drawing to the zoom: the browser draws the `viewBox` at the larger size, so pointer conversions stay right. Also shows the zoom level. */
+	private _applyZoom(): void {
+		if (this._zoomLevel) {
+			this._zoomLevel.textContent = localize('opaqueGraph.zoomPercent', "{0} %", Math.round(this._zoom * 100));
+		}
+		const svg = this._drawing();
+		const size = this._drawingSize;
+		if (!svg || !size) {
+			return;
+		}
+		svg.setAttribute('viewBox', `0 0 ${size.width} ${size.height}`);
+		svg.setAttribute('width', String(size.width * this._zoom));
+		svg.setAttribute('height', String(size.height * this._zoom));
 	}
 
 	override async setInput(input: GraphEditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {
@@ -247,6 +358,8 @@ export class GraphEditor extends EditorPane {
 		this._textModel = undefined;
 		this._state = undefined;
 		this._selection = undefined;
+		this._zoom = 1;
+		this._applyZoom();
 
 		const reference = await this._textModelService.createModelReference(input.resource);
 		if (token.isCancellationRequested || this.input !== input) {
@@ -299,6 +412,9 @@ export class GraphEditor extends EditorPane {
 		this._state = undefined;
 		this._selection = undefined;
 		this._drawn = undefined;
+		this._drawingSize = undefined;
+		this._zoom = 1;
+		this._applyZoom();
 		this._reads++;
 		if (this._title && this._graph) {
 			reset(this._title);
@@ -408,12 +524,14 @@ export class GraphEditor extends EditorPane {
 		if (!shown || !this._title || !this._graph) {
 			return;
 		}
-		const tree = renderTree(shown.graph, this._layoutShownGraph(shown.graph, shown.names));
+		const layout = this._layoutShownGraph(shown.graph, shown.names);
+		const tree = renderTree(shown.graph, layout);
 		const drawn = JSON.stringify([shown.names, tree]);
 		if (drawn === this._drawn) {
 			return;
 		}
 		this._drawn = drawn;
+		this._drawingSize = { width: layout.width, height: layout.height };
 		if (!this._boxDrag) {
 			this._cancelDrag();
 		}
@@ -433,6 +551,7 @@ export class GraphEditor extends EditorPane {
 		} else {
 			reset(this._graph, svgElement(tree));
 		}
+		this._applyZoom();
 		this._paintSelection();
 	}
 
@@ -886,7 +1005,7 @@ export class GraphEditor extends EditorPane {
 
 	private _onDoubleClick(event: MouseEvent): void {
 		const target = event.target;
-		if (!(target instanceof Element) || target.closest('circle[data-side], path.cord, .new-box, .title')) {
+		if (!(target instanceof Element) || target.closest('circle[data-side], path.cord, .new-box, .title, .zoom-controls')) {
 			return;
 		}
 		const box = target.closest('g.box');
@@ -915,6 +1034,21 @@ export class GraphEditor extends EditorPane {
 		if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && isRootFocused && this._selection?.kind === 'box') {
 			event.preventDefault();
 			void this._open(this._selection.id, event.altKey);
+			return;
+		}
+		if (isPlainKey && (key === '=' || key === '+')) {
+			event.preventDefault();
+			this._zoomTo(this._zoom * ZOOM_STEP);
+			return;
+		}
+		if (isPlainKey && key === '-') {
+			event.preventDefault();
+			this._zoomTo(this._zoom / ZOOM_STEP);
+			return;
+		}
+		if (isPlainKey && key === '0') {
+			event.preventDefault();
+			this._fit();
 			return;
 		}
 		if (isPlainKey && key === 'n') {
@@ -1175,8 +1309,9 @@ export class GraphEditor extends EditorPane {
 		const container = append(this._graph, $('.new-box'));
 		container.style.width = `${options.width}px`;
 		if (options.origin) {
-			container.style.left = `${options.origin.x}px`;
-			container.style.top = `${options.origin.y}px`;
+			// The origin is in drawing coordinates; the box itself stays at real size.
+			container.style.left = `${options.origin.x * this._zoom}px`;
+			container.style.top = `${options.origin.y * this._zoom}px`;
 		}
 
 		const editor = this._instantiationService.createInstance(CodeEditorWidget, container, newBoxEditorOptions(this._configurationService), { isSimpleWidget: false });
@@ -1320,13 +1455,13 @@ export class GraphEditor extends EditorPane {
 		return shown && this._layoutShownGraph(shown.graph, shown.names).places.get(id);
 	}
 
-	/** Plays the CSS animation `animation` on the drawing, growing from the centre of `place` (a box's place in the graph the drawing replaced). */
+	/** Plays the CSS animation `animation` on the drawing, growing from the centre of `place` (a box's place in the graph the drawing replaced, at zoom 1). */
 	private _animateDrawing(animation: 'opx-graph-open' | 'opx-graph-close', place: Place | undefined): void {
 		const svg = this._graph?.querySelector('svg');
 		if (!svg || !place) {
 			return;
 		}
-		svg.style.transformOrigin = `${place.x + place.width / 2}px ${place.y + place.height / 2}px`;
+		svg.style.transformOrigin = `${(place.x + place.width / 2) * this._zoom}px ${(place.y + place.height / 2) * this._zoom}px`;
 		svg.classList.add(animation);
 		this._animationEnd.value = addDisposableListener(svg, EventType.ANIMATION_END, () => {
 			svg.classList.remove(animation);

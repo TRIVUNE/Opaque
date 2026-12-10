@@ -25,14 +25,16 @@
 	min-width: 0;
 }
 
-.opaque-graph-editor .tidy {
+.opaque-graph-editor .tidy,
+.opaque-graph-editor .show-code,
+.opaque-graph-editor .zoom-button,
+.opaque-graph-editor .zoom-percent {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	flex: none;
 	width: 22px;
 	height: 22px;
-	margin-right: 12px;
 	padding: 0;
 	border: none;
 	border-radius: 4px;
@@ -41,13 +43,62 @@
 	cursor: pointer;
 }
 
-.opaque-graph-editor .tidy:hover {
+.opaque-graph-editor .tidy {
+	margin-right: 12px;
+}
+
+.opaque-graph-editor .show-code {
+	margin-right: 4px;
+}
+
+.opaque-graph-editor .tidy:hover,
+.opaque-graph-editor .show-code:hover,
+.opaque-graph-editor .zoom-button:hover,
+.opaque-graph-editor .zoom-percent:hover {
 	background-color: var(--vscode-toolbar-hoverBackground);
 }
 
-.opaque-graph-editor .tidy:focus-visible {
+.opaque-graph-editor .tidy:focus-visible,
+.opaque-graph-editor .show-code:focus-visible,
+.opaque-graph-editor .zoom-button:focus-visible,
+.opaque-graph-editor .zoom-percent:focus-visible {
 	outline: 1px solid var(--vscode-focusBorder);
 	outline-offset: -1px;
+}
+
+/*
+ * The zoom controls stay in the bottom-right corner of the visible area while the pane scrolls. The anchor has no size and
+ * sticks at the corner (a percent offset of a sticky box is of the scrollport); the card hangs left of and above it.
+ */
+.opaque-graph-editor .zoom-anchor {
+	position: sticky;
+	top: calc(100% - 12px);
+	left: calc(100% - 12px);
+	width: 0;
+	height: 0;
+	z-index: 2;
+}
+
+.opaque-graph-editor .zoom-controls {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 2px;
+	border: 1px solid color-mix(in srgb, var(--vscode-editor-foreground) 8%, transparent);
+	border-radius: 6px;
+	background-color: var(--vscode-editorWidget-background);
+}
+
+.opaque-graph-editor .zoom-percent {
+	width: auto;
+	min-width: 44px;
+	padding: 0 4px;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: var(--vscode-foreground);
 }
 
 .opaque-graph-editor .crumb {
