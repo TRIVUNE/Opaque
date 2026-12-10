@@ -1,5 +1,5 @@
 // Journey: four PowerShell terminals in a 2 by 2 grid, from the opaque-terminal extension (Step 4.b): a full-window
-// terminal, split right, split down, then split down in the first. Needs extensions/opaque-terminal/dist (see SKILL.md).
+// terminal, split right, split down, then split down in the first. Needs extensions/opaque-terminal/dist (pnpm run build-fast).
 import type { Page } from 'playwright';
 import { runJourney, dismissFirstRun, runCommand, shot, check } from '../scripts/opx.ts';
 

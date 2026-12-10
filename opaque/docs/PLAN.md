@@ -284,7 +284,7 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 ### Step 4.b: terminal (user, 2026-12-08)
 - [x] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's behaviour and a look at its binary's strings (user); nothing copied. Terminals open as editor tabs; Ctrl+Alt+T full window; Ctrl+Shift+D / Ctrl+Shift+E split; layouts in `.opaque/terminals.json`; send text to all terminals; long-command alerts. *Check:* by hand in the dev build (2026-12-08: full window and restore, both splits, a 3-pane layout with `cwd` and commands, send to 6 terminals).
   - 2026-12-10: journey `terminals` opens four PowerShell terminals in a 2 by 2 grid (Warp's split panes). VS Code's extension build does not list `opaque-terminal`, so a fresh checkout has no `dist/` until `node extensions/opaque-terminal/esbuild.mts` runs.
-- [ ] Build `opaque-terminal` with the other built-in extensions, so a fresh checkout and a release include it. Needs one line in `build/gulpfile.extensions.ts` (an upstream file, D16) or another hook: ask the user.
+- [x] Build `opaque-terminal` with the other built-in extensions, so a fresh checkout and a release include it. Done 2026-12-11 (user allowed one upstream line): `build/lib/extensions.ts` lists its `esbuild.mts` with the extensions' esbuilt media, so `build-fast` and `compile-extension-media` write `dist/`; a release already bundles every extension that has an `esbuild.mts`.
 
 ### Step 6: later
 - [ ] Hand-placed box positions in a hidden file (D12).
