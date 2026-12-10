@@ -20,6 +20,8 @@ async function menuAt(page: Page, x: number, y: number): Promise<string[]> {
 	await page.mouse.click(x, y, { button: 'right' });
 	const items = page.locator('.context-view .monaco-menu .action-item:not(.disabled) .action-label:visible');
 	await items.first().waitFor();
+	// VS Code's menu ignores clicks in its first 100 ms (menu.ts, against accidental clicks); a user is never faster.
+	await page.waitForTimeout(150);
 	return (await items.allTextContents()).map(label => label.trim()).filter(label => label.length > 0);
 }
 

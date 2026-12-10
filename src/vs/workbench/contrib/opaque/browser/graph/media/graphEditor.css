@@ -58,41 +58,52 @@
 	text-decoration: underline;
 }
 
+/* Cursor's look: every colour is the text colour at a fixed alpha, and only the selection takes the accent. */
 .opaque-graph-editor .box-rect {
-	fill: var(--vscode-editorWidget-background);
-	stroke: var(--vscode-editorWidget-border);
-	rx: 4;
-	ry: 4;
+	fill: color-mix(in srgb, var(--vscode-editor-foreground) 6%, transparent);
+	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 8%, transparent);
+	stroke-width: 1;
+	rx: 6;
+	ry: 6;
 }
 
 .opaque-graph-editor g.box {
 	cursor: grab;
 }
 
+.opaque-graph-editor g.box:hover .box-rect:where(:not(.control, .function)) {
+	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 20%, transparent);
+}
+
 .opaque-graph-editor.dragging-box,
-.opaque-graph-editor.dragging-box g.box {
+.opaque-graph-editor.dragging-box g.box,
+.opaque-graph-editor.panning {
 	cursor: grabbing;
 }
 
 .opaque-graph-editor .box-rect.control {
-	stroke: var(--vscode-charts-purple);
+	stroke: color-mix(in srgb, var(--vscode-charts-purple) 56%, transparent);
 	stroke-dasharray: 6 3;
 }
 
 .opaque-graph-editor .box-rect.function {
-	stroke: var(--vscode-charts-green);
+	stroke: color-mix(in srgb, var(--vscode-charts-green) 56%, transparent);
 }
 
 .opaque-graph-editor .cord {
 	fill: none;
-	stroke: var(--vscode-charts-blue);
-	stroke-width: 1.5;
+	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 36%, transparent);
+	stroke-width: 1.25;
 	cursor: pointer;
 }
 
+.opaque-graph-editor .cord-hit:hover + .cord:not(.selected) {
+	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);
+}
+
 .opaque-graph-editor .cord.selected {
-	stroke: var(--vscode-focusBorder);
-	stroke-width: 3;
+	stroke: var(--vscode-charts-blue);
+	stroke-width: 2;
 }
 
 .opaque-graph-editor .cord-hit {
@@ -104,27 +115,28 @@
 
 .opaque-graph-editor .draft {
 	fill: none;
-	stroke: var(--vscode-charts-blue);
-	stroke-width: 1.5;
+	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 36%, transparent);
+	stroke-width: 1.25;
 	stroke-dasharray: 4 3;
 	pointer-events: none;
 }
 
-.opaque-graph-editor .box.selected .box-rect {
-	stroke: var(--vscode-focusBorder);
-	stroke-width: 2;
+/* g.box, not .box: it must outrank the hover rule above. */
+.opaque-graph-editor g.box.selected .box-rect {
+	stroke: var(--vscode-charts-blue);
+	stroke-width: 1.5;
 }
 
 .opaque-graph-editor .inlet,
 .opaque-graph-editor .outlet {
-	fill: var(--vscode-charts-blue);
+	fill: color-mix(in srgb, var(--vscode-editor-foreground) 52%, transparent);
 	cursor: crosshair;
 }
 
 .opaque-graph-editor .outlet.unnamed {
 	/* Transparent, not none: an SVG shape with no fill takes the pointer only on its outline. */
 	fill: transparent;
-	stroke: var(--vscode-charts-blue);
+	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 52%, transparent);
 	stroke-width: 1.5;
 }
 
@@ -136,7 +148,7 @@
 
 .opaque-graph-editor .port,
 .opaque-graph-editor .order {
-	fill: var(--vscode-descriptionForeground);
+	fill: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);
 	font-size: 10px;
 }
 
@@ -152,9 +164,47 @@
 .opaque-graph-editor .new-box {
 	position: absolute;
 	min-height: 24px;
-	border: 1px solid var(--vscode-focusBorder);
-	border-radius: 4px;
+	border: 1px solid var(--vscode-charts-blue);
+	border-radius: 6px;
 	background-color: var(--vscode-editor-background);
+	box-shadow: var(--vscode-shadow-lg);
 	overflow: hidden;
 	z-index: 1;
+	transform-origin: top left;
+	animation: opx-graph-grow 120ms cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+
+/* Opening a box, going back and a new code box start from where the box sits (the pane sets transform-origin). */
+.opaque-graph-editor svg.opx-graph-open {
+	animation: opx-graph-open 150ms cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+
+.opaque-graph-editor svg.opx-graph-close {
+	animation: opx-graph-close 150ms cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+
+@keyframes opx-graph-open {
+	from { opacity: 0; transform: scale(0.92); }
+	to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes opx-graph-close {
+	from { opacity: 0; transform: scale(1.04); }
+	to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes opx-graph-grow {
+	from { opacity: 0; transform: scale(0.96); }
+	to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes opx-graph-fade {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+.monaco-reduce-motion .opaque-graph-editor svg.opx-graph-open,
+.monaco-reduce-motion .opaque-graph-editor svg.opx-graph-close,
+.monaco-reduce-motion .opaque-graph-editor .new-box {
+	animation-name: opx-graph-fade;
 }

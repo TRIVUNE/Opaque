@@ -231,13 +231,14 @@ Units:
   - UI3d done 2026-12-10: `controls.css`, `settings.css` (sections 2.12, 2.13); no scrollbar file (every row without a theme key equals VS Code's). Dropped: the 5px action-label radius (it would reach every action bar).
 - [x] UI4. Motion for pop-ups, and reduced motion. *Check:* by hand with reduced motion on and off.
   - Done 2026-12-10: Cursor's workbench is nearly still (`CURSOR_STUDY.md` section 1), so `look/motion.css` removes motion instead of adding it: the command palette opens at once and fades out in 80 ms (VS Code removes it on a 150 ms timer). The other pop-up timings already equal Cursor's (hover 100 ms, toast 300 ms, find widget 200 ms). Menus keep VS Code's open motion: `menu.ts` and `contextview.ts` inject it, partly in a shadow root, out of a stylesheet's reach. Reduced motion needs nothing: every rule needs `.monaco-enable-motion`. Journey `look` checks that the palette has no open animation.
-- [ ] UI5. The graph view in the same look:
+- [x] UI5. The graph view in the same look:
   - Boxes are Cursor cards: a faint fill, a 1 px border at 8 %, a 6 px radius.
   - Cords are thin and grey; the accent colour marks only the selection.
   - A dragged box follows the pointer 1:1 from the point where it was grabbed.
   - Panning keeps its momentum.
   - A box opens and closes from where it sits, and a new code box grows out of its place.
   - *Check:* by hand; a screenshot.
+  - Done 2026-12-10: `graphEditor.css` draws boxes as `color-mix` cards (6 % fill, 8 % stroke, radius 6) and cords at 36 % grey, the accent only on the selection; a box opens, closes and grows from its place (no motion under reduced motion). `graphEditor.ts` pans 1:1 and glides on after a flick (friction 0.95 per 16 ms); a press, a wheel or a cancelled pointer stops the glide. New journey `pan` checks the look, the 1:1 pan, the glide and the click that clears the selection; `drag-box`, `open-graph`, `code-box` and `context-menu` still pass. `context-menu` now waits 150 ms after a menu opens: VS Code's menu ignores clicks in its first 100 ms.
 - [ ] UI6. Graph pane controls, from Warp's blueprint (D29): zoom out, zoom in and fit in a corner; a graph/code switch button in the pane; `if` and loop bodies drawn inside their box as group boxes, so they read without opening. *Check:* by hand; unit tests for the group box layout.
 - [ ] UI7. Later: an OPX light theme after Cursor Light; an outline side panel listing every box.
 

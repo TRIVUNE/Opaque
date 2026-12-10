@@ -4,7 +4,7 @@
 
 import './media/graphEditor.css';
 import type { Node as TreeNode } from '@vscode/tree-sitter-wasm';
-import { $, addDisposableListener, append, Dimension, EventType, getWindow, reset, size } from '../../../../../base/browser/dom.js';
+import { $, addDisposableListener, append, Dimension, EventType, getWindow, reset, scheduleAtNextAnimationFrame, size } from '../../../../../base/browser/dom.js';
 import { IAction, Separator, toAction } from '../../../../../base/common/actions.js';
 import { RunOnceScheduler } from '../../../../../base/common/async.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
@@ -45,7 +45,7 @@ import { assignmentForm, freeValueName } from '../../common/graph/assignments.js
 import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
-import { layoutGraph, Layout } from '../../common/graph/layout.js';
+import { layoutGraph, Layout, Place } from '../../common/graph/layout.js';
 import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
 import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
 import { collectIdentifiers } from '../../common/graph/reader/tree.js';
@@ -121,6 +121,34 @@ const NEW_BOX_WIDTH = 320;
 const NEW_BOX_GAP_BELOW = 20;
 /** Smallest height of the new-box editor. */
 const NEW_BOX_MIN_HEIGHT = 24;
+/** Pointer movement in pixels under which a press on the empty canvas is a click, not a pan. */
+const PAN_THRESHOLD = 3;
+/** The pointer moves of this many milliseconds before the release give the speed the canvas keeps scrolling at. */
+const PAN_VELOCITY_WINDOW = 100;
+/** Share of the speed kept after each frame of this many milliseconds. */
+const PAN_FRICTION = 0.95;
+const PAN_FRAME = 16;
+/** The momentum ends under this speed, in pixels per millisecond. */
+const PAN_MIN_SPEED = 0.05;
+
+/** A pointer position at a time, kept to measure the speed of a pan. */
+interface PanSample {
+	time: number;
+	x: number;
+	y: number;
+}
+
+/** The pointer speed over the samples within `PAN_VELOCITY_WINDOW` of `now`, in pixels per millisecond. */
+function panVelocity(samples: readonly PanSample[], now: number): { x: number; y: number } {
+	const recent = samples.filter(sample => now - sample.time <= PAN_VELOCITY_WINDOW);
+	const first = recent[0];
+	const last = recent.at(-1);
+	if (!first || !last || last.time === first.time) {
+		return { x: 0, y: 0 };
+	}
+	const elapsed = last.time - first.time;
+	return { x: (last.x - first.x) / elapsed, y: (last.y - first.y) / elapsed };
+}
 
 /**
  * Editor pane that shows the function at the cursor as boxes joined by cords. Each gesture is one text edit.
@@ -153,6 +181,10 @@ export class GraphEditor extends EditorPane {
 
 	private readonly _inputDisposables = this._register(new DisposableStore());
 	private readonly _dragListeners = this._register(new MutableDisposable<DisposableStore>());
+	/** The pointer listeners of a pan, then its momentum frames. */
+	private readonly _panStore = this._register(new MutableDisposable<DisposableStore>());
+	/** Removes the animation class from the drawing when its animation ends. */
+	private readonly _animationEnd = this._register(new MutableDisposable());
 	private readonly _readScheduler = this._register(new RunOnceScheduler(() => this._read(), READ_DELAY));
 
 	constructor(
@@ -191,10 +223,17 @@ export class GraphEditor extends EditorPane {
 		this._register(addDisposableListener(title, EventType.CLICK, event => {
 			const crumb = event.target instanceof Element ? event.target.closest('[data-depth]') : null;
 			if (crumb && this._state) {
-				this._state.path = this._state.path.slice(0, Number(crumb.getAttribute('data-depth')));
+				const depth = Number(crumb.getAttribute('data-depth'));
+				const closedId = this._state.path[depth];
+				this._state.path = this._state.path.slice(0, depth);
+				const place = closedId === undefined ? undefined : this._placeOfBox(closedId);
 				this._draw();
+				this._animateDrawing('opx-graph-close', place);
 			}
 		}));
+		// Any new press or wheel turn stops the momentum of a pan.
+		this._register(addDisposableListener(root, EventType.POINTER_DOWN, () => this._panStore.clear(), true));
+		this._register(addDisposableListener(root, EventType.WHEEL, () => this._panStore.clear(), { passive: true }));
 		this._register(addDisposableListener(graph, EventType.POINTER_DOWN, event => this._onPointerDown(event)));
 		this._register(addDisposableListener(graph, EventType.CLICK, event => this._onClick(event)));
 		this._register(addDisposableListener(root, EventType.DBLCLICK, event => this._onDoubleClick(event)));
@@ -252,6 +291,8 @@ export class GraphEditor extends EditorPane {
 		this._inputDisposables.clear();
 		this._readScheduler.cancel();
 		this._cancelDrag();
+		this._panStore.clear();
+		this._animationEnd.clear();
 		this._newBox.clear();
 		this._newBoxPlace = undefined;
 		this._textModel = undefined;
@@ -515,6 +556,14 @@ export class GraphEditor extends EditorPane {
 			this._onDragMove(event);
 			return;
 		}
+		const root = this._root;
+		if (root && !boxElement && !target?.closest('[data-from], .new-box')) {
+			// Empty canvas: a drag pans it; a press that does not move stays a click or a double-click.
+			event.preventDefault();
+			root.focus();
+			this._startPan(root, event);
+			return;
+		}
 		// An inlet is a drop target, not a handle.
 		if (!boxElement || target?.closest('circle[data-side]')) {
 			return;
@@ -549,6 +598,81 @@ export class GraphEditor extends EditorPane {
 		listeners.add(addDisposableListener(targetWindow, EventType.POINTER_MOVE, (moveEvent: PointerEvent) => this._onBoxDragMove(moveEvent)));
 		listeners.add(addDisposableListener(targetWindow, EventType.POINTER_UP, (upEvent: PointerEvent) => this._onBoxDragEnd(upEvent)));
 		this._dragListeners.value = listeners;
+	}
+
+	/** Starts a pan: the pane scrolls with the pointer, and keeps scrolling after the release unless motion is reduced. */
+	private _startPan(root: HTMLElement, event: PointerEvent): void {
+		const targetWindow = getWindow(root);
+		const store = new DisposableStore();
+		this._panStore.value = store;
+		const origin = { x: event.clientX, y: event.clientY, left: root.scrollLeft, top: root.scrollTop };
+		const samples: PanSample[] = [{ time: event.timeStamp, x: origin.x, y: origin.y }];
+		let moved = false;
+		store.add(toDisposable(() => root.classList.remove('panning')));
+		store.add(addDisposableListener(targetWindow, EventType.POINTER_MOVE, (moveEvent: PointerEvent) => {
+			const dx = moveEvent.clientX - origin.x;
+			const dy = moveEvent.clientY - origin.y;
+			if (!moved && Math.hypot(dx, dy) < PAN_THRESHOLD) {
+				return;
+			}
+			moved = true;
+			root.classList.add('panning');
+			root.scrollLeft = origin.left - dx;
+			root.scrollTop = origin.top - dy;
+			samples.push({ time: moveEvent.timeStamp, x: moveEvent.clientX, y: moveEvent.clientY });
+			while (moveEvent.timeStamp - samples[0].time > PAN_VELOCITY_WINDOW) {
+				samples.shift();
+			}
+		}));
+		// A cancelled pointer (the system took it) ends the pan without momentum.
+		store.add(addDisposableListener(targetWindow, 'pointercancel', () => store.clear()));
+		store.add(addDisposableListener(targetWindow, EventType.POINTER_UP, (upEvent: PointerEvent) => {
+			store.clear();
+			if (!moved) {
+				return;
+			}
+			// The click that follows a pan must not clear the selection.
+			this._suppressClick = true;
+			const pointer = panVelocity(samples, upEvent.timeStamp);
+			const velocity = { x: -pointer.x, y: -pointer.y };
+			if (!root.closest('.monaco-reduce-motion') && Math.hypot(velocity.x, velocity.y) >= PAN_MIN_SPEED) {
+				this._glide(store, root, velocity);
+			}
+		}));
+	}
+
+	/** Keeps scrolling `root` at `velocity` (pixels per millisecond), slowing it every frame, until it is slow or the edge stops it. The frames are added to `store`. */
+	private _glide(store: DisposableStore, root: HTMLElement, velocity: { x: number; y: number }): void {
+		const targetWindow = getWindow(root);
+		const frame = store.add(new MutableDisposable());
+		let position = { x: root.scrollLeft, y: root.scrollTop };
+		let previous = targetWindow.performance.now();
+		const step = () => {
+			const now = targetWindow.performance.now();
+			const elapsed = now - previous;
+			previous = now;
+			position = { x: position.x + velocity.x * elapsed, y: position.y + velocity.y * elapsed };
+			root.scrollLeft = position.x;
+			root.scrollTop = position.y;
+			// The browser keeps the scroll inside the content: a position it moved is an edge, which stops that direction.
+			if (Math.abs(root.scrollLeft - position.x) > 1) {
+				position.x = root.scrollLeft;
+				velocity.x = 0;
+			}
+			if (Math.abs(root.scrollTop - position.y) > 1) {
+				position.y = root.scrollTop;
+				velocity.y = 0;
+			}
+			const slowing = PAN_FRICTION ** (elapsed / PAN_FRAME);
+			velocity.x *= slowing;
+			velocity.y *= slowing;
+			if (Math.hypot(velocity.x, velocity.y) < PAN_MIN_SPEED) {
+				this._panStore.clear();
+				return;
+			}
+			frame.value = scheduleAtNextAnimationFrame(targetWindow, step);
+		};
+		frame.value = scheduleAtNextAnimationFrame(targetWindow, step);
 	}
 
 	private _svgPoint(svg: SVGSVGElement, event: MouseEvent): { x: number; y: number } {
@@ -1179,13 +1303,35 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		if (!reveal && box.branches?.length) {
+			const place = this._placeOfBox(box.id);
 			state.path = [...state.path, box.id];
 			this._draw();
+			this._animateDrawing('opx-graph-open', place);
 			return;
 		}
 		if (reveal || !await this._openCallee(model, box)) {
 			await this._showCode(model, box);
 		}
+	}
+
+	/** Where the box with this id sits in the graph shown now. */
+	private _placeOfBox(id: number): Place | undefined {
+		const shown = this._shownGraph();
+		return shown && this._layoutShownGraph(shown.graph, shown.names).places.get(id);
+	}
+
+	/** Plays the CSS animation `animation` on the drawing, growing from the centre of `place` (a box's place in the graph the drawing replaced). */
+	private _animateDrawing(animation: 'opx-graph-open' | 'opx-graph-close', place: Place | undefined): void {
+		const svg = this._graph?.querySelector('svg');
+		if (!svg || !place) {
+			return;
+		}
+		svg.style.transformOrigin = `${place.x + place.width / 2}px ${place.y + place.height / 2}px`;
+		svg.classList.add(animation);
+		this._animationEnd.value = addDisposableListener(svg, EventType.ANIMATION_END, () => {
+			svg.classList.remove(animation);
+			this._animationEnd.clear();
+		});
 	}
 
 	/** Shows the box's code in a text editor beside the graph. */
