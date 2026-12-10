@@ -37,8 +37,9 @@ Written 2026-12-09, updated 2026-12-10. Read this first when you resume on any m
 ## Done 2026-12-10, evening
 - L0, L2 part 4 (`value1 = ` with the name selected, Tab to the value), G1 (graph top to bottom), G2 (drag boxes, places kept in workspace storage). Journey `drag-box` added.
 - G3: crossing reduction, Tidy button and command "Tidy Graph". OPX keeps VS Code's rounded Modern UI.
-- Stopped here (user, 2026-12-10). Resume with G4a: give `.workers/t7-g4a-menu-add-here.md` to a Haiku subagent (it was stopped after 2 lines; those were discarded). Then G4b `.workers/t8-g4b-edit-code.md`, G5 (journey `cords`, PLAN track G), UI3a `.workers/t10-ui3a-layout-chrome.md`, AU1 `.workers/t9-au1-auto-update.md`, then L2b (create a binding group when there is none; task not written yet).
-- After G4: rerun journeys `drag-box`, `open-graph`, `code-box`, `code-box-languages` (run `drag-box` first; it ends in the text editor).
+- G4a: right-click menus and Add Code Box Here at the click point; journey `context-menu`.
+- Resume with G4b `.workers/t8-g4b-edit-code.md`, G5 (journey `cords`, PLAN track G), UI3a `.workers/t10-ui3a-layout-chrome.md`, AU1 `.workers/t9-au1-auto-update.md`, then L2b (create a binding group when there is none; task not written yet).
+- After G4b: rerun journeys `drag-box`, `open-graph`, `code-box`, `code-box-languages`, `context-menu` (run `drag-box` first; it ends in the text editor). `context-menu` reads demo.ts from disk: run it on a clean instance or after a journey that saved.
 
 ## Next, in order
 Follow `PLAN.md` Step 5.c, section "Order" (user, 2026-12-10: keep the plan's order):

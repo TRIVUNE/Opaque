@@ -5,6 +5,7 @@
 import './media/graphEditor.css';
 import type { Node as TreeNode } from '@vscode/tree-sitter-wasm';
 import { $, addDisposableListener, append, Dimension, EventType, getWindow, reset, size } from '../../../../../base/browser/dom.js';
+import { IAction, Separator, toAction } from '../../../../../base/common/actions.js';
 import { RunOnceScheduler } from '../../../../../base/common/async.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { Codicon } from '../../../../../base/common/codicons.js';
@@ -26,6 +27,7 @@ import { IResolvedTextEditorModel, ITextModelService } from '../../../../../edit
 import { getDefinitionsAtPosition } from '../../../../../editor/contrib/gotoSymbol/browser/goToSymbol.js';
 import { localize } from '../../../../../nls.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
+import { IContextMenuService } from '../../../../../platform/contextview/browser/contextView.js';
 import { IEditorOptions, ITextEditorOptions, ITextEditorSelection } from '../../../../../platform/editor/common/editor.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
@@ -132,6 +134,8 @@ export class GraphEditor extends EditorPane {
 	private readonly _newBox = this._register(new MutableDisposable<NewBoxEditor>());
 	private readonly _storageKey = 'opaqueGraph.positions';
 	private readonly _positionsByGraph = new Map<string, Positions>();
+	/** A new box made at a point: the offset of its line and the point, until the graph is read again. */
+	private _newBoxPlace: { offset: number; at: { x: number; y: number } } | undefined;
 
 	private readonly _inputDisposables = this._register(new DisposableStore());
 	private readonly _dragListeners = this._register(new MutableDisposable<DisposableStore>());
@@ -153,6 +157,7 @@ export class GraphEditor extends EditorPane {
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IInstantiationService private readonly _instantiationService: IInstantiationService,
 		@IHoverService private readonly _hoverService: IHoverService,
+		@IContextMenuService private readonly _contextMenuService: IContextMenuService,
 	) {
 		super(GraphEditor.ID, group, telemetryService, themeService, _storageService);
 	}
@@ -179,6 +184,7 @@ export class GraphEditor extends EditorPane {
 		this._register(addDisposableListener(graph, EventType.POINTER_DOWN, event => this._onPointerDown(event)));
 		this._register(addDisposableListener(graph, EventType.CLICK, event => this._onClick(event)));
 		this._register(addDisposableListener(root, EventType.DBLCLICK, event => this._onDoubleClick(event)));
+		this._register(addDisposableListener(graph, EventType.CONTEXT_MENU, event => this._onContextMenu(event)));
 		this._register(addDisposableListener(root, EventType.KEY_DOWN, event => this._onKeyDown(event)));
 	}
 
@@ -233,6 +239,7 @@ export class GraphEditor extends EditorPane {
 		this._readScheduler.cancel();
 		this._cancelDrag();
 		this._newBox.clear();
+		this._newBoxPlace = undefined;
 		this._textModel = undefined;
 		this._state = undefined;
 		this._selection = undefined;
@@ -306,7 +313,27 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		this._state = { top: graph, version, path: this._state?.path ?? [] };
+		this._keepNewBoxPlace(model);
 		this._draw();
+	}
+
+	/** Keeps the box that a new box made at a point started, at that point, once the graph shows the text of its line. */
+	private _keepNewBoxPlace(model: ITextModel): void {
+		const pending = this._newBoxPlace;
+		const shown = this._shownGraph();
+		if (!pending || !shown || this._state?.version !== model.getVersionId()) {
+			return;
+		}
+		this._newBoxPlace = undefined;
+		const line = model.getPositionAt(pending.offset).lineNumber;
+		const box = shown.graph.boxes.find(entry => model.getPositionAt(entry.start).lineNumber === line);
+		if (!box) {
+			return;
+		}
+		const positions = this._readPositions(shown.key);
+		positions[boxKey(box, shown.graph.boxes)] = { x: Math.max(0, pending.at.x), y: Math.max(0, pending.at.y) };
+		this._setPositions(shown.key, positions);
+		this._storePositions(shown.key);
 	}
 
 	private _showMessage(text: string): void {
@@ -507,7 +534,7 @@ export class GraphEditor extends EditorPane {
 		this._dragListeners.value = listeners;
 	}
 
-	private _svgPoint(svg: SVGSVGElement, event: PointerEvent): { x: number; y: number } {
+	private _svgPoint(svg: SVGSVGElement, event: MouseEvent): { x: number; y: number } {
 		const matrix = svg.getScreenCTM();
 		if (!matrix) {
 			return { x: event.clientX, y: event.clientY };
@@ -636,6 +663,60 @@ export class GraphEditor extends EditorPane {
 		this._paintSelection();
 	}
 
+	/** Right-click on a box: the box's menu. Anywhere else on the graph: the menu that adds a code box there. */
+	private _onContextMenu(event: MouseEvent): void {
+		const target = event.target;
+		// The code editor of a new box keeps its own menu.
+		if (!(target instanceof Element) || target.closest('.new-box')) {
+			return;
+		}
+		event.preventDefault();
+		const anchor = { x: event.clientX, y: event.clientY };
+		const box = target.closest('g.box');
+		if (box) {
+			const id = Number(box.getAttribute('data-id'));
+			this._selection = { kind: 'box', id };
+			this._paintSelection();
+			this._contextMenuService.showContextMenu({ getAnchor: () => anchor, getActions: () => this._boxActions(id) });
+			return;
+		}
+		const svg = this._graph?.querySelector('svg');
+		if (!svg) {
+			return;
+		}
+		const at = this._svgPoint(svg, event);
+		const addHere = toAction({ id: 'opaqueGraph.addCodeBoxHere', label: localize('opaqueGraph.addCodeBoxHere', "Add Code Box Here"), run: () => void this.addCodeBox(at) });
+		this._contextMenuService.showContextMenu({ getAnchor: () => anchor, getActions: () => [addHere] });
+	}
+
+	/** The menu of a box. The parameters box (id 0) has only Edit Code: it cannot be opened or deleted. */
+	private _boxActions(id: number): IAction[] {
+		const editCode = toAction({ id: 'opaqueGraph.editCode', label: localize('opaqueGraph.editCode', "Edit Code"), run: () => this.editBoxCode(id) });
+		if (id === 0) {
+			return [editCode];
+		}
+		return [
+			editCode,
+			toAction({ id: 'opaqueGraph.open', label: localize('opaqueGraph.open', "Open"), run: () => void this._open(id, false) }),
+			new Separator(),
+			toAction({ id: 'opaqueGraph.contextSetPorts', label: localize('opaqueGraph.contextSetPorts', "Set Ports"), run: () => void this.setPorts() }),
+			toAction({
+				id: 'opaqueGraph.contextDelete',
+				label: localize('opaqueGraph.contextDelete', "Delete"),
+				run: () => {
+					this._deleteBox(id);
+					this._selection = undefined;
+					this._paintSelection();
+				},
+			}),
+		];
+	}
+
+	/** Edit Code: the box's code is edited in the graph's own editor. Task G4b fills this in. */
+	private editBoxCode(id: number): void {
+		void id;
+	}
+
 	private _onDoubleClick(event: MouseEvent): void {
 		const target = event.target;
 		if (!(target instanceof Element) || target.closest('circle[data-side], path.cord, .new-box, .title')) {
@@ -646,7 +727,10 @@ export class GraphEditor extends EditorPane {
 			this._open(Number(box.getAttribute('data-id')), event.altKey);
 			return;
 		}
-		void this.addCodeBox();
+		const svg = this._graph?.querySelector('svg');
+		if (svg) {
+			void this.addCodeBox(this._svgPoint(svg, event));
+		}
 	}
 
 	private _onKeyDown(event: KeyboardEvent): void {
@@ -695,8 +779,29 @@ export class GraphEditor extends EditorPane {
 		return shownGraph(state.top, openedBoxes(state.top, state.path)).boxes.find(box => box.id === id);
 	}
 
-	/** Inserts an empty line and opens a code editor for it inside the graph. */
-	async addCodeBox(): Promise<void> {
+	/** The box a new box at `at` follows: the box whose bottom edge is nearest above the point, ties to the nearer one sideways; else the parameters box. */
+	private _anchorAt(graph: Graph, names: readonly string[], at: { x: number; y: number }): Box | undefined {
+		const places = this._layoutShownGraph(graph, names).places;
+		let above: { box: Box; bottom: number; sideways: number } | undefined;
+		for (const box of graph.boxes) {
+			const place = places.get(box.id);
+			if (!place) {
+				continue;
+			}
+			const bottom = place.y + place.height;
+			if (bottom >= at.y) {
+				continue;
+			}
+			const sideways = Math.max(place.x - at.x, 0, at.x - (place.x + place.width));
+			if (!above || bottom > above.bottom || (bottom === above.bottom && sideways < above.sideways)) {
+				above = { box, bottom, sideways };
+			}
+		}
+		return above?.box ?? graph.boxes.find(box => box.id === 0);
+	}
+
+	/** Inserts an empty line and opens a code editor for it inside the graph. With `at`, the new box follows the box above that point and stays there. */
+	async addCodeBox(at?: { x: number; y: number }): Promise<void> {
 		const state = this._state;
 		const textModel = this._textModel;
 		const model = textModel?.textEditorModel;
@@ -711,7 +816,7 @@ export class GraphEditor extends EditorPane {
 		const names = [state.top.name, ...openedBoxes(state.top, state.path).map(box => box.label)];
 		const selection = this._selection;
 		const selected = selection?.kind === 'box' ? shown.boxes.find(box => box.id === selection.id) : undefined;
-		const anchor = selected ?? defaultAnchor(shown.boxes);
+		const anchor = at ? this._anchorAt(shown, names, at) : selected ?? defaultAnchor(shown.boxes);
 		if (!anchor) {
 			return;
 		}
@@ -727,7 +832,7 @@ export class GraphEditor extends EditorPane {
 		}
 		const position = model.getPositionAt(insertion.cursor);
 		const insertedLine = insertedLineText(insertion.edit, insertion.cursor);
-		this._openNewBoxEditor(model, position.lineNumber, position, this._layoutShownGraph(shown, names).places.get(anchor.id), insertedLine, insertion.name);
+		this._openNewBoxEditor(model, position.lineNumber, position, this._layoutShownGraph(shown, names).places.get(anchor.id), insertedLine, insertion.name, at);
 	}
 
 	/** Writes, replaces or removes the port comment above the selected box. */
@@ -877,7 +982,7 @@ export class GraphEditor extends EditorPane {
 	}
 
 	/** Shows a code editor for the new line `lineNumber`; it closes on Escape, Ctrl+Enter or when it loses focus. */
-	private _openNewBoxEditor(model: ITextModel, lineNumber: number, position: { lineNumber: number; column: number }, place: Place | undefined, insertedLine: string, name: { start: number; end: number } | undefined): void {
+	private _openNewBoxEditor(model: ITextModel, lineNumber: number, position: { lineNumber: number; column: number }, place: Place | undefined, insertedLine: string, name: { start: number; end: number } | undefined, at: { x: number; y: number } | undefined): void {
 		if (!this._graph) {
 			return;
 		}
@@ -885,7 +990,10 @@ export class GraphEditor extends EditorPane {
 
 		const container = append(this._graph, $('.new-box'));
 		container.style.width = `${NEW_BOX_WIDTH}px`;
-		if (place) {
+		if (at) {
+			container.style.left = `${at.x}px`;
+			container.style.top = `${at.y}px`;
+		} else if (place) {
 			container.style.left = `${place.x}px`;
 			container.style.top = `${place.y + place.height + NEW_BOX_GAP_BELOW}px`;
 		}
@@ -923,7 +1031,13 @@ export class GraphEditor extends EditorPane {
 			const currentLine = lineMark.getRange(0)?.startLineNumber;
 			this._newBox.clear();
 			if (currentLine !== undefined) {
+				const linesBefore = model.getLineCount();
 				this._trimEmptyLine(model, currentLine, originalLineCount, insertedLine);
+				// A removed empty line changes the count; then there is no box to keep.
+				if (at && model.getLineCount() === linesBefore) {
+					this._newBoxPlace = { offset: model.getOffsetAt({ lineNumber: currentLine, column: 1 }), at };
+					this._readScheduler.schedule();
+				}
 			}
 		};
 		box.store.add(editor.onDidBlurEditorText(close));
