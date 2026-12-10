@@ -24,6 +24,7 @@ const partRules: PartRule[] = [
 	{ selector: '.monaco-pane-view .pane > .pane-header h3.title', property: 'font-weight', expected: '700' },
 	{ selector: '.explorer-folders-view .monaco-list-row', property: 'padding-left', expected: '4px' },
 	{ selector: '.explorer-folders-view .explorer-item', property: 'line-height', expected: '22px' },
+	{ selector: '.part.editor > .content .editor-group-container > .title .editor-actions', property: 'column-gap', expected: '8px' },
 ];
 
 await runJourney('look', async (page, result) => {

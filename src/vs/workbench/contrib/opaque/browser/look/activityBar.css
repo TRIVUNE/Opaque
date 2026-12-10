@@ -1,0 +1,15 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Activity bar rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.2). */
+
+/* Cursor: badge glyphs are 12px, one pixel smaller than VS Code's. */
+body .monaco-workbench .activitybar > .content :not(.monaco-menu) > .monaco-action-bar .badge .codicon.badge-content {
+	font-size: 12px;
+}
+
+/* Cursor: sidebar and auxiliary bar tabs have 2px vertical and 10px horizontal padding. */
+body .monaco-workbench .pane-composite-part > .title > .composite-bar-container > .composite-bar > .monaco-action-bar .action-item {
+	padding: 2px 10px;
+}

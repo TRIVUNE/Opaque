@@ -10,3 +10,7 @@ import './look/tokens.css';
 import './look/titleBar.css';
 import './look/sideBar.css';
 import './look/lists.css';
+import './look/activityBar.css';
+import './look/tabs.css';
+import './look/editorWidgets.css';
+import './look/panel.css';

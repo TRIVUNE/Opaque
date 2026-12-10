@@ -1,0 +1,20 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Panel and terminal rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.7). */
+
+/* Cursor: the panel filter box is up to 400px wide. */
+body .monaco-workbench .panel > .title .monaco-action-bar .action-item.viewpane-filter-container {
+	max-width: 400px;
+}
+
+/* Cursor: terminal text starts 20px from the left edge. */
+body .monaco-workbench .xterm {
+	padding-left: 20px;
+}
+
+/* Cursor: the terminal's scrollable area pulls back by the same 20px. */
+body .monaco-workbench .xterm .xterm-scrollable-element {
+	margin-left: -20px;
+}

@@ -1,0 +1,39 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Editor tab and breadcrumb rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.5). */
+
+/* Cursor: fit tabs are as wide as their label, not a fixed 120px. */
+body .monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab.sizing-fit {
+	width: fit-content;
+}
+
+/* Cursor: the tab actions bar has 1px bottom padding, 8px gaps and centred items. */
+body .monaco-workbench .part.editor > .content .editor-group-container > .title .editor-actions {
+	padding: 0 8px 1px;
+	gap: 8px;
+	align-items: center;
+	box-sizing: border-box;
+}
+
+/* Cursor: the editor actions toolbar fills the free width and keeps 8px on its right. */
+body .monaco-workbench .part.editor > .content .editor-group-container > .editor-group-container-toolbar .actions-container {
+	flex: 1;
+	min-width: 0;
+	width: 100%;
+	padding-right: 8px;
+}
+
+/* Cursor: the breadcrumb control is 28px tall and centres its items. */
+body .monaco-workbench .part.editor > .content .editor-group-container > .title.breadcrumbs .breadcrumbs-control {
+	line-height: 28px;
+	min-height: 28px;
+	align-items: center;
+}
+
+/* Cursor: settings tab labels are 12px with 7px 8px 6.5px padding. */
+body .monaco-workbench .settings-tabs-widget > .monaco-action-bar .action-item .action-label {
+	font-size: 12px;
+	padding: 7px 8px 6.5px;
+}

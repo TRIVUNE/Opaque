@@ -1,0 +1,32 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Editor rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.6). */
+
+/* Cursor: the minimap shadow is a 6px inset shadow in the scrollbar shadow colour. */
+body .monaco-workbench .monaco-editor .minimap-shadow-visible {
+	box-shadow: inset -6px 0 6px -6px var(--vscode-scrollbar-shadow);
+}
+
+/* Cursor: the find widget has an 8px glow in the widget shadow colour. */
+body .monaco-workbench .monaco-editor .find-widget {
+	box-shadow: 0 0 8px 2px var(--vscode-widget-shadow);
+}
+
+/* Cursor: suggest widget corners are 3px. */
+body .monaco-workbench .monaco-editor .suggest-widget {
+	border-radius: 3px;
+}
+
+/* Cursor: editor hover corners are 3px. */
+body .monaco-workbench .monaco-editor .monaco-hover {
+	border-radius: 3px;
+}
+
+/* Cursor: the diff hidden-lines bar is 28px tall with 4px corners and 8px side padding. */
+body .monaco-workbench .monaco-editor .diff-hidden-lines .center {
+	height: 28px;
+	border-radius: 4px;
+	padding: 0 8px;
+}
