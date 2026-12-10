@@ -143,7 +143,8 @@ How we work:
 
 #### Track L: every language
 A cell is done when it is `ok`. It may be `n/a` only when the language lacks the construct, with the reason written in `expected.json`. A cell is "not fixable" only with the user's yes.
-- [ ] L0. The levers measure what OPX does. In `editCoverage.ts`, `add` is the code box placed after a whole statement. A new column `name` names a value: a code box holding a bare expression gets a name. Every failing cell names its cause family. *Check:* the table regenerates and its test passes.
+- [x] L0. The levers measure what OPX does. In `editCoverage.ts`, `add` is the code box placed after a whole statement. A new column `name` names a value: a code box holding a bare expression gets a name. Every failing cell names its cause family. *Check:* the table regenerates and its test passes.
+  - Done 2026-12-10: a `name` column (a code box holding the first parameter, ended like its neighbour, then named): 16 of 138; 72 lack an assignment form (L5), 30 cannot hold a bare value (L2's `value1 = `). Failing cells name a cause: `NOT OFFERED (reason)`, `PARSE ERROR (in <node>)`. `delete` counts every box inside the removed statement (103 to 112).
 - [x] L1. Code box placement (done 2026-12-09: `add` 90 to 107 of 138; by hand in TypeScript and Clojure):
   - The new line goes after the whole statement that holds the box.
   - When closing brackets share the box's last line (the Lisps), the line goes inside the enclosing form.

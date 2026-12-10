@@ -15,9 +15,10 @@ import { grammarFor, loadLanguage, manifest, readGraph, tableFor, withTree } fro
 const wasmDirs = [path.join(process.cwd(), 'node_modules/@vscode/tree-sitter-wasm/wasm'), path.join(process.cwd(), 'extensions/opaque-graph/grammars')];
 export const samplesDir = path.join(process.cwd(), 'src/vs/workbench/contrib/opaque/test/node/graph/fixtures/coverage-samples');
 
-/** One sample file, loaded: its grammar name, text, language, table, and whether the text parses without error. */
+/** One sample file, loaded: its grammar name, language id, text, language, table, and whether the text parses without error. */
 export interface Sample {
 	grammar: string;
+	languageId: string;
 	source: string;
 	language: TreeSitter.Language;
 	table: LanguageTable;
@@ -41,7 +42,7 @@ export async function loadSample(file: string): Promise<Sample> {
 	const language = await loadLanguage(wasmDirs, grammarFor(languageId, file));
 	const table = tableFor(languageId, language, file);
 	const parses = withTree(source, language, root => !root.hasError) ?? false;
-	return { grammar, source, language, table, parses };
+	return { grammar, languageId, source, language, table, parses };
 }
 
 /** The graph of `mix` in `text`, with the cursor where a user starts reading: on the first statement, which names `sum`. */
