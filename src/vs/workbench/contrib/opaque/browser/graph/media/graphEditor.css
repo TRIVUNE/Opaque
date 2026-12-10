@@ -203,6 +203,16 @@
 	font-size: 10px;
 }
 
+/* The inner drawing of a group box: a press inside it acts on the group box itself. */
+.opaque-graph-editor .group {
+	pointer-events: none;
+}
+
+.opaque-graph-editor .branch-name {
+	fill: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);
+	font-size: 10px;
+}
+
 .opaque-graph-editor .exit {
 	fill: var(--vscode-charts-orange);
 	font-size: 10px;

@@ -25,7 +25,7 @@ export function boxKey(box: Box, boxes: readonly Box[]): string {
 export function placeBoxes(layout: Layout, graph: Graph, positions: Positions): Layout {
 	const places = new Map<number, Place>();
 	for (const [id, place] of layout.places) {
-		places.set(id, { x: place.x, y: place.y, width: place.width, height: place.height });
+		places.set(id, { ...place });
 	}
 
 	for (const box of graph.boxes) {
@@ -35,7 +35,7 @@ export function placeBoxes(layout: Layout, graph: Graph, positions: Positions): 
 		if (!kept || !place) {
 			continue;
 		}
-		places.set(box.id, { x: kept.x, y: kept.y, width: place.width, height: place.height });
+		places.set(box.id, { ...place, x: kept.x, y: kept.y });
 	}
 
 	let width = layout.width;

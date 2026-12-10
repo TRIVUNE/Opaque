@@ -111,6 +111,65 @@ suite('Opaque - Graph layout', () => {
 		}
 	});
 
+	test('draws the branches of a control box inside it, side by side', () => {
+		const branch = (name: string): Graph => ({
+			name,
+			boxes: [
+				{ id: 0, label: 'in', start: 0, end: 0, inlets: [], outlets: ['x'] },
+				{ id: 1, label: 'g', start: 0, end: 0, inlets: ['x'], outlets: [] },
+			],
+			cords: [{ from: 0, to: 1, name: 'x' }],
+		});
+		const group: Graph = {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', start: 0, end: 0, inlets: [], outlets: ['x'] },
+				{ id: 1, label: 'if x', start: 0, end: 0, inlets: ['x'], outlets: [], kind: 'control', branches: [{ name: 'then', graph: branch('then') }, { name: 'else', graph: branch('else') }] },
+			],
+			cords: [{ from: 0, to: 1, name: 'x' }],
+		};
+
+		const layout = layoutGraph(group);
+		const place = layout.places.get(1);
+		assert.ok(place?.branches);
+		assert.deepStrictEqual({
+			group: [place.x, place.y, place.width, place.height],
+			branches: place.branches.map(inner => ({
+				name: inner.name,
+				dx: inner.dx,
+				dy: inner.dy,
+				width: inner.width,
+				height: inner.height,
+				boxes: [...inner.layout.places.entries()].map(([id, innerPlace]) => [id, innerPlace.x, innerPlace.y, innerPlace.width, innerPlace.height]),
+			})),
+			drawing: [layout.width, layout.height],
+		}, {
+			group: [20, 130, 276, 166],
+			branches: [
+				{ name: 'then', dx: 12, dy: 50, width: 120, height: 90, boxes: [[1, 20, 20, 80, 50]] },
+				{ name: 'else', dx: 144, dy: 50, width: 120, height: 90, boxes: [[1, 20, 20, 80, 50]] },
+			],
+			drawing: [316, 316],
+		});
+	});
+
+	test('draws a control box three levels deep as a plain box', () => {
+		const wrap = (inside: Graph): Graph => ({
+			name: 'w',
+			boxes: [
+				{ id: 0, label: 'in', start: 0, end: 0, inlets: [], outlets: [] },
+				{ id: 1, label: 'if', start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: [{ name: 'then', graph: inside }] },
+			],
+			cords: [],
+		});
+		const leaf: Graph = { name: 'leaf', boxes: [{ id: 0, label: 'in', start: 0, end: 0, inlets: [], outlets: [] }], cords: [] };
+
+		const first = layoutGraph(wrap(wrap(wrap(leaf)))).places.get(1);
+		const second = first?.branches?.[0].layout.places.get(1);
+		const third = second?.branches?.[0].layout.places.get(1);
+		assert.deepStrictEqual([first?.branches?.length, second?.branches?.length, third?.branches, third?.height], [1, 1, undefined, 50]);
+	});
+
 	test('renders one group per box and one path per cord', () => {
 		const svg = renderGraph(diamond, layoutGraph(diamond));
 		assert.strictEqual(svg.match(/class="box"/g)?.length, 4);

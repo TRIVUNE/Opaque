@@ -41,6 +41,35 @@ suite('Opaque - Graph render', () => {
 		assert.strictEqual(renderGraph(importBox, layoutGraph(importBox)).includes('class="outlet unnamed"'), false);
 	});
 
+	test('draws the branches of a control box inside it, with nothing in them for the pane to find', () => {
+		const branch = (name: string, label: string): Graph => ({
+			name,
+			boxes: [
+				{ id: 0, label: 'in', start: 0, end: 0, inlets: [], outlets: ['x'] },
+				{ id: 1, label, start: 0, end: 0, inlets: ['x'], outlets: [] },
+			],
+			cords: [{ from: 0, to: 1, name: 'x' }],
+		});
+		const group: Graph = {
+			name: 'f',
+			boxes: [
+				twoBoxes.boxes[0],
+				{ id: 1, label: 'if x', start: 0, end: 5, inlets: ['x'], outlets: [], kind: 'control', branches: [{ name: 'then', graph: branch('then', 'doThis') }, { name: 'else', graph: branch('else', 'doThat') }] },
+			],
+			cords: twoBoxes.cords,
+		};
+
+		const svg = renderGraph(group, layoutGraph(group));
+		const inside = svg.slice(svg.indexOf('<g class="group"'));
+		assert.deepStrictEqual({
+			groups: svg.match(/<g class="group"/g)?.length,
+			names: [...svg.matchAll(/class="branch-name"[^>]*>(\w+)</g)].map(match => match[1]),
+			labels: [inside.includes('>doThis<'), inside.includes('>doThat<')],
+			innerBoxes: inside.match(/<g class="box inner"/g)?.length,
+			innerData: inside.match(/data-/g)?.length,
+		}, { groups: 2, names: ['then', 'else'], labels: [true, true], innerBoxes: 2, innerData: undefined });
+	});
+
 	test('writes every element, attribute and text in a fixed order', () => {
 		const controlBox: Graph = {
 			name: 'f',

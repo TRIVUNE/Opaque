@@ -45,6 +45,7 @@ Journeys are TypeScript on `playwright-core` (resolved from the repo `node_modul
 - `node opaque/.claude/skills/verify-opx/journeys/context-menu.ts` (right-click menus; Add Code Box Here keeps the box at the click; Delete; double-click edits a box; Ctrl+S in the graph; Alt+Enter; ends in the text editor)
 - `node opaque/.claude/skills/verify-opx/journeys/pan.ts` (the graph's look; panning 1:1 and gliding after a flick; a still click clears the selection)
 - `node opaque/.claude/skills/verify-opx/journeys/zoom.ts` (the zoom card, Ctrl+wheel around the pointer, the keys = - 0, a code box at 200 %, Show Code)
+- `node opaque/.claude/skills/verify-opx/journeys/group-boxes.ts` (a loop and an if/else drawn inside their boxes)
 - `node opaque/.claude/skills/verify-opx/journeys/terminals.ts` (four PowerShell terminals in a 2 by 2 grid; build the extension first with `node extensions/opaque-terminal/esbuild.mts`, which VS Code's extension build does not list)
 - `node opaque/.claude/skills/verify-opx/journeys/brand.ts`
 - `node opaque/.claude/skills/verify-opx/journeys/look.ts`

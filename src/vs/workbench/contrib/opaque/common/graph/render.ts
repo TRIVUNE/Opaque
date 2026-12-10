@@ -20,6 +20,9 @@ const OUTLET_BASELINE = 8;
 /** Distance from the box's left edge to the right edge of the order number. */
 const ORDER_INSET = 4;
 
+/** Distance from the top edge of a branch's drawing up to the baseline of its name. */
+const BRANCH_NAME_BASELINE = 4;
+
 /** XML entities for the five characters that must not appear raw in text. */
 const XML_ENTITIES: Record<string, string> = {
 	'&': '&amp;',
@@ -61,7 +64,16 @@ function serialize(node: SvgNode): string {
 
 /** Turns the graph and its layout into the tree of one standalone SVG element. */
 export function renderTree(graph: Graph, layout: Layout): SvgNode {
+	return { tag: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: String(layout.width), height: String(layout.height) }, children: renderContents(graph, layout, false) };
+}
+
+/**
+ * The cords and boxes of one graph. `inner` is true for a graph drawn inside a group box: its boxes get the class `inner`
+ * and nothing carries a `data-*` attribute, so the pane cannot find or select them.
+ */
+function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[] {
 	const children: SvgNode[] = [];
+	const data = (attributes: Record<string, string>): Record<string, string> => inner ? {} : attributes;
 
 	for (const cord of graph.cords) {
 		const from = layout.places.get(cord.from);
@@ -74,11 +86,11 @@ export function renderTree(graph: Graph, layout: Layout): SvgNode {
 		const start = outletPoint(from, Math.max(0, sender.outlets.indexOf(cord.name)), sender.outlets.length);
 		const end = inletPoint(to, Math.max(0, receiver.inlets.indexOf(cord.name)), receiver.inlets.length);
 		const bend = Math.max(CURVE_MIN, (end.y - start.y) / 2);
-		const data = { 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name };
+		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name });
 		const d = `M ${start.x} ${start.y} C ${start.x} ${start.y + bend} ${end.x} ${end.y - bend} ${end.x} ${end.y}`;
 		// A wide transparent copy under the cord makes it easy to click.
-		children.push({ tag: 'path', attributes: { class: 'cord-hit', ...data, d } });
-		children.push({ tag: 'path', attributes: { class: 'cord', ...data, d } });
+		children.push({ tag: 'path', attributes: { class: 'cord-hit', ...cordData, d } });
+		children.push({ tag: 'path', attributes: { class: 'cord', ...cordData, d } });
 	}
 
 	for (const box of graph.boxes) {
@@ -99,25 +111,40 @@ export function renderTree(graph: Graph, layout: Layout): SvgNode {
 		];
 		for (const [index, name] of box.inlets.entries()) {
 			const point = inletPoint(place, index, box.inlets.length);
-			parts.push({ tag: 'circle', attributes: { class: 'inlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), 'data-box': String(box.id), 'data-name': name, 'data-side': 'in' } });
+			parts.push({ tag: 'circle', attributes: { class: 'inlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'in' }) } });
 			parts.push({ tag: 'text', attributes: { class: 'port', x: String(point.x), y: String(place.y + INLET_BASELINE), 'text-anchor': 'middle' }, text: name });
 		}
 		for (const [index, name] of box.outlets.entries()) {
 			const point = outletPoint(place, index, box.outlets.length);
-			parts.push({ tag: 'circle', attributes: { class: 'outlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), 'data-box': String(box.id), 'data-name': name, 'data-side': 'out' } });
+			parts.push({ tag: 'circle', attributes: { class: 'outlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'out' }) } });
 			parts.push({ tag: 'text', attributes: { class: 'port', x: String(point.x), y: String(place.y + place.height - OUTLET_BASELINE), 'text-anchor': 'middle' }, text: name });
 		}
 		// A statement whose value has no name yet gets an empty outlet: dragging a cord from it names the value (D24).
 		const hasUnnamedValue = box.id > 0 && !box.kind && !box.leaves && !box.noValue && box.outlets.length === 0;
 		if (hasUnnamedValue) {
 			const point = outletPoint(place, 0, 1);
-			parts.push({ tag: 'circle', attributes: { class: 'outlet unnamed', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), 'data-box': String(box.id), 'data-name': '', 'data-side': 'out' } });
+			parts.push({ tag: 'circle', attributes: { class: 'outlet unnamed', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': '', 'data-side': 'out' }) } });
 		}
 		if (exits.length > 0) {
 			parts.push({ tag: 'text', attributes: { class: 'exit', x: String(right - TEXT_INSET), y: String(place.y + LABEL_BASELINE), 'text-anchor': 'end' }, text: exits.join(', ') });
 		}
-		children.push({ tag: 'g', attributes: { class: 'box', 'data-id': String(box.id) }, children: parts });
+		// A group box draws each branch's graph inside itself; the branch's drawing starts at its dx, dy.
+		for (const [index, branch] of (place.branches ?? []).entries()) {
+			const branchGraph = box.branches?.[index]?.graph;
+			if (!branchGraph) {
+				continue;
+			}
+			parts.push({
+				tag: 'g',
+				attributes: { class: 'group', transform: `translate(${place.x + branch.dx} ${place.y + branch.dy})` },
+				children: [
+					{ tag: 'text', attributes: { class: 'branch-name', x: '0', y: String(-BRANCH_NAME_BASELINE) }, text: branch.name },
+					...renderContents(branchGraph, branch.layout, true),
+				],
+			});
+		}
+		children.push({ tag: 'g', attributes: { class: inner ? 'box inner' : 'box', ...data({ 'data-id': String(box.id) }) }, children: parts });
 	}
 
-	return { tag: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: String(layout.width), height: String(layout.height) }, children };
+	return children;
 }

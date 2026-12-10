@@ -23,12 +23,28 @@ const LAYER_GAP = 60;
 /** Space between two boxes side by side in the same layer. */
 const BOX_GAP = 20;
 
-/** Where a box sits, in pixels; x, y is the top-left corner. */
+/** Height of the band that holds a branch's name inside a group box. */
+const BRANCH_CAPTION = 14;
+/** How many levels of control boxes are drawn inside their parents; deeper ones are plain boxes. */
+const MAX_NESTING = 2;
+
+/** Where a branch of a group box sits: dx, dy is where its drawing starts, relative to the box's top-left corner. */
+export interface BranchPlace {
+	name: string;
+	dx: number;
+	dy: number;
+	width: number;
+	height: number;
+	layout: Layout;
+}
+
+/** Where a box sits, in pixels; x, y is the top-left corner. A group box also holds the places of its branches. */
 export interface Place {
 	x: number;
 	y: number;
 	width: number;
 	height: number;
+	branches?: BranchPlace[];
 }
 
 /** One place per box id, plus the size of the whole drawing. */
@@ -99,8 +115,46 @@ function untangleRows(rows: Box[][], cords: Graph['cords']): void {
 	}
 }
 
-/** Places every box of the graph top to bottom by data flow, and inside a row in the order that crosses fewest cords. */
-export function layoutGraph(graph: Graph): Layout {
+/** The size of a box and, for a group box, where its branches sit inside it (relative to its top-left corner). */
+interface BoxSize {
+	width: number;
+	height: number;
+	branches?: BranchPlace[];
+}
+
+/** The graph of a branch without its parameters box (id 0) and the cords from it: the group box shows those values as its own inlets. */
+function withoutParameters(graph: Graph): Graph {
+	return { ...graph, boxes: graph.boxes.filter(box => box.id !== 0), cords: graph.cords.filter(cord => cord.from !== 0 && cord.to !== 0) };
+}
+
+/** Sizes a box. A control box with branches, on a level that is not too deep, grows to hold its branches side by side. */
+function sizeBox(box: Box, level: number): BoxSize {
+	const width = boxWidth(box);
+	if (box.kind !== 'control' || !box.branches?.length || level > MAX_NESTING) {
+		return { width, height: BOX_HEIGHT };
+	}
+
+	const inner = box.branches.map(branch => ({ name: branch.name, layout: layoutGraph(withoutParameters(branch.graph), level + 1) }));
+	const total = inner.reduce((sum, branch) => sum + branch.layout.width + PADDING, PADDING);
+	const groupWidth = Math.max(width, total);
+	const tallest = Math.max(...inner.map(branch => branch.layout.height));
+
+	// Branches are centred as a block; each drawing starts under the header and its caption band.
+	let left = (groupWidth - total) / 2 + PADDING;
+	const top = PORT_BAND + HEADER + BRANCH_CAPTION;
+	const branches = inner.map(branch => {
+		const place: BranchPlace = { name: branch.name, dx: left, dy: top, width: branch.layout.width, height: branch.layout.height, layout: branch.layout };
+		left += branch.layout.width + PADDING;
+		return place;
+	});
+	return { width: groupWidth, height: BOX_HEIGHT + BRANCH_CAPTION + tallest + PADDING, branches };
+}
+
+/**
+ * Places every box of the graph top to bottom by data flow, and inside a row in the order that crosses fewest cords.
+ * `level` is how deep the graph sits: 1 for a function, 2 for a branch of its control boxes, and so on.
+ */
+export function layoutGraph(graph: Graph, level = 1): Layout {
 	const boxes = [...graph.boxes].sort((a, b) => a.id - b.id);
 
 	// Cords go from a lower id to a higher id, so senders always have a layer by now.
@@ -115,30 +169,39 @@ export function layoutGraph(graph: Graph): Layout {
 		layers.set(box.id, layer);
 	}
 
+	// A branch has no parameters box, so its first layer is 1: start the rows at the first layer that is used.
+	const firstLayer = Math.min(...layers.values());
 	const rows: Box[][] = [];
 	for (const box of boxes) {
-		const layer = layers.get(box.id) ?? 0;
+		const layer = (layers.get(box.id) ?? 0) - firstLayer;
 		const row = rows[layer] ?? [];
 		row.push(box);
 		rows[layer] = row;
 	}
 	untangleRows(rows, graph.cords);
 
+	const sizes = new Map<number, BoxSize>(boxes.map(box => [box.id, sizeBox(box, level)]));
+	const sizeOf = (box: Box): BoxSize => sizes.get(box.id) ?? { width: boxWidth(box), height: BOX_HEIGHT };
+
 	// Centre every row on the widest one, so the drawing hangs from a middle axis.
-	const widths = rows.map(row => row.reduce((sum, box) => sum + boxWidth(box), 0) + Math.max(0, row.length - 1) * BOX_GAP);
+	const widths = rows.map(row => row.reduce((sum, box) => sum + sizeOf(box).width, 0) + Math.max(0, row.length - 1) * BOX_GAP);
 	const widest = Math.max(0, ...widths);
 
 	const places = new Map<number, Place>();
 	let top = MARGIN;
 	for (const [layer, row] of rows.entries()) {
 		let left = MARGIN + (widest - widths[layer]) / 2;
+		let rowHeight = 0;
 		for (const box of row) {
-			const width = boxWidth(box);
-			places.set(box.id, { x: left, y: top, width, height: BOX_HEIGHT });
+			const { width, height, branches } = sizeOf(box);
+			places.set(box.id, branches ? { x: left, y: top, width, height, branches } : { x: left, y: top, width, height });
 			left += width + BOX_GAP;
+			rowHeight = Math.max(rowHeight, height);
 		}
-		top += BOX_HEIGHT + LAYER_GAP;
+		top += rowHeight + LAYER_GAP;
 	}
 
-	return { places, width: widest + 2 * MARGIN, height: rows.length * BOX_HEIGHT + Math.max(0, rows.length - 1) * LAYER_GAP + 2 * MARGIN };
+	// `top` is the bottom of the last row plus a layer gap, which the drawing does not keep.
+	const bottom = rows.length > 0 ? top - LAYER_GAP : MARGIN;
+	return { places, width: widest + 2 * MARGIN, height: bottom + MARGIN };
 }
