@@ -1,0 +1,26 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Status bar rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.8). */
+
+/* Cursor: compact items on the left keep a 3px gap to the next item. */
+body .monaco-workbench .part.statusbar > .items-container > .statusbar-item.compact-left > .statusbar-item-label {
+	margin-right: 3px;
+}
+
+/* Cursor: compact items on the right keep a 3px gap to the previous item. */
+body .monaco-workbench .part.statusbar > .items-container > .statusbar-item.compact-right > .statusbar-item-label {
+	margin-left: 3px;
+}
+
+/* Cursor: items with their own background have 10px label padding. */
+body .monaco-workbench .part.statusbar > .items-container > .statusbar-item.has-background-color > .statusbar-item-label {
+	padding-left: 10px;
+	padding-right: 10px;
+}
+
+/* Cursor: status bar icons are 14px. */
+body .monaco-workbench .part.statusbar > .items-container > .statusbar-item span.codicon {
+	font-size: 14px;
+}

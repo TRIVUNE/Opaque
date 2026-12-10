@@ -75,6 +75,14 @@ await runJourney('look', async (page, result) => {
 	if (!modernUi) {
 		check(paletteShadow.includes('inset'), 'the command palette draws Cursor\'s xl shadow');
 	}
+	const paletteLook = await palette.evaluate(widget => {
+		const list = widget.querySelector('.quick-input-list .monaco-list')!.getBoundingClientRect();
+		const row = widget.querySelector('.quick-input-list .monaco-list-row')!.getBoundingClientRect();
+		return { radius: getComputedStyle(widget).borderTopLeftRadius, rowLeftGap: row.left - list.left, rowRightGap: list.right - row.right };
+	});
+	result.seen.paletteLook = paletteLook;
+	check(paletteLook.radius === '8px', `the command palette has 8px corners (seen ${paletteLook.radius})`);
+	check(paletteLook.rowLeftGap === 5 && paletteLook.rowRightGap === 5, `palette rows sit 5px inside the list on both sides (seen ${paletteLook.rowLeftGap}px, ${paletteLook.rowRightGap}px)`);
 	result.steps.push('F1: the command palette opened');
 	await shot(page, 'look-2-palette');
 	await page.keyboard.press('Escape');

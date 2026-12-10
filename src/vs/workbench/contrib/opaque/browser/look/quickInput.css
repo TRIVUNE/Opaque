@@ -1,0 +1,62 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Quick input and action widget rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.9). */
+
+/* Cursor: the quick input widget has 8px corners, no border and the extra large shadow. */
+body .monaco-workbench .quick-input-widget {
+	border-radius: 8px;
+	border: none;
+	box-shadow: var(--vscode-shadow-xl);
+}
+
+/* Cursor: the quick input header padding is 8px 6px 2px. */
+body .monaco-workbench .quick-input-header {
+	padding: 8px 6px 2px 6px;
+}
+
+/* Cursor: the quick input titlebar has 5px top corners. */
+body .monaco-workbench .quick-input-titlebar {
+	border-top-left-radius: 5px;
+	border-top-right-radius: 5px;
+}
+
+/* Cursor: quick input rows have 6px corners and 5px side margins. */
+body .monaco-workbench .quick-input-list .monaco-list-row {
+	border-radius: 6px;
+	margin: 0 5px;
+	/* Rows are absolutely placed at 100% width: take the margins back so the right edge stays inside. */
+	width: calc(100% - 10px);
+}
+
+/* Cursor: the quick input list has no side padding. */
+body .monaco-workbench .quick-input-list .monaco-scrollable-element {
+	padding: 0;
+}
+
+/* Cursor: the quick input list has 5px bottom padding. */
+body .monaco-workbench .quick-input-list .monaco-list {
+	padding-bottom: 5px;
+}
+
+/* Cursor: the action widget has 5px corners. */
+body .monaco-workbench .action-widget {
+	border-radius: 5px;
+}
+
+/* Cursor: action widget rows have 4px corners and 10px side padding. */
+body .monaco-workbench .action-widget .monaco-list .monaco-list-row {
+	border-radius: 4px;
+	padding: 0 10px;
+}
+
+/* Cursor: action widget rows put 8px between icon and label. */
+body .monaco-workbench .action-widget .monaco-list-row.action {
+	gap: 8px;
+}
+
+/* Cursor: action widget group headers are 12px. */
+body .monaco-workbench .action-widget .monaco-list-row.group-header {
+	font-size: 12px;
+}

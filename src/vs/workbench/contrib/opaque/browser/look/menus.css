@@ -1,0 +1,39 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Menu and hover rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.10). */
+
+/* Cursor: menus have 5px corners, 13px text and a 160px minimum width. The frosted glass stays. */
+body .monaco-workbench .monaco-menu {
+	border-radius: 5px;
+	font-size: 13px;
+	min-width: 160px;
+}
+
+/* Cursor: menu items are 2em tall with 4px corners. */
+body .monaco-workbench .monaco-menu .monaco-action-bar.vertical .action-menu-item {
+	height: 2em;
+	border-radius: 4px;
+}
+
+/* Cursor: menu separators are a 1px bottom line with no height. */
+body .monaco-workbench .monaco-menu .monaco-action-bar.vertical .action-label.separator {
+	height: 0;
+	border-bottom: 1px solid var(--vscode-menu-separatorBackground);
+}
+
+/* Cursor: hover paragraphs have 8px vertical margins. */
+body .monaco-workbench .monaco-hover p {
+	margin: 8px 0;
+}
+
+/* Cursor: hover rules reach the hover edges. */
+body .monaco-workbench .monaco-hover hr {
+	margin: 4px -8px -4px;
+}
+
+/* Cursor: hover links use the text link colour. */
+body .monaco-workbench .monaco-editor .monaco-hover a {
+	color: var(--vscode-textLink-foreground);
+}

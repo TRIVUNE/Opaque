@@ -1,0 +1,47 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Notification rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.11). */
+
+/* Cursor: the notification centre sits 11px from the right and 33px above the bottom. */
+body .monaco-workbench > .notifications-center {
+	right: 11px;
+	bottom: 33px;
+	border-radius: 4px;
+}
+
+/* Cursor: notification items have 8px padding. */
+body .monaco-workbench .notifications-list-container .notification-list-item {
+	padding: 8px;
+}
+
+/* Cursor: the main row of a notification has 6px between its parts. */
+body .monaco-workbench .notifications-list-container .notification-list-item > .notification-list-item-main-row {
+	gap: 6px;
+}
+
+/* Cursor: notification messages are 13px. */
+body .monaco-workbench .notifications-list-container .notification-list-item .notification-list-item-message {
+	font-size: 13px;
+}
+
+/* Cursor: notification sources are 11px and 70% opaque. */
+body .monaco-workbench .notifications-list-container .notification-list-item .notification-list-item-source {
+	font-size: 11px;
+	opacity: 0.7;
+}
+
+/* Cursor: notification buttons have 4px margins, 4px corners, 12px text and no border. */
+body .monaco-workbench .notifications-list-container .notification-list-item .notification-list-item-buttons-container .monaco-text-button {
+	margin: 4px;
+	border-radius: 4px;
+	font-size: 12px;
+	padding: 4px 10px;
+	border: none;
+}
+
+/* Cursor: toasts have 6px corners. Their backdrop blur stays off. */
+body .monaco-workbench > .notifications-toasts .notification-toast-container > .notification-toast {
+	border-radius: 6px;
+}

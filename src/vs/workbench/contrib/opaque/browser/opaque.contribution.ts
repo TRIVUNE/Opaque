@@ -14,3 +14,7 @@ import './look/activityBar.css';
 import './look/tabs.css';
 import './look/editorWidgets.css';
 import './look/panel.css';
+import './look/statusBar.css';
+import './look/quickInput.css';
+import './look/menus.css';
+import './look/notifications.css';
