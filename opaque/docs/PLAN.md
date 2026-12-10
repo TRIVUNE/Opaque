@@ -240,7 +240,7 @@ Units:
   - A box opens and closes from where it sits, and a new code box grows out of its place.
   - *Check:* by hand; a screenshot.
   - Done 2026-12-10: `graphEditor.css` draws boxes as `color-mix` cards (6 % fill, 8 % stroke, radius 6) and cords at 36 % grey, the accent only on the selection; a box opens, closes and grows from its place (no motion under reduced motion). `graphEditor.ts` pans 1:1 and glides on after a flick (friction 0.95 per 16 ms); a press, a wheel or a cancelled pointer stops the glide. New journey `pan` checks the look, the 1:1 pan, the glide and the click that clears the selection; `drag-box`, `open-graph`, `code-box` and `context-menu` still pass. `context-menu` now waits 150 ms after a menu opens: VS Code's menu ignores clicks in its first 100 ms.
-- [ ] UI6. Graph pane controls, from Warp's blueprint (D29): zoom out, zoom in and fit in a corner; a graph/code switch button in the pane; `if` and loop bodies drawn inside their box as group boxes, so they read without opening. *Check:* by hand; unit tests for the group box layout.
+- [ ] UI6. Graph pane controls, from Warp's blueprint (D29): zoom out, zoom in and fit in a corner, with the zoom level as a percent; a graph/code switch button in the pane; `if` and loop bodies drawn inside their box as group boxes, so they read without opening. *Check:* by hand; unit tests for the group box layout.
 - [ ] UI7. Later: an OPX light theme after Cursor Light; an outline side panel listing every box.
 
 Screenshot pairs: a script in the scratchpad opens the same folder in two apps. Cursor's release build refuses remote debugging, so its side is a screenshot taken by hand or the measured values in `CURSOR_UI.md`; OPX's side is sampled by pixel.
@@ -259,6 +259,7 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 - [ ] SY2. File level: a file's functions as boxes with call cords (calls are already in the tables); double-click opens a function's graph; the breadcrumb reads workspace › folder › file › function. *Check:* by hand; unit tests.
 - [ ] SY3. A coverage lever for imports and calls in every language, like `COVERAGE.md`. *Check:* the table is saved and its test passes.
 - [ ] SY4. Steps graphs from GitHub Actions jobs and `needs`, Docker Compose services and `depends_on`, Makefile targets; read-only first, with the graph/code switch. *Check:* unit tests on one file of each kind.
+- [ ] SY5. Plan graph (user, 2026-12-10, after Warp's Blueprint): a Markdown plan the project already has (like `opaque/docs/PLAN.md`, or a plan Claude Code writes) drawn as a graph. Headings are group boxes; checklist items are boxes marked done or open; cords follow the order of the items and the ids an item names ("after UI3", "needs L0"). The graph/code switch shows the Markdown, as Blueprint's Definition view shows its YAML; read-only first. Read with VS Code's own Markdown lexer (`src/vs/base/common/marked`), no new parser. *Check:* `opaque/docs/PLAN.md` draws; unit tests on a 2-heading, 4-item sample.
 
 #### Verification skill (V1)
 - [x] V1. A project skill, `opaque/.claude/skills/verify-opx/` (pstack create-verification-skill), that starts the dev build and drives the graph view as a user does: open a function as a graph, add a code box, set ports, drag cords. Every later unit ends with one of its journeys.
@@ -279,6 +280,8 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 
 ### Step 4.b: terminal (user, 2026-12-08)
 - [x] A full-window terminal on one key, and several terminals side by side, built on VS Code's own terminal (it already has tabs, splits and terminals in the editor area) in a built-in extension `extensions/opaque-terminal`; no change to VS Code's files. Ideas from Warp's behaviour and a look at its binary's strings (user); nothing copied. Terminals open as editor tabs; Ctrl+Alt+T full window; Ctrl+Shift+D / Ctrl+Shift+E split; layouts in `.opaque/terminals.json`; send text to all terminals; long-command alerts. *Check:* by hand in the dev build (2026-12-08: full window and restore, both splits, a 3-pane layout with `cwd` and commands, send to 6 terminals).
+  - 2026-12-10: journey `terminals` opens four PowerShell terminals in a 2 by 2 grid (Warp's split panes). VS Code's extension build does not list `opaque-terminal`, so a fresh checkout has no `dist/` until `node extensions/opaque-terminal/esbuild.mts` runs.
+- [ ] Build `opaque-terminal` with the other built-in extensions, so a fresh checkout and a release include it. Needs one line in `build/gulpfile.extensions.ts` (an upstream file, D16) or another hook: ask the user.
 
 ### Step 6: later
 - [ ] Hand-placed box positions in a hidden file (D12).

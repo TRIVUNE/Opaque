@@ -58,6 +58,17 @@ Looked at by hand in Chrome: `demo.warp.dev/factory/acme-engineering/blueprint`.
 | Canvas controls | Minimap button top left; zoom out, zoom in, fit bottom right; a bar "7 require human review" bottom left. |
 | Look | Light grey canvas, white boxes with 1 px faint borders, small type, much space. |
 
+Measured in the page on 2026-12-10 (Claude in Chrome, read-only demo):
+
+| What | Fact |
+| --- | --- |
+| Drawing | HTML boxes, with all cords in one SVG layer over them; no canvas. Zoom is a CSS scale on one wrapper. |
+| Stage box | 150 x 32 px at 100 %, radius 6 px, 1 px border, title 14 px semibold. |
+| Zoom | The level is shown as a percent ("Zoom 47 percent"), beside zoom out, zoom in and "Fit graph"; a "Navigation map" button opens the minimap. |
+| View switch | A two-option radio group, "Diagram" and "Definition"; the URL keeps the choice (`?view=definition`). |
+| Definition | The YAML file the diagram is drawn from, read-only, with line numbers: name, repositories, secrets, MCP servers, integrations, agent defaults (model, runner), then the stages. |
+| Cords | Each transition is a button named "Transition 1 from Triage to plan", so cords can be reached by keyboard and read by a screen reader. |
+
 ## What OPX takes
 1. **Dagre-style layered layout for the graph view**: rank, order by barycenter, reduce crossings, then place; use it for "Arrange" on a function's boxes (graph view, auto-layout command). Take the published algorithm, not Warp's port.
 2. **Blocks as the unit of a view**: one object per statement group with its own header, collapse and "jump to end" (graph view, code box).
@@ -74,7 +85,10 @@ Looked at by hand in Chrome: `demo.warp.dev/factory/acme-engineering/blueprint`.
 13. **Group boxes** (Factory demo): the body of an `if` or a loop drawn inside its box's frame, with a count of what it holds, instead of only a separate page (graph layout).
 14. **Outline side panel** (Factory demo): every box listed; a click selects it and shows its ports, reads, writes and code (graph editor, with Step 3.c item 11 selection both ways).
 15. **Corner controls** (Factory demo): fit and zoom bottom right, minimap top left (graph editor, S2 look).
-16. Keep from before: OSC 133 blocks, one grid per block, own input editor, background find, local executor first.
+16. **Cords as named buttons** (Blueprint, 2026-12-10): every cord focusable, named "Cord from box A to box B", so the graph works by keyboard and screen reader (graph editor).
+17. **The zoom level as a percent** beside the corner controls (UI6).
+18. **A plan graph** (Blueprint's diagram of its YAML): a Markdown plan the project already has drawn as stages and transitions, with the Markdown as its Definition view (SY5).
+19. Keep from before: OSC 133 blocks, one grid per block, own input editor, background find, local executor first.
 
 Not taken: cloud sync, Drive sharing, GraphQL server, the factory and Oz cloud agents (out of scope for OPX 1.0).
 
