@@ -97,6 +97,15 @@ export async function saveFile(page: Page): Promise<void> {
 	await page.locator('.tab.dirty').first().waitFor({ state: 'detached' });
 }
 
+/** Runs a command from the command palette by its title. */
+export async function runCommand(page: Page, title: string): Promise<void> {
+	await page.keyboard.press('F1');
+	await page.locator('.quick-input-widget').waitFor({ state: 'visible' });
+	await page.keyboard.type(title, { delay: 40 });
+	await page.locator('.quick-input-list .monaco-list-row', { hasText: title }).first().waitFor();
+	await page.keyboard.press('Enter');
+}
+
 /** Reads a file of the scratch workspace from disk. */
 export function readWorkspaceFile(name: string): string {
 	return readFileSync(join(readRun().workspace, name), 'utf8');

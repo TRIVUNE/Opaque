@@ -1,15 +1,5 @@
 // Journey: the OPX mark in the title bar, the faint mark of an empty window, and the start page from its command.
-import type { Page } from 'playwright-core';
-import { check, connect, dismissFirstRun, runJourney, shot } from '../scripts/opx.ts';
-
-/** Runs a command from the command palette by its title. */
-async function runCommand(page: Page, title: string): Promise<void> {
-	await page.keyboard.press('F1');
-	await page.locator('.quick-input-widget').waitFor({ state: 'visible' });
-	await page.keyboard.type(title, { delay: 40 });
-	await page.locator('.quick-input-list .monaco-list-row', { hasText: title }).first().waitFor();
-	await page.keyboard.press('Enter');
-}
+import { check, connect, dismissFirstRun, runCommand, runJourney, shot } from '../scripts/opx.ts';
 
 // Phase 1: close the folder; the window reloads as an empty window.
 {

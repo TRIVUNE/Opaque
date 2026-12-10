@@ -61,6 +61,7 @@
 	font-size: 20px;
 }
 
+.opaque-start .opaque-start-recommended,
 .opaque-start .opaque-start-recent {
 	margin-top: 32px;
 }
@@ -73,14 +74,21 @@
 	color: var(--vscode-descriptionForeground);
 }
 
-.opaque-start .opaque-start-recent-title {
+.opaque-start .opaque-start-recent-title,
+.opaque-start .opaque-start-recommended-title {
 	margin: 0;
 	font-size: 12px;
 	font-weight: 400;
+	color: var(--vscode-descriptionForeground);
+}
+
+.opaque-start .opaque-start-recommended-title {
+	margin-bottom: 4px;
 }
 
 .opaque-start .opaque-start-view-all,
-.opaque-start .opaque-start-recent-item {
+.opaque-start .opaque-start-recent-item,
+.opaque-start .opaque-start-recommended-item {
 	font: inherit;
 	color: inherit;
 	background-color: transparent;
@@ -95,7 +103,8 @@
 	font-size: 12px;
 }
 
-.opaque-start .opaque-start-recent-item {
+.opaque-start .opaque-start-recent-item,
+.opaque-start .opaque-start-recommended-item {
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
@@ -107,33 +116,56 @@
 	color: var(--vscode-foreground);
 }
 
+.opaque-start .opaque-start-recommended-text {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	min-width: 0;
+	overflow: hidden;
+}
+
 .opaque-start .opaque-start-recent-name,
-.opaque-start .opaque-start-recent-path {
+.opaque-start .opaque-start-recent-path,
+.opaque-start .opaque-start-recommended-name,
+.opaque-start .opaque-start-recommended-detail {
 	min-width: 0;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
 
-.opaque-start .opaque-start-recent-name {
+.opaque-start .opaque-start-recent-name,
+.opaque-start .opaque-start-recommended-name {
 	flex: 0 1 auto;
 }
 
-.opaque-start .opaque-start-recent-path {
+.opaque-start .opaque-start-recent-path,
+.opaque-start .opaque-start-recommended-detail {
 	flex: 1 1 0;
 	text-align: right;
 	color: var(--vscode-descriptionForeground);
 }
 
+.opaque-start .opaque-start-recommended-status {
+	flex: 0 0 auto;
+	color: var(--vscode-descriptionForeground);
+}
+
+.opaque-start .opaque-start-recommended-item:disabled {
+	cursor: default;
+}
+
 .opaque-start .opaque-start-action:hover,
 .opaque-start .opaque-start-view-all:hover,
-.opaque-start .opaque-start-recent-item:hover {
+.opaque-start .opaque-start-recent-item:hover,
+.opaque-start .opaque-start-recommended-item:hover:not(:disabled) {
 	background-color: var(--vscode-list-hoverBackground);
 }
 
 .opaque-start .opaque-start-action:focus-visible,
 .opaque-start .opaque-start-view-all:focus-visible,
-.opaque-start .opaque-start-recent-item:focus-visible {
+.opaque-start .opaque-start-recent-item:focus-visible,
+.opaque-start .opaque-start-recommended-item:focus-visible {
 	outline: 1px solid var(--vscode-focusBorder);
 	outline-offset: -1px;
 }

@@ -42,10 +42,11 @@ Journeys are TypeScript on `playwright-core` (resolved from the repo `node_modul
 - `node opaque/.claude/skills/verify-opx/journeys/code-box.ts`
 - `node opaque/.claude/skills/verify-opx/journeys/brand.ts`
 - `node opaque/.claude/skills/verify-opx/journeys/look.ts`
+- `node opaque/.claude/skills/verify-opx/journeys/recommended.ts` (downloads 3 extensions from Open VSX; a few minutes)
 
 Each journey attaches to the instance in `current.json`, runs, writes screenshots and `<name>.result.json` to the evidence folder, prints the result, and exits non-zero on failure. Run them in the unsandboxed shell.
 
-Shared steps live in `scripts/opx.ts`: `connect`, `dismissFirstRun`, `openFile`, `toggleGraph`, `readBoxes`, `addCodeBox`, `saveFile`, `readWorkspaceFile`, `shot`, `check`, `runJourney`. A new journey is a file in `journeys/` that calls `runJourney(name, async (page, result) => { ... })`.
+Shared steps live in `scripts/opx.ts`: `connect`, `dismissFirstRun`, `runCommand`, `openFile`, `toggleGraph`, `readBoxes`, `addCodeBox`, `saveFile`, `readWorkspaceFile`, `shot`, `check`, `runJourney`. A new journey is a file in `journeys/` that calls `runJourney(name, async (page, result) => { ... })`.
 
 Stable handles (a selector may change upstream: if one fails, look at a screenshot, not at old notes):
 - Open a file: Ctrl+P, type the name, Enter. Tab: `.tab[data-resource-name="demo.ts"]`.
@@ -94,3 +95,5 @@ Reused from the launcher (called, never copied): `launch.ps1`, `cleanup\cleanup.
 - The first-run onboarding dialog ("Continue without Signing In", "Get Started") should not show with the seed settings. `dismissFirstRun` still clicks them with short timeouts, then presses Escape twice.
 - Code OSS cannot start in a sandboxed shell on Windows.
 - The window title shows `OPX verify <label>` (the launcher's session title).
+- Screenshots can hang ("page.screenshot: Timeout") while scripts still run: the GPU shows no frames, for example when the display sleeps. `Page.captureScreenshot` with `fromSurface: false` still returns. Wake the display and run again; do not drop the screenshots.
+- Installing an extension may open a file of the workspace (Python opened `demo.py`), which hides the start page: click the Start tab again.

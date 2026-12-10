@@ -6,6 +6,7 @@ import './media/start.css';
 import { $, addDisposableListener, append, clearNode, EventType } from '../../../../../base/browser/dom.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { Codicon } from '../../../../../base/common/codicons.js';
+import { toErrorMessage } from '../../../../../base/common/errorMessage.js';
 import { splitRecentLabel } from '../../../../../base/common/labels.js';
 import { DisposableStore } from '../../../../../base/common/lifecycle.js';
 import { isMacintosh, isWeb } from '../../../../../base/common/platform.js';
@@ -13,7 +14,9 @@ import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { localize } from '../../../../../nls.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { IEditorOptions } from '../../../../../platform/editor/common/editor.js';
+import { areSameExtensions } from '../../../../../platform/extensionManagement/common/extensionManagementUtil.js';
 import { ILabelService, Verbosity } from '../../../../../platform/label/common/label.js';
+import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { IProductService } from '../../../../../platform/product/common/productService.js';
 import { IStorageService } from '../../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
@@ -23,10 +26,23 @@ import { isRecentFolder, IWorkspacesService } from '../../../../../platform/work
 import { EditorPane } from '../../../../browser/parts/editor/editorPane.js';
 import { IEditorOpenContext } from '../../../../common/editor.js';
 import { IEditorGroup } from '../../../../services/editor/common/editorGroupsService.js';
+import { IWorkbenchExtensionManagementService } from '../../../../services/extensionManagement/common/extensionManagement.js';
 import { IHostService } from '../../../../services/host/browser/host.js';
 import { StartEditorInput } from './startEditorInput.js';
 
 const MAX_RECENT_PROJECTS = 5;
+
+interface IRecommendedExtension {
+	readonly label: string;
+	readonly detail: string;
+	readonly ids: readonly string[];
+}
+
+const RECOMMENDED_EXTENSIONS: readonly IRecommendedExtension[] = [
+	{ label: localize('opaqueStart.recExt.cpp', "C/C++"), detail: localize('opaqueStart.recExt.cppDetail', "clangd"), ids: ['llvm-vs-code-extensions.vscode-clangd'] },
+	{ label: localize('opaqueStart.recExt.python', "Python"), detail: localize('opaqueStart.recExt.pythonDetail', "Python and basedpyright"), ids: ['ms-python.python', 'detachhead.basedpyright'] },
+	{ label: localize('opaqueStart.recExt.csharp', "C#"), detail: localize('opaqueStart.recExt.csharpDetail', "Free OmniSharp"), ids: ['muhammad-sammy.csharp'] },
+];
 
 /**
  * Editor pane of the start page, shown in an empty window: the product name, three actions and the recent projects.
@@ -41,6 +57,13 @@ export class StartEditor extends EditorPane {
 
 	private readonly _recentDisposables = this._register(new DisposableStore());
 
+	private _recommended: HTMLElement | undefined;
+
+	private readonly _recommendedDisposables = this._register(new DisposableStore());
+
+	/** Rows whose install is running: a redraw in between (after each extension of a row) keeps them busy. */
+	private readonly _installing = new Set<IRecommendedExtension>();
+
 	constructor(
 		group: IEditorGroup,
 		@ITelemetryService telemetryService: ITelemetryService,
@@ -51,6 +74,8 @@ export class StartEditor extends EditorPane {
 		@IWorkspacesService private readonly _workspacesService: IWorkspacesService,
 		@ILabelService private readonly _labelService: ILabelService,
 		@IHostService private readonly _hostService: IHostService,
+		@IWorkbenchExtensionManagementService private readonly _extensionManagementService: IWorkbenchExtensionManagementService,
+		@INotificationService private readonly _notificationService: INotificationService,
 	) {
 		super(StartEditor.ID, group, telemetryService, themeService, storageService);
 	}
@@ -68,6 +93,10 @@ export class StartEditor extends EditorPane {
 		this._createAction(actions, Codicon.repoClone, localize('opaqueStart.cloneRepository', "Clone Repository"), 'git.clone');
 		this._createAction(actions, Codicon.newFile, localize('opaqueStart.newFile', "New File"), 'welcome.showNewFileEntries');
 
+		this._recommended = append(column, $('.opaque-start-recommended'));
+		this._register(this._extensionManagementService.onDidInstallExtensions(() => this._renderRecommended()));
+		this._register(this._extensionManagementService.onDidUninstallExtension(() => this._renderRecommended()));
+
 		this._recent = append(column, $('.opaque-start-recent'));
 		this._register(this._workspacesService.onDidChangeRecentlyOpened(() => this._renderRecent()));
 	}
@@ -82,7 +111,7 @@ export class StartEditor extends EditorPane {
 
 	override async setInput(input: StartEditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {
 		await super.setInput(input, options, context, token);
-		await this._renderRecent();
+		await Promise.all([this._renderRecommended(), this._renderRecent()]);
 	}
 
 	override focus(): void {
@@ -129,7 +158,68 @@ export class StartEditor extends EditorPane {
 		}
 	}
 
+	private async _renderRecommended(): Promise<void> {
+		const installed = await this._extensionManagementService.getInstalled();
+		if (!this._recommended || this._recommendedDisposables.isDisposed) {
+			return;
+		}
+
+		this._recommendedDisposables.clear();
+		clearNode(this._recommended);
+
+		append(this._recommended, $('h2.opaque-start-recommended-title')).textContent = localize('opaqueStart.recommendedExtensions', "Recommended Extensions");
+
+		for (const recommendation of RECOMMENDED_EXTENSIONS) {
+			const isInstalled = recommendation.ids.every(id => installed.some(local => areSameExtensions(local.identifier, { id })));
+			const isInstalling = this._installing.has(recommendation);
+			const item = append(this._recommended, $('button.opaque-start-recommended-item')) as HTMLButtonElement;
+			item.disabled = isInstalled || isInstalling;
+			if (item.disabled) {
+				item.setAttribute('aria-disabled', 'true');
+			}
+
+			const text = append(item, $('.opaque-start-recommended-text'));
+			append(text, $('span.opaque-start-recommended-name')).textContent = recommendation.label;
+			append(text, $('span.opaque-start-recommended-detail')).textContent = recommendation.detail;
+
+			const status = append(item, $('span.opaque-start-recommended-status'));
+			status.textContent = isInstalled ? localize('opaqueStart.recExt.installed', "Installed")
+				: isInstalling ? localize('opaqueStart.recExt.installing', "Installing...")
+					: localize('opaqueStart.recExt.install', "Install");
+
+			if (!item.disabled) {
+				this._recommendedDisposables.add(addDisposableListener(item, EventType.CLICK, async () => {
+					this._installing.add(recommendation);
+					await this._renderRecommended();
+					for (const id of recommendation.ids) {
+						const alreadyInstalled = (await this._extensionManagementService.getInstalled()).some(local => areSameExtensions(local.identifier, { id }));
+						if (alreadyInstalled) {
+							continue;
+						}
+						try {
+							await this._commandService.executeCommand('workbench.extensions.installExtension', id);
+						} catch (error) {
+							if (this._store.isDisposed) {
+								return;
+							}
+							this._notificationService.error(localize('opaqueStart.recExt.installError', "Failed to install {0}: {1}", recommendation.label, toErrorMessage(error)));
+							break;
+						}
+					}
+					this._installing.delete(recommendation);
+					if (!this._store.isDisposed) {
+						await this._renderRecommended();
+					}
+				}));
+			}
+		}
+	}
+
 	override clearInput(): void {
+		this._recommendedDisposables.clear();
+		if (this._recommended) {
+			clearNode(this._recommended);
+		}
 		this._recentDisposables.clear();
 		if (this._recent) {
 			clearNode(this._recent);
