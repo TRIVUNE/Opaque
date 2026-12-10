@@ -5,7 +5,7 @@
 import assert from 'assert';
 import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, type TextEdit } from '../../../common/graph/edit.js';
+import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, statementOfBox, type TextEdit } from '../../../common/graph/edit.js';
 import { freeValueName } from '../../../common/graph/assignments.js';
 import { collectIdentifiers } from '../../../common/graph/reader/tree.js';
 import type { Box, Graph } from '../../../common/graph/graph.js';
@@ -319,6 +319,32 @@ suite('Opaque - Graph edit', () => {
 	test('adds the missing comma after the last binding of an OpenSCAD let group', async () => {
 		const source = 'function mix(x) =\n    let (\n        a = x * 2,\n        b = a + 1\n    )\n    a + b;\n';
 		assert.deepStrictEqual(await typeAfterBinding(source, 'openscad', 0, 'c = b'), 'function mix(x) =\n    let (\n        a = x * 2,\n        b = a + 1,\n        c = b\n    )\n    a + b;\n');
+	});
+
+	test('inserts a line inside an Agda where with an even number of bindings', async () => {
+		const source = 'module M where\n\nmix : Float → Float\nmix input = f y\n  where\n    f = λ x → x\n    y = input\n';
+		assert.deepStrictEqual(await typeAfterBinding(source, 'agda', source.indexOf('mix input'), 'z = y'), 'module M where\n\nmix : Float → Float\nmix input = f y\n  where\n    f = λ x → x\n    y = input\n    z = y\n');
+	});
+
+	test('inserts a line inside a Faust with block, after its last definition', async () => {
+		const source = 'mix(input, gain) = f(y)\nwith {\n    f = \\(x).(x * gain);\n    y = input / 2;\n};\n';
+		assert.deepStrictEqual(await typeAfterBinding(source, 'faust', 0, 'z = y;'), 'mix(input, gain) = f(y)\nwith {\n    f = \\(x).(x * gain);\n    y = input / 2;\n    z = y;\n};\n');
+	});
+
+	test('adds a pair to a Clarity let, before the bracket that closes its pairs', async () => {
+		const source = '(define-private (mix (input uint) (gain uint))\n  (let ((sum (* input gain))\n        (y (/ sum u2)))\n    (+ sum y)))\n';
+		assert.deepStrictEqual(await typeAfterBinding(source, 'clarity', 0, '(z y)'), '(define-private (mix (input uint) (gain uint))\n  (let ((sum (* input gain))\n        (y (/ sum u2))\n        (z y))\n    (+ sum y)))\n');
+	});
+
+	test('the statement of a box inside a Roc definition is the whole definition', async () => {
+		const source = 'mix = |input, gain|\n    sum = List.walk(input, 0, |acc, s| acc + s * gain)\n    sum / 2\n';
+		const language = await loadLanguage(wasmDirs, 'roc');
+		const table = tableFor('roc', language);
+		const lambda = readGraph(source, language, table, 0)?.boxes.find(box => box.label.startsWith('|acc'));
+		assert.ok(lambda);
+		const statement = withTree(source, language, root => statementOfBox(source, root, table, lambda)?.node.text);
+
+		assert.deepStrictEqual(statement, 'sum = List.walk(input, 0, |acc, s| acc + s * gain)');
 	});
 
 	test('adds a link before a body that shares the line of the last link', async () => {

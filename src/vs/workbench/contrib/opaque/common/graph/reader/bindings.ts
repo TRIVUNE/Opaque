@@ -40,13 +40,13 @@ function bindingParts(form: TreeSitter.Node, table: LanguageTable): BindingParts
 		: !table.bindings?.includes(node.type) && table.writes.some(write => write.type === node.type);
 	// A form's head (Fennel's call: let) is not a definition.
 	const children = namedChildren(form).filter((child, index) => !child.type.includes('comment') && form.fieldNameForNamedChild(index) !== 'call');
-	const last = children[children.length - 1];
-	const body = form.childForFieldName('body') ?? (children.length > 1 && !isDefinition(last) ? last : undefined);
 	// A list of definitions (Nix's binding_set) holds the bindings.
-	const bindings = children.filter(child => child.id !== body?.id).flatMap(child => {
-		const definitions = namedChildren(child);
-		return definitions.length > 0 && definitions.every(isDefinition) ? definitions : [child];
-	});
+	const isDefinitionList = (node: TreeSitter.Node) => namedChildren(node).length > 0 && namedChildren(node).every(isDefinition);
+	// The body is the last child, or the first when the definitions come last (Faust's `f(y) with { y = ...; }`).
+	const last = children[children.length - 1];
+	const bodyCandidate = children.length > 1 && isDefinitionList(last) ? children[0] : last;
+	const body = form.childForFieldName('body') ?? (children.length > 1 && !isDefinition(bodyCandidate) ? bodyCandidate : undefined);
+	const bindings = children.filter(child => child.id !== body?.id).flatMap(child => isDefinitionList(child) ? namedChildren(child) : [child]);
 	if (bindings.some(isDefinition)) {
 		return { bindings, body: body && [body] };
 	}

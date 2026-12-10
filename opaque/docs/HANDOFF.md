@@ -31,9 +31,12 @@ Written 2026-12-09, updated 2026-12-10. Read this first when you resume on any m
 - verify-opx: start OPX with `Start-Process` in its own window (see SKILL.md); its profile turns off `workbench.tips.enabled`, so the empty window there shows no shortcut list.
 - Anysphere's extensions: only `pyright` and `cursor-pyright` are on Open VSX. Remote-SSH, WSL, Dev Containers, C/C++ and C# come from Cursor's own gallery and do not appear in OPX.
 
+## Done 2026-12-10, afternoon
+- L2 part 3: the code box works in Faust, Clarity, Agda and Roc (`add` 123 of 138). Agda's grammar now builds from source at the upstream head. Journey `code-box` passes.
+
 ## Next, in order
 Follow `PLAN.md` Step 5.c, section "Order" (user, 2026-12-10: keep the plan's order):
-1. L2 part 3: Faust and Clarity (create the group), Agda, Roc. Then L0 (the `name` column), L3 to L7.
+1. L0 (the `name` column), then the rest of L2 (create a group when there is none; open on `value1 = `), then L3 to L7.
 2. UI3 to UI6 alongside; SY1 to SY4 after track L.
 Work as pstack with Sonnet subagents (user, 2026-12-09); one unit per commit; Claude reviews, tests and commits.
 

@@ -15,7 +15,7 @@ Languages: 138.
 | language | add | connect | delete |
 | --- | --- | --- | --- |
 | ada | ok | MISSING (gain) | ok |
-| agda | PARSE ERROR | NOT OFFERED | ok |
+| agda | ok | NOT OFFERED | ok |
 | amber | ok | ok | ok |
 | apex | ok | ok | ok |
 | arduino | ok | ok | ok |
@@ -29,7 +29,7 @@ Languages: 138.
 | cairo | ok | PARSE ERROR | ok |
 | chuck | ok | PARSE ERROR | ok |
 | circom | ok | PARSE ERROR | ok |
-| clarity | PARSE ERROR | ok | PARSE ERROR |
+| clarity | ok | ok | PARSE ERROR |
 | clojure | ok | ok | MISSING (one box fewer) |
 | cmake | ok | NOT OFFERED | ok |
 | commonlisp | ok | MISSING (gain) | MISSING (one box fewer) |
@@ -47,7 +47,7 @@ Languages: 138.
 | elvish | ok | NOT OFFERED | ok |
 | enforce | ok | NOT OFFERED | ok |
 | erlang | ok | MISSING (gain) | PARSE ERROR |
-| faust | PARSE ERROR | PARSE ERROR | PARSE ERROR |
+| faust | ok | PARSE ERROR | PARSE ERROR |
 | fennel | ok | ok | MISSING (one box fewer) |
 | fish | ok | NOT OFFERED | ok |
 | forth | NO GRAPH | NO GRAPH | NO GRAPH |
@@ -116,7 +116,7 @@ Languages: 138.
 | racket | ok | ok | ok |
 | rescript | ok | ok | MISSING (one box fewer) |
 | ripple | ok | ok | ok |
-| roc | PARSE ERROR | NOT OFFERED | PARSE ERROR |
+| roc | ok | NOT OFFERED | MISSING (one box fewer) |
 | ruby | ok | ok | ok |
 | rust | ok | ok | ok |
 | scala | ok | ok | ok |
@@ -152,4 +152,4 @@ Languages: 138.
 | wgsl | ok | NOT OFFERED | ok |
 | zig | ok | PARSE ERROR | ok |
 | zsh | ok | ok | ok |
-| **ok / other** | 119 / 19 | 72 / 66 | 103 / 35 |
+| **ok / other** | 123 / 15 | 72 / 66 | 103 / 35 |

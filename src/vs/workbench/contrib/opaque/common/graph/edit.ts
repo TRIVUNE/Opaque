@@ -96,9 +96,14 @@ export function statementOfBox(source: string, root: TreeSitter.Node, table: Lan
 	return { node: statement, insideCall };
 }
 
-/** Whether `node` holds statements (a block, a body wrapper, a function or the file), so a statement stops below it. */
+/**
+ * Whether `node` holds statements (a block, a body wrapper, a function or the file), so a statement stops below it.
+ * A block that only holds the value of a definition (Roc's `sum = <expr_body>`) holds no statements.
+ */
 function isStatementHolder(node: TreeSitter.Node, table: LanguageTable): boolean {
-	return node.parent === null || table.blocks.includes(node.type) || table.bodyWrappers.includes(node.type) || table.functions.includes(node.type);
+	const isValueOfDefinition = node.namedChildCount === 1 && table.writes.some(write => write.type === node.parent?.type);
+	const isBlock = table.blocks.includes(node.type) && !isValueOfDefinition;
+	return node.parent === null || isBlock || table.bodyWrappers.includes(node.type) || table.functions.includes(node.type);
 }
 
 /**
@@ -135,7 +140,9 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
 		const bindingIndent = indentation(source, lastBinding.startIndex);
 		const bindingLineEnd = endOfLine(source, lastBinding.endIndex);
 		const lineBreakAt = source[bindingLineEnd - 1] === '\r' ? bindingLineEnd - 1 : bindingLineEnd;
-		const at = Math.max(lineBreakAt, lastBinding.endIndex);
+		// Brackets that close the group after its last binding (Clarity's `(y v)))`) stay after the new one.
+		const beforeCloser = /^[ \t]*[;,]?(?=[ \t]*[)\]}])/.exec(source.slice(lastBinding.endIndex, lineBreakAt));
+		const at = beforeCloser ? lastBinding.endIndex + beforeCloser[0].length : Math.max(lineBreakAt, lastBinding.endIndex);
 		// The separator the group's bindings use (OpenSCAD's comma) goes after the old last binding, before its trailing comment.
 		const separator = missingSeparator(source, lastBinding, bindingGroupOfBox(root, table, after)?.parts.bindings ?? []);
 		const trailing = separator ? source.slice(lastBinding.endIndex, at) : '';
@@ -159,14 +166,14 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
 
 /**
  * The last definition of a binding box's group (a Haskell where, a Nix let), found in the tree; undefined when the
- * group's names come from values only (Lisp's let pairs) or when the last binding shares its line with other code
- * (Fennel's `[f v] (body)`), where a new line inside the group would not parse.
+ * group's names come from values only (Lisp's let pairs) or when the last binding shares its line with other code than
+ * closing brackets (Fennel's `[f v] (body)`), where a new line inside the group would not parse.
  */
 export function lastBindingOfBox(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box): TreeSitter.Node | undefined {
 	const parts = bindingGroupOfBox(root, table, box)?.parts;
 	const last = parts?.outputs ? undefined : parts?.bindings.at(-1);
 	const restOfLine = last ? source.slice(last.endIndex, endOfLine(source, last.endIndex)) : '';
-	return /^[ \t]*[;,]?[ \t\r]*$/.test(restOfLine) ? last : undefined;
+	return /^[ \t]*[;,]?[ \t]*[)\]}]*[ \t\r]*$/.test(restOfLine) ? last : undefined;
 }
 
 /** The binding form a binding box is drawn from: the largest node inside the box that is one. */

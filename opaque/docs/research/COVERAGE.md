@@ -45,7 +45,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | elvish | mix | ok | ok | ok | n/a | ok | ok | ok | ok |
 | enforce | Mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | erlang | mix | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | n/a | MISSING (reads) | MISSING (writes) | MISSING (reads) |
-| faust | mix | ok | ok | n/a | n/a | n/a | ok | ok | MISSING (reads) |
+| faust | mix | ok | ok | n/a | n/a | n/a | ok | ok | ok |
 | fennel | mix | ok | ok | ok | ok | n/a | ok | ok | MISSING (reads) |
 | fish | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | forth | NO GRAPH | MISSING (no graph) | n/a | MISSING (no graph) | n/a | MISSING (no graph) | n/a | n/a | n/a |
@@ -150,4 +150,4 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | wgsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | zig | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | zsh | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
-| **ok / MISSING / n/a** | | 124 / 14 / 0 | 126 / 11 / 1 | 108 / 26 / 4 | 79 / 5 / 54 | 90 / 10 / 38 | 78 / 11 / 49 | 125 / 12 / 1 | 115 / 22 / 1 |
+| **ok / MISSING / n/a** | | 124 / 14 / 0 | 126 / 11 / 1 | 108 / 26 / 4 | 79 / 5 / 54 | 90 / 10 / 38 | 78 / 11 / 49 | 125 / 12 / 1 | 116 / 21 / 1 |

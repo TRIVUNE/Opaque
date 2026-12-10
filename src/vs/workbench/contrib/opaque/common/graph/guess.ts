@@ -15,8 +15,8 @@ const callTypes = /(^|_)(call|invocation|apply|application)(_expression|_expr)?$
 const writeTypes = /assignment$|assignment_expression$|declarator$|(^|_)(assignment|assign|assign_stmt|declaration|decl|definition|binding|bind|valbind|let|var|set|local|dim|mut)(_|$)/;
 // Write-like node types that define something other than a variable, or only part of a write.
 const notWriteTypes = /(^|_)(list|pattern|function|method|class|struct|type|enum|interface|module|import|use|package|namespace|trait|impl|field|parameter|param|macro|extern|export|signature|template|attribute|annotation|alias|label|constructor|procedure|proc|fn|func|fun|lambda|closure|record|union|protocol|generic|spec|constraint|data|instance|ffi|exception|event|modifier|contract|library|component|subprogram)(_|$)|^object_definition$/;
-// Node types of binding forms: a where, or a let ... in whose bindings come before its value.
-const bindingTypes = /(^|_)(where|binds|let_in)(_|$)|^(let|local)_(expression|expr|exp|bind)$|^declarations$/;
+// Node types of binding forms: a where, a let ... in whose bindings come before its value, or Faust's value with { definitions }.
+const bindingTypes = /(^|_)(where|binds|let_in)(_|$)|^(let|local)_(expression|expr|exp|bind)$|^declarations$|^with_environment$/;
 const readWriteTypes = /augmented|operator_assignment|compound/; // write types whose target is also read
 // Node types that hold statements: blocks, bodies, and plural sequences (Crystal's expressions, Elvish's chunk); not block_item_declaration.
 const blockTypes = /(^|_)(block|body|statements|expressions|chunk)$|^(block|body|compound|braced)_|declaration_list/;

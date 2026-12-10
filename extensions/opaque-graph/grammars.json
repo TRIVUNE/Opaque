@@ -27,13 +27,12 @@
 				"agda"
 			],
 			"repository": "https://github.com/tree-sitter/tree-sitter-agda",
-			"revision": "47802091de0cb8ac2533d67ac37e65692c5902c4",
-			"version": "v1.3.3",
-			"source": "release",
-			"url": "https://github.com/tree-sitter/tree-sitter-agda/releases/download/v1.3.3/tree-sitter-agda.wasm",
-			"sha256": "8d88926c064b19b756814b6633090e0a63674675e6663ff81b6cf16ec7c60d6e",
+			"revision": "e8d47a6987effe34d5595baf321d82d3519a8527",
+			"source": "build",
+			"archive": "https://codeload.github.com/tree-sitter/tree-sitter-agda/tar.gz/e8d47a6987effe34d5595baf321d82d3519a8527",
+			"sha256": "3b07e68c27efe0cae5bc4d1b0bb4f84fd04413a0a235215d91d2044d92176781",
 			"license": "MIT",
-			"licenseUrl": "https://raw.githubusercontent.com/tree-sitter/tree-sitter-agda/47802091de0cb8ac2533d67ac37e65692c5902c4/LICENSE"
+			"licenseUrl": "https://raw.githubusercontent.com/tree-sitter/tree-sitter-agda/e8d47a6987effe34d5595baf321d82d3519a8527/LICENSE"
 		},
 		{
 			"name": "alloy",
