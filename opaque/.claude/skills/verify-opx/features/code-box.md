@@ -10,6 +10,7 @@ The code box adds one line of code to the function from the graph: N opens a sma
 - `codebox-focus` after closing, focus returns to `.opaque-graph-editor`.
 - `codebox-save` the line is in the file on disk after toggling back and saving.
 - `codebox-languages` the same add/save flow works in Faust, Clarity, Agda and Roc.
+- `codebox-binding` inside a binding group (where, with, let) the box opens on an empty binding `value1 = ` with the name selected; type the name, press Tab, type the value. An untouched binding is removed on close.
 
 ## How to get to it (user POV)
 

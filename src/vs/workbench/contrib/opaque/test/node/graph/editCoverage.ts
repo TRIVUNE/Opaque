@@ -26,7 +26,14 @@ const editCoveragePath = path.join(process.cwd(), 'opaque/docs/research/EDIT_COV
 interface Lever {
 	boxes: (graph: Graph) => Box[]; // the boxes to try, in order: the first one the edit is offered for is used
 	edits: (sample: Sample, graph: Graph, root: TreeSitter.Node, box: Box) => TextEdit[] | string; // edits, or why the edit is not offered
-	missing: (graph: Graph, box: Box, changed: Graph, edits: TextEdit[]) => string | undefined; // what the new graph lacks, or undefined when it shows the change
+	missing: (graph: Graph, box: Box, changed: Graph, edits: TextEdit[], sample: Sample) => string | undefined; // what the new graph lacks, or undefined when it shows the change
+}
+
+/** The first free value name among the sample's identifiers: the name a new binding gets. */
+function valueNameOf(sample: Sample, root?: TreeSitter.Node): string | undefined {
+	return root
+		? freeValueName(collectIdentifiers(root, sample.table).map(node => node.text))
+		: withTree(sample.source, sample.language, sourceRoot => valueNameOf(sample, sourceRoot));
 }
 
 /** Every box of the graph, those of inner graphs included. */
@@ -106,17 +113,22 @@ const levers = {
 		edits: (sample, graph, root, box) => {
 			const { source, language, table } = sample;
 			const parameter = graph.boxes[0]?.outlets[0];
-			const line = insertLine(source, root, table, box, undefined);
+			const line = insertLine(source, root, table, box, undefined, valueNameOf(sample, root));
 			if (!line || !parameter) {
 				return 'no line';
+			}
+			const at = line.cursor - line.edit.start;
+			const rest = line.edit.text.slice(at);
+			if (line.name) {
+				// The binding already has its name: only its value is typed.
+				return [{ ...line.edit, text: line.edit.text.slice(0, at) + parameter + rest }];
 			}
 			// Step 1: type the parameter's name at the cursor of the new line, ended like the statement before it.
 			const anchorStatement = statementOfBox(source, root, table, box)?.node;
 			// The terminator is inside the statement's node (C's `double sum = 0;`) or right after it.
 			const ownTerminator = anchorStatement ? /[;,.]$/.exec(anchorStatement.text)?.[0] : undefined;
 			const terminator = ownTerminator ?? (anchorStatement ? terminatorAfter(source, anchorStatement.endIndex) : '');
-			const at = line.cursor - line.edit.start;
-			const typedLine: TextEdit = { ...line.edit, text: line.edit.text.slice(0, at) + parameter + terminator + line.edit.text.slice(at) };
+			const typedLine: TextEdit = { ...line.edit, text: line.edit.text.slice(0, at) + parameter + terminator + rest };
 			const typedText = applyEdits(source, [typedLine]);
 			// Steps 2 to 4: the value must parse, must become a box, and must take a name.
 			const named = withTree(typedText, language, typedRoot => {
@@ -135,9 +147,9 @@ const levers = {
 			}
 			return [{ start: 0, end: source.length, text: applyEdits(typedText, [named]) }];
 		},
-		missing: (graph, _box, changed) => {
-			const name = freeValueName(graph.boxes.flatMap(box => [...box.inlets, ...box.outlets]));
-			return changed.boxes.some(candidate => candidate.outlets.includes(name)) ? undefined : name;
+		missing: (_graph, _box, changed, _edits, sample) => {
+			const name = valueNameOf(sample);
+			return name && changed.boxes.some(candidate => candidate.outlets.includes(name)) ? undefined : name ?? 'no name';
 		},
 	},
 	connect: {
@@ -206,7 +218,7 @@ function runEdit(sample: Sample, graph: Graph, lever: Lever): string {
 	if (!changed) {
 		return 'NO GRAPH';
 	}
-	const missing = lever.missing(graph, offered.box, changed, offered.edits);
+	const missing = lever.missing(graph, offered.box, changed, offered.edits, sample);
 	return missing ? `MISSING (${missing})` : 'ok';
 }
 

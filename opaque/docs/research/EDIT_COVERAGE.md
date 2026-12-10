@@ -15,7 +15,7 @@ Languages: 138.
 | language | add | name | connect | delete |
 | --- | --- | --- | --- | --- |
 | ada | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
-| agda | ok | NOT OFFERED (no box for the value) | NOT OFFERED (no call) | ok |
+| agda | ok | ok | NOT OFFERED (no call) | ok |
 | amber | ok | NOT OFFERED (no form) | ok | ok |
 | apex | ok | NOT OFFERED (no form) | ok | ok |
 | arduino | ok | NOT OFFERED (no form) | ok | ok |
@@ -29,7 +29,7 @@ Languages: 138.
 | cairo | ok | NOT OFFERED (no form) | ok | ok |
 | chuck | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
 | circom | ok | NOT OFFERED (no form) | ok | ok |
-| clarity | ok | NOT OFFERED (bare value does not parse) | ok | PARSE ERROR (in source) |
+| clarity | ok | ok | ok | PARSE ERROR (in source) |
 | clojure | ok | NOT OFFERED (no form) | ok | ok |
 | cmake | ok | NOT OFFERED (no line) | NOT OFFERED (no call) | ok |
 | commonlisp | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
@@ -39,16 +39,16 @@ Languages: 138.
 | cython | ok | NOT OFFERED (no form) | ok | ok |
 | d | ok | NOT OFFERED (no form) | ok | ok |
 | dart | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
-| dhall | ok | NOT OFFERED (no box for the value) | ok | PARSE ERROR (in ERROR) |
+| dhall | ok | ok | ok | PARSE ERROR (in ERROR) |
 | eiffel | PARSE ERROR (in entity_declaration_group) | NOT OFFERED (bare value does not parse) | PARSE ERROR (in loop) | MISSING (expected 4 boxes) |
 | elisp | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
 | elixir | NOT OFFERED | NOT OFFERED | NOT OFFERED | NOT OFFERED |
-| elm | ok | NOT OFFERED (bare value does not parse) | ok | PARSE ERROR (in file) |
+| elm | ok | ok | ok | PARSE ERROR (in file) |
 | elvish | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | enforce | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | erlang | ok | NOT OFFERED (no line) | MISSING (gain) | PARSE ERROR (in clause_body) |
-| faust | ok | NOT OFFERED (bare value does not parse) | ok | PARSE ERROR (in program) |
-| fennel | ok | NOT OFFERED (no box for the value) | ok | ok |
+| faust | ok | ok | ok | PARSE ERROR (in program) |
+| fennel | ok | ok | ok | ok |
 | fish | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | forth | NO GRAPH | NO GRAPH | NO GRAPH | NO GRAPH |
 | fortran | ok | NOT OFFERED (bare value does not parse) | ok | ok |
@@ -63,12 +63,12 @@ Languages: 138.
 | glimmer-typescript | ok | NOT OFFERED (no form) | ok | ok |
 | glsl | ok | NOT OFFERED (no form) | ok | ok |
 | go | ok | ok | ok | ok |
-| gren | ok | NOT OFFERED (bare value does not parse) | ok | PARSE ERROR (in file) |
+| gren | ok | ok | ok | PARSE ERROR (in file) |
 | groovy | ok | NOT OFFERED (no form) | ok | ok |
 | hack | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
 | hare | ok | NOT OFFERED (no form) | ok | ok |
 | haskell-literate | NO GRAPH | NO GRAPH | NO GRAPH | NO GRAPH |
-| haskell | ok | NOT OFFERED (bare value does not parse) | ok | ok |
+| haskell | ok | ok | ok | ok |
 | haxe | ok | NOT OFFERED (no form) | ok | ok |
 | hlsl | ok | NOT OFFERED (no form) | ok | ok |
 | idris | PARSE ERROR (in idris) | NOT OFFERED (bare value does not parse) | NOT OFFERED (no call) | PARSE ERROR (in rhs) |
@@ -77,7 +77,7 @@ Languages: 138.
 | java | ok | ok | ok | ok |
 | javascript | ok | ok | ok | ok |
 | jq | ok | NOT OFFERED (bare value does not parse) | NOT OFFERED (no call) | ok |
-| jsonnet | ok | NOT OFFERED (bare value does not parse) | NOT OFFERED (no call) | PARSE ERROR (in ERROR) |
+| jsonnet | ok | ok | NOT OFFERED (no call) | PARSE ERROR (in ERROR) |
 | julia | ok | ok | ok | ok |
 | kcl | ok | NOT OFFERED (no form) | ok | ok |
 | koka | NO GRAPH | NO GRAPH | NO GRAPH | NO GRAPH |
@@ -91,15 +91,15 @@ Languages: 138.
 | mojo | ok | NOT OFFERED (no form) | ok | ok |
 | moonbit | ok | NOT OFFERED (no form) | ok | ok |
 | move | ok | NOT OFFERED (no form) | ok | ok |
-| nickel | ok | NOT OFFERED (bare value does not parse) | ok | PARSE ERROR (in fun_expr) |
-| nix | ok | NOT OFFERED (bare value does not parse) | ok | PARSE ERROR (in binding) |
+| nickel | ok | ok | ok | PARSE ERROR (in fun_expr) |
+| nix | ok | ok | ok | PARSE ERROR (in binding) |
 | nqc | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | nu | MISSING (one more box with the same code) | NOT OFFERED (no box for the value) | NOT OFFERED (no call) | ok |
 | objc | ok | NOT OFFERED (no form) | ok | ok |
-| ocaml | ok | NOT OFFERED (no box for the value) | MISSING (gain) | PARSE ERROR (missing value_name) |
+| ocaml | ok | ok | MISSING (gain) | PARSE ERROR (missing value_name) |
 | odin | ok | NOT OFFERED (no form) | ok | ok |
 | opencl | ok | NOT OFFERED (no form) | ok | ok |
-| openscad | ok | NOT OFFERED (bare value does not parse) | ok | PARSE ERROR (in function_item) |
+| openscad | ok | ok | ok | PARSE ERROR (in function_item) |
 | pascal | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
 | perl | ok | NOT OFFERED (no form) | PARSE ERROR (in scalar) | ok |
 | php-only | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
@@ -111,7 +111,7 @@ Languages: 138.
 | purescript | PARSE ERROR (in purescript) | NOT OFFERED (no box for the value) | ok | PARSE ERROR (in exp_apply) |
 | python | ok | ok | ok | ok |
 | qmljs | ok | NOT OFFERED (no form) | ok | ok |
-| quint | ok | NOT OFFERED (bare value does not parse) | MISSING (gain) | PARSE ERROR (missing identifier) |
+| quint | ok | ok | MISSING (gain) | PARSE ERROR (missing identifier) |
 | r | ok | ok | ok | ok |
 | racket | ok | NOT OFFERED (no box for the value) | ok | ok |
 | rescript | ok | NOT OFFERED (no form) | ok | ok |
@@ -137,7 +137,7 @@ Languages: 138.
 | tact | ok | NOT OFFERED (no form) | ok | ok |
 | tcl | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | teal | ok | NOT OFFERED (bare value does not parse) | ok | ok |
-| tlaplus | ok | NOT OFFERED (bare value does not parse) | NOT OFFERED (no call) | PARSE ERROR (in ERROR) |
+| tlaplus | ok | ok | NOT OFFERED (no call) | PARSE ERROR (in ERROR) |
 | tolk | ok | NOT OFFERED (no form) | ok | ok |
 | tsx | ok | ok | ok | ok |
 | typescript | ok | ok | ok | ok |
@@ -152,4 +152,4 @@ Languages: 138.
 | wgsl | ok | NOT OFFERED (bare value does not parse) | NOT OFFERED (no call) | ok |
 | zig | ok | NOT OFFERED (no form) | ok | ok |
 | zsh | ok | ok | ok | ok |
-| **ok / other** | 123 / 15 | 16 / 122 | 86 / 52 | 112 / 26 |
+| **ok / other** | 123 / 15 | 31 / 107 | 86 / 52 | 112 / 26 |

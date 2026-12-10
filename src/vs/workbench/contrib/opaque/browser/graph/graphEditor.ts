@@ -17,7 +17,7 @@ import { EditOperation } from '../../../../../editor/common/core/editOperation.j
 import { EditorOption } from '../../../../../editor/common/config/editorOptions.js';
 import { Range } from '../../../../../editor/common/core/range.js';
 import { ILanguageConfigurationService } from '../../../../../editor/common/languages/languageConfigurationRegistry.js';
-import { ITextModel } from '../../../../../editor/common/model.js';
+import { ITextModel, TrackedRangeStickiness } from '../../../../../editor/common/model.js';
 import { KeyCode } from '../../../../../base/common/keyCodes.js';
 import { ILanguageFeaturesService } from '../../../../../editor/common/services/languageFeatures.js';
 import { IResolvedTextEditorModel, ITextModelService } from '../../../../../editor/common/services/resolverService.js';
@@ -516,7 +516,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const source = model.getValue();
-		const insertion = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => insertLine(source, root, table, anchor, shown.boxes[1]));
+		const insertion = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => insertLine(source, root, table, anchor, shown.boxes[1], freeValueName(this._identifierNames(root, table))));
 		if (!insertion) {
 			this._notificationService.info(localize('opaqueGraph.noLine', "There is no place to add a line here."));
 			return;
@@ -526,7 +526,8 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const position = model.getPositionAt(insertion.cursor);
-		this._openNewBoxEditor(model, position.lineNumber, position, layoutGraph(shown).places.get(anchor.id), anchor.id === 0);
+		const insertedLine = insertedLineText(insertion.edit, insertion.cursor);
+		this._openNewBoxEditor(model, position.lineNumber, position, layoutGraph(shown).places.get(anchor.id), anchor.id === 0, insertedLine, insertion.name);
 	}
 
 	/** Writes, replaces or removes the port comment above the selected box. */
@@ -583,6 +584,11 @@ export class GraphEditor extends EditorPane {
 		this._edit((root, table) => addArgument(root, table, box, name), localize('opaqueGraph.noCall', "{0} has no call to pass {1} to.", box.label, name));
 	}
 
+	/** The text of every identifier in the tree, so a new value name is free of them. */
+	private _identifierNames(root: TreeNode, table: LanguageTable): string[] {
+		return collectIdentifiers(root, table).map(node => node.text);
+	}
+
 	/**
 	 * A cord dragged from an empty outlet: asks for a name for the box's value, then writes the assignment
 	 * and the connection as one edit (D24).
@@ -602,7 +608,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		// Every identifier of the file counts: a name in a nested block or outside the function must not be taken again.
-		const fileNames = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => collectIdentifiers(root, table).map(node => node.text)) ?? [];
+		const fileNames = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => this._identifierNames(root, table)) ?? [];
 		const shownNames = shown.boxes.flatMap(box => [...box.inlets, ...box.outlets]);
 		const usedNames = [...fileNames, ...shownNames];
 		const name = await this._quickInputService.input({
@@ -670,8 +676,8 @@ export class GraphEditor extends EditorPane {
 		return true;
 	}
 
-	/** Shows a code editor for the empty line `lineNumber`; it closes on Escape, Ctrl+Enter or when it loses focus. */
-	private _openNewBoxEditor(model: ITextModel, lineNumber: number, position: { lineNumber: number; column: number }, place: Place | undefined, besideParameters: boolean): void {
+	/** Shows a code editor for the new line `lineNumber`; it closes on Escape, Ctrl+Enter or when it loses focus. */
+	private _openNewBoxEditor(model: ITextModel, lineNumber: number, position: { lineNumber: number; column: number }, place: Place | undefined, besideParameters: boolean, insertedLine: string, name: { start: number; end: number } | undefined): void {
 		if (!this._graph) {
 			return;
 		}
@@ -698,6 +704,12 @@ export class GraphEditor extends EditorPane {
 		this._newBox.value = box;
 		showOnlyNewLines();
 		editor.setPosition(position);
+		// A new binding opens with its name selected; Tab then moves to where its value goes, which moves as the name is typed.
+		const valueMark = name ? editor.createDecorationsCollection([{ range: Range.fromPositions(position), options: { description: 'opaque-new-box-value', stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges } }]) : undefined;
+		let tabbedToValue = false;
+		if (name) {
+			editor.setSelection(Range.fromPositions(model.getPositionAt(name.start), model.getPositionAt(name.end)));
+		}
 		editor.revealPositionInCenterIfOutsideViewport(position);
 		editor.focus();
 		box.store.add(editor.onDidChangeModelContent(showOnlyNewLines));
@@ -711,13 +723,22 @@ export class GraphEditor extends EditorPane {
 			const currentLine = lineMark.getRange(0)?.startLineNumber;
 			this._newBox.clear();
 			if (currentLine !== undefined) {
-				this._trimEmptyLine(model, currentLine, originalLineCount);
+				this._trimEmptyLine(model, currentLine, originalLineCount, insertedLine);
 			}
 		};
 		box.store.add(editor.onDidBlurEditorText(close));
 		box.store.add(editor.onKeyDown(event => {
 			const isEscape = event.keyCode === KeyCode.Escape;
 			const isCtrlEnter = (event.ctrlKey || event.metaKey) && event.keyCode === KeyCode.Enter;
+			const isPlainTab = event.keyCode === KeyCode.Tab && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+			const valuePosition = valueMark?.getRange(0)?.getStartPosition();
+			if (isPlainTab && valuePosition && !tabbedToValue) {
+				event.preventDefault();
+				event.stopPropagation();
+				tabbedToValue = true;
+				editor.setPosition(valuePosition);
+				return;
+			}
 			if (isEscape || isCtrlEnter) {
 				event.preventDefault();
 				event.stopPropagation();
@@ -750,17 +771,30 @@ export class GraphEditor extends EditorPane {
 		}
 	}
 
-	/** Removes the new line again when the user left it empty and no line was lost since. */
-	private _trimEmptyLine(model: ITextModel, lineNumber: number, originalLineCount: number): void {
+	/** Removes the new line again when the user left it empty or untouched, and no line was lost since. */
+	private _trimEmptyLine(model: ITextModel, lineNumber: number, originalLineCount: number, insertedLine: string): void {
 		const textModel = this._textModel;
 		if (!textModel || textModel.textEditorModel !== model || textModel.isReadonly()) {
 			return;
 		}
-		const isEmpty = lineNumber <= model.getLineCount() && model.getLineContent(lineNumber).trim().length === 0;
-		if (!isEmpty || model.getLineCount() < originalLineCount) {
+		if (lineNumber > model.getLineCount() || model.getLineCount() < originalLineCount) {
 			return;
 		}
-		applyTextEdits(model, [removeLine(model.getValue(), lineNumber)]);
+		const content = model.getLineContent(lineNumber);
+		const isEmpty = content.trim().length === 0;
+		const isUntouched = content === insertedLine;
+		// Closing brackets already after the new binding on its line (Clarity's `))`) stay when the line goes.
+		const trailingClosers = !isUntouched && content.startsWith(insertedLine) && /^[ \t]*[)\]}]*[ \t]*$/.test(content.slice(insertedLine.length));
+		if (!isEmpty && !isUntouched && !trailingClosers) {
+			return;
+		}
+		if (isUntouched || isEmpty) {
+			applyTextEdits(model, [removeLine(model.getValue(), lineNumber)]);
+			return;
+		}
+		const lineStart = model.getOffsetAt({ lineNumber, column: 1 });
+		const breakLength = lineNumber > 1 ? model.getEOL().length : 0;
+		applyTextEdits(model, [{ start: lineStart - breakLength, end: lineStart + insertedLine.length, text: '' }]);
 	}
 
 	/** Opens the box: an if or loop shows its inner graph, a call its callee's graph, anything else its code. With `reveal`, always its code. */
@@ -844,6 +878,14 @@ function newBoxEditorOptions(configurationService: IConfigurationService): Retur
 	options.renderLineHighlight = 'none';
 	options.wordWrap = 'on';
 	return options;
+}
+
+/** The part of the inserted text that sits on the line of `cursor`, without its line break. */
+function insertedLineText(edit: TextEdit, cursor: number): string {
+	const at = cursor - edit.start;
+	const lineStart = Math.max(edit.text.lastIndexOf('\n', at - 1), edit.text.lastIndexOf('\r', at - 1)) + 1;
+	const lineEnd = edit.text.slice(at).search(/[\r\n]/);
+	return edit.text.slice(lineStart, lineEnd < 0 ? edit.text.length : at + lineEnd);
 }
 
 /** Applies the edits as one undo step. */

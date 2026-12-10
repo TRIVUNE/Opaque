@@ -56,8 +56,22 @@ function typeLine(source: string, line: { edit: TextEdit; cursor: number } | und
 }
 
 /** The insertLine edit for `after`, computed on a tree of `source`. */
-function placeLine(source: string, language: TreeSitter.Language, table: LanguageTable, after: Box, firstStatement: Box | undefined): { edit: TextEdit; cursor: number } | undefined {
-	return withTree(source, language, root => insertLine(source, root, table, after, firstStatement));
+function placeLine(source: string, language: TreeSitter.Language, table: LanguageTable, after: Box, firstStatement: Box | undefined, valueName?: string): { edit: TextEdit; cursor: number; name?: { start: number; end: number } } | undefined {
+	return withTree(source, language, root => insertLine(source, root, table, after, firstStatement, valueName));
+}
+
+/** The text after the edit, the inserted name's text, and the text from the cursor to the line end. */
+function snapshotLine(source: string, line: { edit: TextEdit; cursor: number; name?: { start: number; end: number } } | undefined): { text: string; name: string | undefined; rest: string } | undefined {
+	if (!line) {
+		return undefined;
+	}
+	const text = applyEdits(source, [line.edit]);
+	const lineEnd = text.indexOf('\n', line.cursor);
+	return {
+		text,
+		name: line.name ? text.slice(line.name.start, line.name.end) : undefined,
+		rest: text.slice(line.cursor, lineEnd < 0 ? text.length : lineEnd),
+	};
 }
 
 /** The text after a line is inserted for the first binding box of `source` (read from `offset`), with `typed` written at the cursor. */
@@ -67,6 +81,15 @@ async function typeAfterBinding(source: string, languageId: string, offset: numb
 	const after = readGraph(source, language, table, offset)?.boxes.find(box => box.kind === 'binding');
 	assert.ok(after);
 	return typeLine(source, placeLine(source, language, table, after, undefined), typed);
+}
+
+/** The snapshot of the line inserted after the first binding box of `source` (read from `offset`), shaped with `valueName`. */
+async function nameAfterBinding(source: string, languageId: string, offset: number, valueName: string): Promise<{ text: string; name: string | undefined; rest: string } | undefined> {
+	const language = await loadLanguage(wasmDirs, languageId);
+	const table = tableFor(languageId, language);
+	const after = readGraph(source, language, table, offset)?.boxes.find(box => box.kind === 'binding');
+	assert.ok(after);
+	return withTree(source, language, root => snapshotLine(source, insertLine(source, root, table, after, undefined, valueName)));
 }
 
 async function readTestGraph(source: string, languageId: string, table: LanguageTable): Promise<{ language: TreeSitter.Language; graph: Graph }> {
@@ -334,6 +357,56 @@ suite('Opaque - Graph edit', () => {
 	test('adds a pair to a Clarity let, before the bracket that closes its pairs', async () => {
 		const source = '(define-private (mix (input uint) (gain uint))\n  (let ((sum (* input gain))\n        (y (/ sum u2)))\n    (+ sum y)))\n';
 		assert.deepStrictEqual(await typeAfterBinding(source, 'clarity', 0, '(z y)'), '(define-private (mix (input uint) (gain uint))\n  (let ((sum (* input gain))\n        (y (/ sum u2))\n        (z y))\n    (+ sum y)))\n');
+	});
+
+	test('a new Haskell where binding is empty and named value1, with the name selected', async () => {
+		const source = 'mix input gain = f y\n  where\n    f = \\x -> x * gain\n    y = scale input gain\n';
+		assert.deepStrictEqual(await nameAfterBinding(source, 'haskell', 0, 'value1'), {
+			text: 'mix input gain = f y\n  where\n    f = \\x -> x * gain\n    y = scale input gain\n    value1 = \n',
+			name: 'value1',
+			rest: '',
+		});
+	});
+
+	test('a new Clarity let pair is an empty binding named value1, with the name selected', async () => {
+		const source = '(define-private (mix (input uint) (gain uint))\n  (let ((sum (* input gain))\n        (y (/ sum u2)))\n    (+ sum y)))\n';
+		assert.deepStrictEqual(await nameAfterBinding(source, 'clarity', 0, 'value1'), {
+			text: '(define-private (mix (input uint) (gain uint))\n  (let ((sum (* input gain))\n        (y (/ sum u2))\n        (value1 ))\n    (+ sum y)))\n',
+			name: 'value1',
+			rest: '))',
+		});
+	});
+
+	test('a new OCaml let link is an empty binding named value1, with the name selected', async () => {
+		const source = 'let mix input gain =\n  let sum = total input in\n  let y = scale sum gain in\n  f y\n';
+		assert.deepStrictEqual(await nameAfterBinding(source, 'ocaml', 0, 'value1'), {
+			text: 'let mix input gain =\n  let sum = total input in\n  let y = scale sum gain in\n  let value1 =  in\n  f y\n',
+			name: 'value1',
+			rest: ' in',
+		});
+	});
+
+	test('a new Faust with binding is an empty binding named value1, with the name selected', async () => {
+		const source = 'mix(input, gain) = f(y)\nwith {\n    f = \\(x).(x * gain);\n    y = input / 2;\n};\n';
+		assert.deepStrictEqual(await nameAfterBinding(source, 'faust', 0, 'value1'), {
+			text: 'mix(input, gain) = f(y)\nwith {\n    f = \\(x).(x * gain);\n    y = input / 2;\n    value1 = ;\n};\n',
+			name: 'value1',
+			rest: ';',
+		});
+	});
+
+	test('a plain language line stays empty when a value name is given', async () => {
+		const { language, graph } = await readTestGraph(typescriptSource, 'typescript', languages.typescript);
+		const after = findBox(graph, 'total');
+		assert.ok(after);
+		const plain = placeLine(typescriptSource, language, languages.typescript, after, undefined);
+		assert.ok(plain);
+
+		assert.deepStrictEqual(snapshotLine(typescriptSource, placeLine(typescriptSource, language, languages.typescript, after, undefined, 'value1')), {
+			text: applyEdits(typescriptSource, [plain.edit]),
+			name: undefined,
+			rest: '',
+		});
 	});
 
 	test('the statement of a box inside a Roc definition is the whole definition', async () => {

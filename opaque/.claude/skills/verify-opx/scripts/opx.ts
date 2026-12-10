@@ -75,7 +75,15 @@ export async function readBoxes(page: Page): Promise<string[]> {
 		boxes => boxes.map(box => box.textContent ?? ''));
 }
 
-/** Presses N in the graph and types one line into the new code box, then closes it with Ctrl+Enter. */
+/** The Playwright key for one typed character: a space and a tab have names of their own. */
+function keyName(character: string): string {
+	if (character === ' ') {
+		return 'Space';
+	}
+	return character === '\t' ? 'Tab' : character;
+}
+
+/** Presses N in the graph and types one line into the new code box (a tab moves from a new binding's name to its value), then closes it with Ctrl+Enter. */
 export async function addCodeBox(page: Page, code: string): Promise<void> {
 	await page.locator('.opaque-graph-editor').focus();
 	await page.keyboard.press('n');
@@ -83,7 +91,7 @@ export async function addCodeBox(page: Page, code: string): Promise<void> {
 	// Keys typed before the small editor has focus are lost.
 	await page.locator('.new-box .monaco-editor.focused').waitFor();
 	for (const character of code) {
-		await page.keyboard.press(character === ' ' ? 'Space' : character);
+		await page.keyboard.press(keyName(character));
 	}
 	await page.keyboard.press('Control+Enter');
 	await page.locator('.new-box').waitFor({ state: 'detached' });

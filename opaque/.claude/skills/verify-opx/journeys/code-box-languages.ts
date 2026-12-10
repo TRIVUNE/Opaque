@@ -9,7 +9,7 @@ const cases = [
 		language: 'faust',
 		lineToClick: 'mix(a, b)',
 		anchor: 'f(y)',
-		typed: 'z = y;',
+		typed: 'z\ty',
 		expected: [
 			'mix(a, b) = f(y)',
 			'with {',
@@ -25,7 +25,7 @@ const cases = [
 		language: 'clarity',
 		lineToClick: '(let ((sum',
 		anchor: '(let',
-		typed: '(z y)',
+		typed: 'z\ty',
 		expected: [
 			'(define-private (mix (a uint) (b uint))',
 			'  (let ((sum (+ a b))',
@@ -40,7 +40,7 @@ const cases = [
 		language: 'agda',
 		lineToClick: 'mix a = f y',
 		anchor: 'where',
-		typed: 'z = y',
+		typed: 'z\ty',
 		expected: [
 			'module demo where',
 			'',

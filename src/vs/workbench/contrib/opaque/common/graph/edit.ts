@@ -115,13 +115,14 @@ function isStatementHolder(node: TreeSitter.Node, table: LanguageTable): boolean
 }
 
 /**
- * The edit that inserts one empty line for a new statement: after the line where the statement of `after` ends (before
+ * The edit that inserts one line for a new statement: after the line where the statement of `after` ends (before
  * the closing brackets that end an enclosing form when only those follow it), or before `firstStatement`
  * when `after` is the parameters box, indented like that neighbour and with the source's own line break. `cursor` is
- * the offset in the new text at the end of the new line's indentation. Undefined when there is no statement to place
- * the line next to (an empty body).
+ * the offset in the new text at the end of the new line's indentation. With `valueName`, a binding group gets an
+ * empty binding named `valueName`, and `name` is the range of that name after the edit. Undefined when there is no
+ * statement to place the line next to (an empty body).
  */
-export function insertLine(source: string, root: TreeSitter.Node, table: LanguageTable, after: Box, firstStatement: Box | undefined): { edit: TextEdit; cursor: number } | undefined {
+export function insertLine(source: string, root: TreeSitter.Node, table: LanguageTable, after: Box, firstStatement: Box | undefined, valueName?: string): { edit: TextEdit; cursor: number; name?: { start: number; end: number } } | undefined {
 	const eol = source.includes('\r\n') ? '\r\n' : '\n';
 	if (after.id === 0) {
 		if (!firstStatement) {
@@ -138,9 +139,12 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
 		const bodyIndent = indentation(source, link.bodyStart);
 		const bodyStartsItsLine = bodyLineStart + bodyIndent.length === link.bodyStart;
 		const start = bodyStartsItsLine ? bodyLineStart : link.bodyStart;
-		const text = bodyStartsItsLine ? bodyIndent + link.prefix + link.suffix + eol : link.prefix + link.suffix + ' ';
-		const cursor = start + (bodyStartsItsLine ? bodyIndent.length : 0) + link.prefix.length;
-		return { edit: { start, end: start, text }, cursor };
+		const at = start + (bodyStartsItsLine ? bodyIndent.length : 0);
+		const empty = valueName ? emptyBinding(source, root, table, link.binding, valueName) : undefined;
+		const text = bodyStartsItsLine ? bodyIndent + link.prefix + (empty?.text ?? '') + link.suffix + eol : link.prefix + (empty?.text ?? '') + link.suffix + ' ';
+		const cursor = empty ? at + link.prefix.length + empty.valueOffset : at + link.prefix.length;
+		const name = empty && valueName ? { start: at + link.prefix.length + empty.nameOffset, end: at + link.prefix.length + empty.nameOffset + valueName.length } : undefined;
+		return { edit: { start, end: start, text }, cursor, name };
 	}
 	const lastBinding = after.kind === 'binding' ? lastBindingOfBox(source, root, table, after) : undefined;
 	if (lastBinding) {
@@ -155,8 +159,14 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
 		const separator = missingSeparator(source, lastBinding, bindingGroupOfBox(root, table, after)?.parts.bindings ?? []);
 		const trailing = separator ? source.slice(lastBinding.endIndex, at) : '';
 		const start = at - trailing.length;
-		const text = separator + trailing + eol + bindingIndent;
-		return { edit: { start, end: at, text }, cursor: start + text.length };
+		const base = separator + trailing + eol + bindingIndent;
+		const empty = valueName ? emptyBinding(source, root, table, { start: lastBinding.startIndex, end: lastBinding.endIndex }, valueName) : undefined;
+		// The mark that ends the last binding (Faust's `;`) ends the new one too.
+		const terminator = empty ? /^[ \t]*[;.]/.exec(source.slice(lastBinding.endIndex, bindingLineEnd))?.[0].trimStart() ?? '' : '';
+		const text = base + (empty ? empty.text + terminator : '');
+		const cursor = empty ? start + base.length + empty.valueOffset : start + text.length;
+		const name = empty && valueName ? { start: start + base.length + empty.nameOffset, end: start + base.length + empty.nameOffset + valueName.length } : undefined;
+		return { edit: { start, end: at, text }, cursor, name };
 	}
 	const indent = indentation(source, after.start);
 	const statement = statementOfBox(source, root, table, after)?.node;
@@ -170,6 +180,45 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
 		return { edit: { start: lineEnd + 1, end: lineEnd + 1, text: indent + eol }, cursor: lineEnd + 1 + indent.length };
 	}
 	return { edit: { start: lineEnd, end: lineEnd, text: eol + indent }, cursor: lineEnd + eol.length + indent.length };
+}
+
+/**
+ * The text of an empty binding shaped like `binding`: its name replaced by `valueName` and its value removed, so
+ * `y = sum / 2` gives `value1 = `. `nameOffset` and `valueOffset` are offsets inside that text: where the name starts
+ * and where the value was, so the cursor can go there. Undefined when the binding has no name or no value to remove.
+ */
+export function emptyBinding(source: string, root: TreeSitter.Node, table: LanguageTable, binding: { start: number; end: number }, valueName: string): { text: string; nameOffset: number; valueOffset: number } | undefined {
+	const node = nodeInRange(root, binding);
+	const name = node && collectIdentifiers(node, table)[0];
+	let value = node?.lastNamedChild;
+	// A node that starts with other syntax (Haskell's match holds `= expr`) keeps that syntax before the value.
+	while (value) {
+		const children = namedChildren(value);
+		if (children.length !== 1 || children[0].startIndex === value.startIndex) {
+			break;
+		}
+		value = children[0];
+	}
+	if (!node || !name || !value || value.id === name.id) {
+		return undefined;
+	}
+	const before = source.slice(binding.start, name.startIndex);
+	const between = source.slice(name.endIndex, value.startIndex);
+	const after = source.slice(value.endIndex, binding.end);
+	const text = before + valueName + between + after;
+	return { text, nameOffset: before.length, valueOffset: before.length + valueName.length + between.length };
+}
+
+/** The largest node that lies inside the binding's range; undefined when the range holds no such node. */
+function nodeInRange(root: TreeSitter.Node, binding: { start: number; end: number }): TreeSitter.Node | undefined {
+	let node = root.descendantForIndex(binding.start, Math.max(binding.start, binding.end - 1));
+	if (!node || node.startIndex < binding.start || node.endIndex > binding.end) {
+		return undefined;
+	}
+	while (node.parent && binding.start <= node.parent.startIndex && node.parent.endIndex <= binding.end) {
+		node = node.parent;
+	}
+	return node;
 }
 
 /**
