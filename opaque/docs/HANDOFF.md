@@ -33,9 +33,8 @@ Written 2026-12-09, updated 2026-12-10. Read this first when you resume on any m
 
 ## Next, in order
 Follow `PLAN.md` Step 5.c, section "Order" (user, 2026-12-10: keep the plan's order):
-1. X1 is built and installs all three extensions; tick it after the journeys `recommended` and `brand` pass with screenshots (they hung on 2026-12-10 because the display gave no frames).
-2. L2 part 3: Faust and Clarity (create the group), Agda, Roc. Then L0 (the `name` column), L3 to L7.
-3. UI3 to UI6 alongside; SY1 to SY4 after track L.
+1. L2 part 3: Faust and Clarity (create the group), Agda, Roc. Then L0 (the `name` column), L3 to L7.
+2. UI3 to UI6 alongside; SY1 to SY4 after track L.
 Work as pstack with Sonnet subagents (user, 2026-12-09); one unit per commit; Claude reviews, tests and commits.
 
 Found, not acted on:
