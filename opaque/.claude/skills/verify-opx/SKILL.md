@@ -40,6 +40,8 @@ Journeys are TypeScript on `playwright-core` (resolved from the repo `node_modul
 
 - `node opaque/.claude/skills/verify-opx/journeys/open-graph.ts`
 - `node opaque/.claude/skills/verify-opx/journeys/code-box.ts`
+- `node opaque/.claude/skills/verify-opx/journeys/brand.ts`
+- `node opaque/.claude/skills/verify-opx/journeys/look.ts`
 
 Each journey attaches to the instance in `current.json`, runs, writes screenshots and `<name>.result.json` to the evidence folder, prints the result, and exits non-zero on failure. Run them in the unsandboxed shell.
 
@@ -52,7 +54,7 @@ Stable handles (a selector may change upstream: if one fails, look at a screensh
 - Type into the code box with one `keyboard.press` per character (`Space` for a space). `fill` does not work in Monaco.
 - Wait for what a user sees (a tab, a box count, an element). No fixed pauses.
 
-The feature map is the recipe book: read `features/README.md`, then the file of the feature you changed. A proof that drives one entry point is incomplete when the map lists others. Journeys exist for `open-graph` and `code-box`; the other features (`ports`, `cords`, `look`) are mapped but have no journey yet: drive them by hand with the same helpers.
+The feature map is the recipe book: read `features/README.md`, then the file of the feature you changed. A proof that drives one entry point is incomplete when the map lists others. Journeys exist for `open-graph`, `code-box`, `brand` and `look`; the other features (`ports`, `cords`) are mapped but have no journey yet: drive them by hand with the same helpers.
 
 ## Evidence
 

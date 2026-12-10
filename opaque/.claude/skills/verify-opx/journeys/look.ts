@@ -1,0 +1,45 @@
+// Journey: Cursor's colours (UI1) and look/tokens.css (UI2) win in the running workbench.
+import { check, dismissFirstRun, openFile, runJourney, shot } from '../scripts/opx.ts';
+
+// The values of browser/look/tokens.css, as the browser reports them.
+const tokens: Record<string, string> = {
+	'--vscode-fontSize-heading1': '22px',
+	'--vscode-fontSize-heading2': '17px',
+	'--vscode-shadow-sm': '0 2px 8px rgba(0, 0, 0, 0.12)',
+	'--vscode-shadow-xl': 'inset 0 0 4px rgba(255, 255, 255, 0.05), 0 0 6px 8px rgba(0, 0, 0, 0.12), 0 24px 16px 6px rgba(0, 0, 0, 0.06)',
+};
+
+await runJourney('look', async (page, result) => {
+	await dismissFirstRun(page);
+	await openFile(page, 'demo.ts');
+
+	const variables = await page.locator('.monaco-workbench').first().evaluate((workbench, names) => {
+		const style = getComputedStyle(workbench);
+		return Object.fromEntries(names.map(name => [name, style.getPropertyValue(name).trim()]));
+	}, Object.keys(tokens));
+	result.seen.variables = variables;
+	for (const [name, value] of Object.entries(tokens)) {
+		check(variables[name] === value, `${name} is ${value} (seen ${variables[name]})`);
+	}
+	result.steps.push('the workbench reads the token values of tokens.css');
+
+	const colours = {
+		titleBar: await page.locator('.part.titlebar').evaluate(part => getComputedStyle(part).backgroundColor),
+		editor: await page.locator('.monaco-editor .monaco-editor-background').first().evaluate(part => getComputedStyle(part).backgroundColor),
+	};
+	result.seen.colours = colours;
+	check(colours.titleBar === 'rgb(20, 20, 20)', 'the title bar is #141414');
+	check(colours.editor === 'rgb(25, 25, 25)', 'the editor is #191919');
+	result.steps.push('chrome #141414 and editor #191919 (UI1)');
+	await shot(page, 'look-1-editor');
+
+	await page.keyboard.press('F1');
+	const palette = page.locator('.quick-input-widget');
+	await palette.waitFor({ state: 'visible' });
+	const paletteShadow = await palette.evaluate(widget => getComputedStyle(widget).boxShadow);
+	result.seen.paletteShadow = paletteShadow;
+	check(paletteShadow.includes('inset'), 'the command palette draws Cursor\'s xl shadow');
+	result.steps.push('F1: the command palette has Cursor\'s xl shadow');
+	await shot(page, 'look-2-palette');
+	await page.keyboard.press('Escape');
+});

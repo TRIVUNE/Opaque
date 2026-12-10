@@ -1,0 +1,21 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/*
+ * VS Code's own size and shadow variables set to Cursor's values (opaque/docs/research/apps/CURSOR_UI.md, section 1).
+ * Only values that differ are here: VS Code's radii (2, 4, 6, 8, 12) and spacing ramp already equal Cursor's.
+ * The body selector outranks the theme service's `.monaco-workbench` rule and style.css; `.no-shadows` and
+ * `.modern-ui` still outrank this, so both keep working. look.test.ts fails if a variable here stops being VS Code's.
+ */
+body .monaco-workbench {
+	/* Cursor's type ramp tops out at 22 (3xl) and has 17 (xl), not VS Code's 26 and 18. */
+	--vscode-fontSize-heading1: 22px;
+	--vscode-fontSize-heading2: 17px;
+
+	/* Cursor's shadows: black at 20 % (primary), 12 % (secondary), 6 % (tertiary). */
+	--vscode-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.12);
+	--vscode-shadow-md: 0 0 8px 2px rgba(0, 0, 0, 0.06);
+	--vscode-shadow-lg: 0 3px 8px rgba(0, 0, 0, 0.12), 0 2px 5px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.12);
+	--vscode-shadow-xl: inset 0 0 4px rgba(255, 255, 255, 0.05), 0 0 6px 8px rgba(0, 0, 0, 0.12), 0 24px 16px 6px rgba(0, 0, 0, 0.06);
+}

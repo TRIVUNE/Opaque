@@ -6,3 +6,4 @@
 import './graph/graph.contribution.js';
 import './start/start.contribution.js';
 import './look/look.css';
+import './look/tokens.css';
