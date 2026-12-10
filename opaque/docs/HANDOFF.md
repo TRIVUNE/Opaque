@@ -34,6 +34,13 @@ Written 2026-12-09, updated 2026-12-10. Read this first when you resume on any m
 ## Done 2026-12-10, afternoon
 - L2 part 3: the code box works in Faust, Clarity, Agda and Roc (`add` 123 of 138). Agda's grammar now builds from source at the upstream head. Journey `code-box` passes.
 
+## Done 2026-12-10, evening
+- L0, L2 part 4 (`value1 = ` with the name selected, Tab to the value), G1 (graph top to bottom), G2 (drag boxes, places kept in workspace storage). Journey `drag-box` added.
+- G3 (crossing reduction + Tidy button and command "Tidy Graph") is written and its unit tests pass, but not committed: the journey screenshot after a drag hangs (see Open).
+
+## Open
+- `drag-box` journey: Playwright's screenshot right after a box drag times out since G3 (also with `animations: 'disabled'`); the page itself still answers (rAF runs, evaluate works). Bisect G3 against G2 before committing it.
+
 ## Next, in order
 Follow `PLAN.md` Step 5.c, section "Order" (user, 2026-12-10: keep the plan's order):
 1. L0 (the `name` column), then the rest of L2 (create a group when there is none; open on `value1 = `), then L3 to L7.
@@ -48,7 +55,8 @@ Found, not acted on:
 Known: the open code box keeps its first position while the graph redraws around it; undo after closing an empty box first restores the blank line.
 
 ## How to work (user rules)
-- Workers are OpenCode (`opencode run -m opencode/big-pickle`), task files in `.workers/` (gitignored).
+- Workers are Claude Haiku subagents (user, 2026-12-10; Sonnet only when Haiku cannot), given a task file in `.workers/` (gitignored).
+- OPX keeps the newest VS Code's rounded look (Modern UI cards with rounded corners and gaps; user, 2026-12-10). Never set `workbench.experimental.modernUI` or `window.density.layout`, and no OPX stylesheet squares corners or removes the gaps.
 - While workers run, commit by naming paths: `git commit -- <paths>`.
 - Commits are the user's alone: no Co-Authored-By, no mention of Claude or Anthropic anywhere in the repo.
 - Never push.
