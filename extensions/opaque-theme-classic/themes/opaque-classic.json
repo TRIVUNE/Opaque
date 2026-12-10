@@ -22,6 +22,8 @@
 		"titleBar.inactiveBackground": "#141414",
 		"editorGroupHeader.tabsBackground": "#141414",
 		"editorGroupHeader.connectedTabsBackground": "#141414",
+		"sideBarTitle.connectedTabsBorder": "#00000000",
+		"tab.divider": "#00000000",
 		"tab.inactiveBackground": "#141414",
 		"terminal.background": "#141414",
 		"debugToolBar.background": "#141414",

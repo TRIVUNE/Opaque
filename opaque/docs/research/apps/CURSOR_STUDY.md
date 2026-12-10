@@ -179,6 +179,7 @@ Cursor 3.34, signed in, default theme, a throwaway window on a copy of the OPX d
 | Title bar | No search box; the title in the middle | Search box (command center) | Off by default (`look.contribution.ts`) |
 | Tab row | Same colour as the side bar (#141414) | #2B2B2B: Modern UI's connected tab strip | `editorGroupHeader.connectedTabsBackground` #141414 |
 | Side bar icons | In the middle of the top row | At the left | Centred (`activityBar.css`) |
+| Side bar icon row | Plain icons, the active one white; no lines | A tab frame round the active icon, dividers, an underline (Modern UI connected tabs) | `sideBarTitle.connectedTabsBorder` and `tab.divider` transparent |
 | Section headers | Uppercase | Mixed case | `modernUIUppercaseViewHeaders` on by default |
 | Editor tabs | Classic tabs joined to the editor | Same (connected) | Unchanged; the pill style was tried and dropped |
 | Pop-ups | Solid; context menu flat, no blur | Frosted glass | `workbench.modernUIFrostedGlass` off by default (D26) |

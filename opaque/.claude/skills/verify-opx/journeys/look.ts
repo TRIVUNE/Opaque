@@ -75,6 +75,13 @@ await runJourney('look', async (page, result) => {
 	});
 	result.seen.stripColours = stripColours;
 	check(stripColours.tabRow === stripColours.sideBar, `the tab row has the side bar's colour, as in Cursor (seen ${stripColours.tabRow} and ${stripColours.sideBar})`);
+	const headerLines = await page.evaluate(() => {
+		const header = document.querySelector('.part.sidebar > .header-or-footer.header');
+		const dividers = header ? [...header.querySelectorAll('.tab-divider')].filter(divider => getComputedStyle(divider).backgroundColor !== 'rgba(0, 0, 0, 0)').length : -1;
+		return { underline: header ? getComputedStyle(header).boxShadow : 'none', dividers };
+	});
+	result.seen.headerLines = headerLines;
+	check(headerLines.dividers === 0 && /^rgba\(0, 0, 0, 0\)|^none/.test(headerLines.underline), `the side bar's icon row has no dividers and no underline, as in Cursor (seen ${JSON.stringify(headerLines)})`);
 
 	await page.keyboard.press('F1');
 	const palette = page.locator('.quick-input-widget');
