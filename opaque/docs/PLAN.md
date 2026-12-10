@@ -182,6 +182,7 @@ A cell is done when it is `ok`. It may be `n/a` only when the language lacks the
 - [ ] G2. Drag a box anywhere; positions kept per function in workspace storage, keyed by the box's code and its occurrence; a new box appears where it was added. *Check:* unit tests for the keys; by hand: drag, close, reopen.
 - [ ] G3. Tidy button: layers by data flow, order inside a layer to reduce crossings, clears hand positions. *Check:* unit test that a crossing sample gets fewer crossings.
 - [ ] G4. Right-click: on empty canvas "Add Code Box Here"; on a box Edit Code, Open, Set Ports, Delete. Double-click on a box edits its code in the box; Enter opens it. *Check:* journey `code-box` extended.
+- [ ] G5. Journey `cords` (user, 2026-12-10), after G4: in TypeScript add a function box `const f = (x) => x * 2;`, a value box `const v = 0.5;` and a call box `f()`, drag a cord from `v` onto the call, and check the saved file reads `f(v)`. *Check:* the journey passes.
 
 #### Automatic VS Code merge (user, 2026-12-10)
 - [ ] AU1. `update-vscode.ts --latest` finds the newest VS Code release; a weekly Windows scheduled task merges it and, when every check passes, commits the merge straight onto `main` (user, 2026-12-10). It never pushes; a failed check leaves the merge on `update/<ref>` and says why. *Check:* the script's tests; a dry run against the current release.
