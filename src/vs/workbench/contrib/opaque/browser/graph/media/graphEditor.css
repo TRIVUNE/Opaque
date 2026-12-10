@@ -197,6 +197,10 @@
 	font-size: 12px;
 }
 
+.opaque-graph-editor .box.done .label {
+	fill: color-mix(in srgb, var(--vscode-editor-foreground) 55%, transparent);
+}
+
 .opaque-graph-editor .port,
 .opaque-graph-editor .order {
 	fill: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);

@@ -143,7 +143,8 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[]
 				],
 			});
 		}
-		children.push({ tag: 'g', attributes: { class: inner ? 'box inner' : 'box', ...data({ 'data-id': String(box.id) }) }, children: parts });
+		const boxClasses = [inner ? 'box inner' : 'box', ...(box.done ? ['done'] : [])];
+		children.push({ tag: 'g', attributes: { class: boxClasses.join(' '), ...data({ 'data-id': String(box.id) }) }, children: parts });
 	}
 
 	return children;

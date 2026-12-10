@@ -49,6 +49,7 @@ import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
 import { layoutGraph, Layout, Place } from '../../common/graph/layout.js';
 import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
+import { readPlan } from '../../common/graph/plan.js';
 import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
 import { collectIdentifiers } from '../../common/graph/reader/tree.js';
 import { renderTree } from '../../common/graph/render.js';
@@ -437,7 +438,7 @@ export class GraphEditor extends EditorPane {
 	/** Forgets the boxes the user dragged in the shown graph, and draws its automatic layout again. */
 	tidy(): void {
 		const shown = this._shownGraph();
-		if (!shown) {
+		if (!shown || this._isPlan()) {
 			return;
 		}
 		this._setPositions(shown.key, {});
@@ -455,6 +456,11 @@ export class GraphEditor extends EditorPane {
 		return true;
 	}
 
+	/** Whether the file is a Markdown plan: its graph is read-only, and every action that would change the text does nothing. */
+	private _isPlan(): boolean {
+		return this._textModel?.textEditorModel.getLanguageId() === 'markdown';
+	}
+
 	/** Reads the graph at the remembered offset and draws it. A later read wins over an earlier one still running. */
 	private async _read(): Promise<void> {
 		const input = this.input;
@@ -467,7 +473,9 @@ export class GraphEditor extends EditorPane {
 		const version = model.getVersionId();
 		let graph: Graph | undefined;
 		try {
-			graph = await this._graphLanguageService.readGraph(model.getValue(), model.getLanguageId(), basename(input.resource), this._offsets.get(model.uri) ?? 0);
+			graph = this._isPlan()
+				? readPlan(model.getValue(), basename(input.resource))
+				: await this._graphLanguageService.readGraph(model.getValue(), model.getLanguageId(), basename(input.resource), this._offsets.get(model.uri) ?? 0);
 		} catch {
 			if (read === this._reads && this.input === input) {
 				this._state = undefined;
@@ -978,7 +986,7 @@ export class GraphEditor extends EditorPane {
 		const textModel = this._textModel;
 		const model = textModel?.textEditorModel;
 		const input = this.input;
-		if (!box || !textModel || !model || !(input instanceof GraphEditorInput) || textModel.isReadonly()) {
+		if (!box || !textModel || !model || !(input instanceof GraphEditorInput) || textModel.isReadonly() || this._isPlan()) {
 			return;
 		}
 		const version = model.getVersionId();
@@ -1117,7 +1125,7 @@ export class GraphEditor extends EditorPane {
 		if (!state || !textModel || !model || !(input instanceof GraphEditorInput)) {
 			return;
 		}
-		if (state.version !== model.getVersionId() || textModel.isReadonly()) {
+		if (state.version !== model.getVersionId() || textModel.isReadonly() || this._isPlan()) {
 			return;
 		}
 		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
@@ -1157,7 +1165,7 @@ export class GraphEditor extends EditorPane {
 	async setPorts(): Promise<void> {
 		const selection = this._selection;
 		const box = selection?.kind === 'box' ? this._shownBox(selection.id) : undefined;
-		if (!box || box.id === 0 || box.kind) {
+		if (!box || box.id === 0 || box.kind || this._isPlan()) {
 			return;
 		}
 		const model = this._textModel?.textEditorModel;
@@ -1196,7 +1204,7 @@ export class GraphEditor extends EditorPane {
 
 	private _connect(to: number, name: string, inlet: string | undefined): void {
 		const box = this._shownBox(to);
-		if (!box) {
+		if (!box || this._isPlan()) {
 			return;
 		}
 		if (inlet !== undefined) {
@@ -1221,7 +1229,7 @@ export class GraphEditor extends EditorPane {
 		const receiver = this._shownBox(to);
 		const model = this._textModel?.textEditorModel;
 		const state = this._state;
-		if (!sender || !receiver || !model || !state) {
+		if (!sender || !receiver || !model || !state || this._isPlan()) {
 			return;
 		}
 		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
@@ -1257,14 +1265,14 @@ export class GraphEditor extends EditorPane {
 	/** Deleting a cord removes the argument it feeds (D25). */
 	private _deleteCord(to: number, name: string): void {
 		const box = this._shownBox(to);
-		if (box) {
+		if (box && !this._isPlan()) {
 			this._edit((root, table) => removeArgument(root, table, box, name), localize('opaqueGraph.argumentInExpression', "{0} is used inside an expression in {1}; change it in the code.", name, box.label));
 		}
 	}
 
 	private _deleteBox(id: number): void {
 		const box = this._shownBox(id);
-		if (box) {
+		if (box && !this._isPlan()) {
 			this._edit((root, table, source) => deleteBox(source, root, table, box), localize('opaqueGraph.boxInCall', "{0} is inside another call; change it in the code.", box.label));
 		}
 	}
