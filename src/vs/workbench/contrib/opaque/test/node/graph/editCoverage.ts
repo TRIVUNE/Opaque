@@ -13,7 +13,7 @@
 import * as fs from 'fs';
 import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, deleteBox, insertLine, lastBindingOfBox, statementOfBox, type TextEdit } from '../../../common/graph/edit.js';
+import { addArgument, deleteBox, insertLine, lastBindingOfBox, lastLinkOfChain, statementOfBox, type TextEdit } from '../../../common/graph/edit.js';
 import type { Box, Graph } from '../../../common/graph/graph.js';
 import type { LanguageTable } from '../../../common/graph/languages.js';
 import { withTree } from './graphLoader.js';
@@ -40,15 +40,18 @@ const levers = {
 		edits: (source, root, table, box) => {
 			const line = insertLine(source, root, table, box, undefined);
 			// Of a binding group (where, let ... in) one binding is copied, not the whole group.
-			const statement = (box.kind === 'binding' ? lastBindingOfBox(source, root, table, box) : undefined) ?? statementOfBox(source, root, table, box)?.node;
+			// In a chain (`let y = v in body`) the new link brings its own terminator, so only the binding is copied.
+			const chainBinding = box.kind === 'binding' ? lastLinkOfChain(source, root, table, box)?.binding : undefined;
+			const statementNode = (box.kind === 'binding' ? lastBindingOfBox(source, root, table, box) : undefined) ?? statementOfBox(source, root, table, box)?.node;
+			const statement = chainBinding ?? (statementNode && { start: statementNode.startIndex, end: statementNode.endIndex });
 			if (!line || !statement) {
 				return undefined;
 			}
 			// A terminator (`;`, `,`, `.`) right after the statement stays with the copy.
-			const lineEnd = source.indexOf('\n', statement.endIndex);
-			const restOfLine = source.slice(statement.endIndex, lineEnd < 0 ? source.length : lineEnd);
-			const terminator = /^[ \t]*[;,.]/.exec(restOfLine)?.[0].trimStart() ?? '';
-			const copy = source.slice(statement.startIndex, statement.endIndex) + terminator;
+			const lineEnd = source.indexOf('\n', statement.end);
+			const restOfLine = source.slice(statement.end, lineEnd < 0 ? source.length : lineEnd);
+			const terminator = chainBinding ? '' : /^[ \t]*[;,.]/.exec(restOfLine)?.[0].trimStart() ?? '';
+			const copy = source.slice(statement.start, statement.end) + terminator;
 			const at = line.cursor - line.edit.start;
 			return [{ ...line.edit, text: line.edit.text.slice(0, at) + copy + line.edit.text.slice(at) }];
 		},
@@ -60,7 +63,12 @@ const levers = {
 			}
 			// A box is counted once by its place in the text: the reader gives some groups (Elm's let) twice.
 			const countOf = (candidate: Graph, label: string) => new Set(allBoxes(candidate).filter(other => other.label === label).map(other => other.start)).size;
-			return labels.some(label => countOf(changed, label) === countOf(graph, label) + 1) ? undefined : 'one more box with the same code';
+			if (labels.some(label => countOf(changed, label) === countOf(graph, label) + 1)) {
+				return undefined;
+			}
+			// A new link of a chain (`let y = v in body`) is a binding box of its own, nested in the first one.
+			const bindingsOf = (candidate: Graph) => new Set(allBoxes(candidate).filter(other => other.kind === 'binding').map(other => other.start)).size;
+			return box.kind === 'binding' && bindingsOf(changed) === bindingsOf(graph) + 1 ? undefined : 'one more box with the same code';
 		},
 	},
 	connect: {

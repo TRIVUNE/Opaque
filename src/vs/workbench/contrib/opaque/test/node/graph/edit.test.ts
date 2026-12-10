@@ -60,6 +60,15 @@ function placeLine(source: string, language: TreeSitter.Language, table: Languag
 	return withTree(source, language, root => insertLine(source, root, table, after, firstStatement));
 }
 
+/** The text after a line is inserted for the first binding box of `source` (read from `offset`), with `typed` written at the cursor. */
+async function typeAfterBinding(source: string, languageId: string, offset: number, typed: string): Promise<string | undefined> {
+	const language = await loadLanguage(wasmDirs, languageId);
+	const table = tableFor(languageId, language);
+	const after = readGraph(source, language, table, offset)?.boxes.find(box => box.kind === 'binding');
+	assert.ok(after);
+	return typeLine(source, placeLine(source, language, table, after, undefined), typed);
+}
+
 async function readTestGraph(source: string, languageId: string, table: LanguageTable): Promise<{ language: TreeSitter.Language; graph: Graph }> {
 	const language = await loadLanguage(wasmDirs, languageId);
 	const graph = readGraph(source, language, table, 0);
@@ -285,6 +294,36 @@ suite('Opaque - Graph edit', () => {
     in
     f y;
 }`);
+	});
+
+	test('adds a link before the body of an OCaml let chain', async () => {
+		const source = 'let mix input gain =\n  let sum = total input in\n  let y = scale sum gain in\n  f y\n';
+		assert.deepStrictEqual(await typeAfterBinding(source, 'ocaml', 0, 'z = y'), 'let mix input gain =\n  let sum = total input in\n  let y = scale sum gain in\n  let z = y in\n  f y\n');
+	});
+
+	test('adds a link before the body of a Jsonnet local chain', async () => {
+		const source = 'local mix(input, gain) =\n  local sum = total(input);\n  local y = scale(sum, gain);\n  f(y);\n\n{ result: mix([1], 2) }\n';
+		assert.deepStrictEqual(await typeAfterBinding(source, 'jsonnet', 0, 'z = y'), 'local mix(input, gain) =\n  local sum = total(input);\n  local y = scale(sum, gain);\n  local z = y;\n  f(y);\n\n{ result: mix([1], 2) }\n');
+	});
+
+	test('adds a nested let before the body of a Pkl let chain', async () => {
+		const source = 'function mix(input: List<Float>, gain: Float): Float =\n  let (sum = total(input))\n    let (y = scale(sum, gain))\n      f.apply(y)\n';
+		assert.deepStrictEqual(await typeAfterBinding(source, 'pkl', 0, 'z = y'), 'function mix(input: List<Float>, gain: Float): Float =\n  let (sum = total(input))\n    let (y = scale(sum, gain))\n      let (z = y)\n      f.apply(y)\n');
+	});
+
+	test('adds a link before the body of a Nickel let chain', async () => {
+		const source = 'let mix = fun input gain =>\n  let sum = total input in\n  let y = scale sum gain in\n  f y\nin\nmix [1] 2\n';
+		assert.deepStrictEqual(await typeAfterBinding(source, 'nickel', 0, 'z = y'), 'let mix = fun input gain =>\n  let sum = total input in\n  let y = scale sum gain in\n  let z = y in\n  f y\nin\nmix [1] 2\n');
+	});
+
+	test('adds the missing comma after the last binding of an OpenSCAD let group', async () => {
+		const source = 'function mix(x) =\n    let (\n        a = x * 2,\n        b = a + 1\n    )\n    a + b;\n';
+		assert.deepStrictEqual(await typeAfterBinding(source, 'openscad', 0, 'c = b'), 'function mix(x) =\n    let (\n        a = x * 2,\n        b = a + 1,\n        c = b\n    )\n    a + b;\n');
+	});
+
+	test('adds a link before a body that shares the line of the last link', async () => {
+		const source = 'let mix x =\n  let y = x * 2 in y + 1\n';
+		assert.deepStrictEqual(await typeAfterBinding(source, 'ocaml', 0, 'z = y'), 'let mix x =\n  let y = x * 2 in let z = y in y + 1\n');
 	});
 
 	test('inserts a line after the whole statement of a box that sits inside an expression', async () => {

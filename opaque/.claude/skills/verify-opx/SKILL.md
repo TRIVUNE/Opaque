@@ -18,7 +18,7 @@ The skill sits on the upstream launcher `.agents/skills/launch/` and calls its s
    - `pnpm run build-fast` after a change under `extensions/opaque-*`.
 2. Start a clean instance:
    `powershell -ExecutionPolicy Bypass -File opaque\.claude\skills\verify-opx\scripts\start.ps1 -Label <short-name>`
-   From an agent shell tool, redirect its output to a file (`... > .workers\verify\start.out 2>&1`; the evidence path is the last line). The app inherits the pipe, so a plain pipe such as `| tail` never ends.
+   From an agent shell tool, start it in its own window and wait for `CDP ready` in its log: `Start-Process powershell -ArgumentList '-ExecutionPolicy','Bypass','-File','opaque\.claude\skills\verify-opx\scripts\start.ps1','-Label','<short-name>' -RedirectStandardOutput .workers\verify-start.log`. The app inherits the shell's output, so any redirect or pipe in the same shell (`*>`, `| tail`) waits until OPX closes. Never add `-WindowStyle Hidden`: OPX is then hidden too and screenshots time out.
 3. It prints the evidence folder, and the window is usable when it returns (the launcher waits for CDP). It also writes `<evidence>\run.json` and `.workers\verify\current.json` (`cdpPort`, `runDir`, `userDataDir`, `pid`, `logFile`, `scratch`, `workspace`, `evidence`).
 
 What start.ps1 does, so you know the state you get:

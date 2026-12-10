@@ -87,6 +87,8 @@ export async function addCodeBox(page: Page, code: string): Promise<void> {
 	}
 	await page.keyboard.press('Control+Enter');
 	await page.locator('.new-box').waitFor({ state: 'detached' });
+	// The graph is redrawn from the changed text a moment after the box closes.
+	await page.locator('.opaque-graph-editor g.box', { hasText: code }).first().waitFor({ timeout: 5000 }).catch(() => undefined);
 }
 
 /** Saves with Ctrl+S and waits until no tab is dirty. */

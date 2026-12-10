@@ -77,7 +77,7 @@ Languages: 138.
 | java | ok | ok | ok |
 | javascript | ok | ok | ok |
 | jq | ok | NOT OFFERED | ok |
-| jsonnet | PARSE ERROR | NOT OFFERED | PARSE ERROR |
+| jsonnet | ok | NOT OFFERED | PARSE ERROR |
 | julia | ok | ok | ok |
 | kcl | ok | ok | ok |
 | koka | NO GRAPH | NO GRAPH | NO GRAPH |
@@ -91,21 +91,21 @@ Languages: 138.
 | mojo | ok | ok | ok |
 | moonbit | ok | ok | ok |
 | move | ok | ok | ok |
-| nickel | PARSE ERROR | ok | PARSE ERROR |
+| nickel | ok | ok | PARSE ERROR |
 | nix | ok | ok | PARSE ERROR |
 | nqc | ok | NOT OFFERED | ok |
 | nu | MISSING (one more box with the same code) | NOT OFFERED | ok |
 | objc | ok | ok | ok |
-| ocaml | PARSE ERROR | MISSING (gain) | PARSE ERROR |
+| ocaml | ok | MISSING (gain) | PARSE ERROR |
 | odin | ok | PARSE ERROR | ok |
 | opencl | ok | ok | ok |
-| openscad | PARSE ERROR | ok | PARSE ERROR |
+| openscad | ok | ok | PARSE ERROR |
 | pascal | ok | PARSE ERROR | ok |
 | perl | ok | PARSE ERROR | ok |
 | php-only | ok | MISSING (gain) | ok |
 | php | ok | MISSING (gain) | ok |
 | picat | PARSE ERROR | MISSING (gain) | PARSE ERROR |
-| pkl | PARSE ERROR | NOT OFFERED | PARSE ERROR |
+| pkl | ok | NOT OFFERED | PARSE ERROR |
 | pony | ok | ok | ok |
 | powershell | ok | MISSING (gain) | ok |
 | purescript | PARSE ERROR | ok | PARSE ERROR |
@@ -152,4 +152,4 @@ Languages: 138.
 | wgsl | ok | NOT OFFERED | ok |
 | zig | ok | PARSE ERROR | ok |
 | zsh | ok | ok | ok |
-| **ok / other** | 114 / 24 | 72 / 66 | 103 / 35 |
+| **ok / other** | 119 / 19 | 72 / 66 | 103 / 35 |

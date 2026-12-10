@@ -6,9 +6,10 @@ import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { Box } from './graph.js';
 import type { LanguageTable } from './languages.js';
 import { formatPortLine, parsePortLine, PortLine } from './ports.js';
-import { bindingForm } from './reader/bindings.js';
+import { bindingForm, type BindingParts } from './reader/bindings.js';
 import { callCallee } from './reader/calls.js';
-import { collectIdentifiers, namedChildren } from './reader/tree.js';
+import { collectIdentifiers, formRole, namedChildren } from './reader/tree.js';
+import { nodeWriteTargets } from './reader/writes.js';
 
 /** Replaces source[start, end) with text. */
 export interface TextEdit {
@@ -117,6 +118,17 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
 		const indent = indentation(source, firstStatement.start);
 		return { edit: { start, end: start, text: indent + eol }, cursor: start + indent.length };
 	}
+	const link = after.kind === 'binding' ? lastLinkOfChain(source, root, table, after) : undefined;
+	if (link) {
+		// A new link goes just before the body, shaped like the last link: its own line when the body has one.
+		const bodyLineStart = startOfLine(source, link.bodyStart);
+		const bodyIndent = indentation(source, link.bodyStart);
+		const bodyStartsItsLine = bodyLineStart + bodyIndent.length === link.bodyStart;
+		const start = bodyStartsItsLine ? bodyLineStart : link.bodyStart;
+		const text = bodyStartsItsLine ? bodyIndent + link.prefix + link.suffix + eol : link.prefix + link.suffix + ' ';
+		const cursor = start + (bodyStartsItsLine ? bodyIndent.length : 0) + link.prefix.length;
+		return { edit: { start, end: start, text }, cursor };
+	}
 	const lastBinding = after.kind === 'binding' ? lastBindingOfBox(source, root, table, after) : undefined;
 	if (lastBinding) {
 		// A new binding goes inside the group, below its last binding and indented like it.
@@ -124,7 +136,12 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
 		const bindingLineEnd = endOfLine(source, lastBinding.endIndex);
 		const lineBreakAt = source[bindingLineEnd - 1] === '\r' ? bindingLineEnd - 1 : bindingLineEnd;
 		const at = Math.max(lineBreakAt, lastBinding.endIndex);
-		return { edit: { start: at, end: at, text: eol + bindingIndent }, cursor: at + eol.length + bindingIndent.length };
+		// The separator the group's bindings use (OpenSCAD's comma) goes after the old last binding, before its trailing comment.
+		const separator = missingSeparator(source, lastBinding, bindingGroupOfBox(root, table, after)?.parts.bindings ?? []);
+		const trailing = separator ? source.slice(lastBinding.endIndex, at) : '';
+		const start = at - trailing.length;
+		const text = separator + trailing + eol + bindingIndent;
+		return { edit: { start, end: at, text }, cursor: start + text.length };
 	}
 	const indent = indentation(source, after.start);
 	const statement = statementOfBox(source, root, table, after)?.node;
@@ -146,14 +163,73 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
  * (Fennel's `[f v] (body)`), where a new line inside the group would not parse.
  */
 export function lastBindingOfBox(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box): TreeSitter.Node | undefined {
+	const parts = bindingGroupOfBox(root, table, box)?.parts;
+	const last = parts?.outputs ? undefined : parts?.bindings.at(-1);
+	const restOfLine = last ? source.slice(last.endIndex, endOfLine(source, last.endIndex)) : '';
+	return /^[ \t]*[;,]?[ \t\r]*$/.test(restOfLine) ? last : undefined;
+}
+
+/** The binding form a binding box is drawn from: the largest node inside the box that is one. */
+function bindingGroupOfBox(root: TreeSitter.Node, table: LanguageTable, box: Box): { form: TreeSitter.Node; parts: BindingParts } | undefined {
 	let group = root.descendantForIndex(box.start, Math.max(box.start, box.end - 1));
 	while (group?.parent && group.parent.startIndex >= box.start && group.parent.endIndex <= box.end) {
 		group = group.parent;
 	}
-	const parts = group ? bindingForm(group, table)?.parts : undefined;
-	const last = parts?.outputs ? undefined : parts?.bindings.at(-1);
-	const restOfLine = last ? source.slice(last.endIndex, endOfLine(source, last.endIndex)) : '';
-	return /^[ \t]*[;,]?[ \t\r]*$/.test(restOfLine) ? last : undefined;
+	return group ? bindingForm(group, table) : undefined;
+}
+
+/**
+ * The mark (`,` or `;`) that separates the group's bindings and does not yet follow its last one, so a binding added
+ * after it needs the mark first. Empty when the bindings are not separated by a mark, when there are fewer than two
+ * (the mark is then unknown) or when the mark is already there.
+ */
+function missingSeparator(source: string, last: TreeSitter.Node, bindings: TreeSitter.Node[]): string {
+	const previous = bindings.at(-2);
+	const mark = previous ? source.slice(previous.endIndex, last.startIndex).trim() : '';
+	const isMark = mark === ',' || mark === ';';
+	return isMark && !source.slice(last.endIndex).trimStart().startsWith(mark) ? mark : '';
+}
+
+/**
+ * The last link of a chain of single bindings, each with the rest of the chain as its body (OCaml's `let y = v in body`,
+ * Jsonnet's `local y = v; body`, Pkl's `let (y = v) body`): the binding's own range, the text before it in its link
+ * (`prefix`), the text from it to the body (`suffix`, without its trailing space) and where the body starts. A new link
+ * is `prefix`, a binding, `suffix`, placed at `bodyStart`. Undefined when the box is no chain: its last link has no body,
+ * several bindings, or its binding is not on the line where the link starts (Nix's let and Haskell's where list their bindings below).
+ */
+export function lastLinkOfChain(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box): { binding: { start: number; end: number }; prefix: string; suffix: string; bodyStart: number } | undefined {
+	let link = bindingGroupOfBox(root, table, box);
+	// Follow the bodies (through a sequence of statements) down to the last link.
+	for (let body = link?.parts.body?.[0]; body;) {
+		const next = bindingForm(body, table);
+		if (next?.parts.body) {
+			link = next;
+			body = next.parts.body[0];
+		} else {
+			body = table.bodyWrappers.includes(body.type) || table.blocks.includes(body.type) ? body.lastNamedChild ?? undefined : undefined;
+		}
+	}
+	const body = link?.parts.body?.[0];
+	const binding = link && bindingRange(link.form, link.parts, table);
+	// Some grammars list the form's keyword (Jsonnet's `local`) among its bindings.
+	const isKeyword = (node: TreeSitter.Node) => node.startIndex === link?.form.startIndex && node.childCount === 0;
+	if (!link || !body || !binding || link.parts.bindings.filter(candidate => !isKeyword(candidate)).length !== 1 || binding.end > body.startIndex) {
+		return undefined;
+	}
+	const prefix = source.slice(link.form.startIndex, binding.start);
+	// A link has a keyword before its binding: a binding that starts the form is a statement (Quint's `pure val y = v`).
+	return prefix.trim() === '' || prefix.includes('\n') ? undefined : { binding, prefix, suffix: source.slice(binding.end, body.startIndex).trimEnd(), bodyStart: body.startIndex };
+}
+
+/** The range of the last binding of a form: its node, or, when the form is the write itself (Pkl's let), from its target to its value. Undefined for Lisp's pairs. */
+function bindingRange(form: TreeSitter.Node, parts: BindingParts, table: LanguageTable): { start: number; end: number } | undefined {
+	if (!parts.outputs) {
+		const last = parts.bindings.at(-1);
+		return last && { start: last.startIndex, end: last.endIndex };
+	}
+	const target = nodeWriteTargets(form, table).at(-1);
+	const value = parts.outputs.at(-1)?.value;
+	return formRole(form, table) === 'binding' || !target || !value ? undefined : { start: target.startIndex, end: value.endIndex };
 }
 
 /** Whether the top-level node that contains `statement` ends where the line ends, so `statement` is the last thing in it. */
