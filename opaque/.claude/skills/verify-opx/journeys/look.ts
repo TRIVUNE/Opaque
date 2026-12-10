@@ -78,11 +78,13 @@ await runJourney('look', async (page, result) => {
 	const paletteLook = await palette.evaluate(widget => {
 		const list = widget.querySelector('.quick-input-list .monaco-list')!.getBoundingClientRect();
 		const row = widget.querySelector('.quick-input-list .monaco-list-row')!.getBoundingClientRect();
-		return { radius: getComputedStyle(widget).borderTopLeftRadius, rowLeftGap: row.left - list.left, rowRightGap: list.right - row.right };
+		const motion = !!widget.closest('.monaco-workbench.modern-ui.monaco-enable-motion');
+		return { radius: getComputedStyle(widget).borderTopLeftRadius, rowLeftGap: row.left - list.left, rowRightGap: list.right - row.right, motion, animation: getComputedStyle(widget).animationName };
 	});
 	result.seen.paletteLook = paletteLook;
 	check(paletteLook.radius === '8px', `the command palette has 8px corners (seen ${paletteLook.radius})`);
 	check(paletteLook.rowLeftGap === 5 && paletteLook.rowRightGap === 5, `palette rows sit 5px inside the list on both sides (seen ${paletteLook.rowLeftGap}px, ${paletteLook.rowRightGap}px)`);
+	check(paletteLook.animation === 'none', `the command palette opens without an animation, as Cursor's does (seen ${paletteLook.animation}, motion classes ${paletteLook.motion})`);
 	result.steps.push('F1: the command palette opened');
 	await shot(page, 'look-2-palette');
 	await page.keyboard.press('Escape');

@@ -1,0 +1,36 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Buttons, inputs and dropdown rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.12). */
+
+/* Cursor: text buttons have 5px padding and weight 500. The :not(.small) keeps VS Code's small buttons at their size. */
+body .monaco-workbench .monaco-text-button:not(.small) {
+	padding: 5px;
+	font-weight: 500;
+}
+
+/* Cursor: short-label buttons have 1px vertical padding. */
+body .monaco-workbench .monaco-text-button.monaco-text-button-with-short-label {
+	padding: 1px 4px;
+}
+
+/* Cursor: input boxes have 2px corners. */
+body .monaco-workbench .monaco-inputbox {
+	border-radius: 2px;
+}
+
+/* Cursor: select boxes have 2px corners. */
+body .monaco-workbench .monaco-select-box {
+	border-radius: 2px;
+}
+
+/* Cursor: select box dropdowns have 3px corners. */
+body .monaco-workbench .monaco-select-box-dropdown-container {
+	border-radius: 3px;
+}
+
+/* Cursor: select box option text starts 3.5px from the left. */
+body .monaco-workbench .monaco-select-box-dropdown-container > .select-box-dropdown-list-container .monaco-list .monaco-list-row > .option-text {
+	padding-left: 3.5px;
+}

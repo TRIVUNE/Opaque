@@ -18,3 +18,6 @@ import './look/statusBar.css';
 import './look/quickInput.css';
 import './look/menus.css';
 import './look/notifications.css';
+import './look/controls.css';
+import './look/settings.css';
+import './look/motion.css';

@@ -1,0 +1,51 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Settings editor rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.13). */
+
+/* Cursor: the settings header is 1200px wide at most, with a 12px top margin. */
+body .monaco-workbench .settings-editor > .settings-header {
+	max-width: 1200px;
+	margin: 12px auto auto;
+}
+
+/* Cursor: the settings header controls are 32px tall. */
+body .monaco-workbench .settings-editor > .settings-header > .settings-header-controls {
+	height: 32px;
+}
+
+/* Cursor: the settings table of contents is 1200px wide at most. */
+body .monaco-workbench .settings-editor > .settings-body .settings-toc-wrapper {
+	max-width: 1200px;
+}
+
+/* Cursor: settings rows are 1200px wide at most. */
+body .monaco-workbench .settings-editor > .settings-body .settings-tree-container .monaco-list-row .monaco-tl-contents {
+	max-width: min(100%, 1200px);
+}
+
+/* Cursor: settings group titles have 15px left padding. */
+body .monaco-workbench .settings-editor > .settings-body .settings-tree-container .settings-group-title-label {
+	padding: 10px 10px 10px 15px;
+}
+
+/* Cursor: inline code in setting descriptions is 12px. */
+body .monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item-contents .setting-item-markdown code {
+	font-size: 12px;
+}
+
+/* Cursor: buttons in setting lists have 2px vertical and 14px side padding. */
+body .monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item.setting-item-list .monaco-text-button {
+	padding: 2px 14px;
+}
+
+/* Cursor: list object values fill the full width. */
+body .monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item.setting-item-list .setting-list-object-widget .setting-list-object-value {
+	width: 100%;
+}
+
+/* Cursor: list object inputs are at most 320px wide. */
+body .monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item.setting-item-list .setting-list-object-widget .setting-list-object-input {
+	max-width: 320px;
+}

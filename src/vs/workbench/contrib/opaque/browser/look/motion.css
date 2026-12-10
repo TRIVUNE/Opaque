@@ -1,0 +1,26 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Motion from Cursor's study (opaque/docs/research/apps/CURSOR_STUDY.md, section 1): Cursor's workbench is nearly still. */
+
+/* Cursor: the command palette appears at once. VS Code's 250ms scale and fade is dropped; will-change goes too, so item hovers are not clipped. */
+body .monaco-workbench.modern-ui.monaco-enable-motion .quick-input-widget:not(.quick-input-widget-overlay) {
+	animation: none;
+	will-change: auto;
+}
+
+/* Cursor removes the palette at once. VS Code removes it on a 150ms timer, so it fades out fast to look gone. */
+body .monaco-workbench.modern-ui.monaco-enable-motion .quick-input-widget.quick-input-widget-closing:not(.quick-input-widget-overlay) {
+	animation: opx-quick-input-fade-out 80ms linear both;
+}
+
+@keyframes opx-quick-input-fade-out {
+	from {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+	}
+}
