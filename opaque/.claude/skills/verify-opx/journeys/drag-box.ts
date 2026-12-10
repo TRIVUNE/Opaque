@@ -1,5 +1,5 @@
 // Journey: drag a box in the graph, check that it moved and that its cord followed, that the place is kept after
-// the graph is closed and opened again, and that Escape during a drag puts the box back.
+// the graph is closed and opened again, that Escape during a drag puts the box back, and that Tidy forgets the place.
 import type { Page } from 'playwright';
 import { check, dismissFirstRun, openFile, runJourney, shot, toggleGraph } from '../scripts/opx.ts';
 
@@ -68,6 +68,13 @@ await runJourney('drag-box', async (page, result) => {
 	result.steps.push('dragged the box again and pressed Escape before letting go');
 	await shot(page, 'drag-box-2-escaped');
 	check(Math.abs(escaped.x - after.x) <= 2 && Math.abs(escaped.y - after.y) <= 2, 'Escape puts the box back where it was');
+
+	await page.locator('.opaque-graph-editor button.tidy').click();
+	const tidied = await boxRect(page);
+	result.seen.tidied = tidied;
+	result.steps.push('pressed the Tidy button');
+	await shot(page, 'drag-box-3-tidied');
+	check(Math.abs(tidied.x - before.x) <= 2 && Math.abs(tidied.y - before.y) <= 2, 'Tidy puts the box back in its automatic place');
 
 	// The next journey expects demo.ts in the text editor.
 	await toggleGraph(page, 'text');

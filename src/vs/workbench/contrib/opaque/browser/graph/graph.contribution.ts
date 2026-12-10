@@ -157,6 +157,28 @@ class AddCodeBoxAction extends Action2 {
 }
 
 /**
+ * Forgets the boxes dragged in the active graph editor and draws its automatic layout again.
+ */
+class TidyGraphAction extends Action2 {
+
+	constructor() {
+		super({
+			id: 'opaqueGraph.tidy',
+			title: localize2('opaqueGraph.tidy', "Tidy Graph"),
+			category,
+			f1: true,
+		});
+	}
+
+	async run(accessor: ServicesAccessor): Promise<void> {
+		const pane = accessor.get(IEditorService).activeEditorPane;
+		if (pane instanceof GraphEditor) {
+			pane.tidy();
+		}
+	}
+}
+
+/**
  * Sets the ports of the selected box in the active graph editor.
  */
 class SetPortsAction extends Action2 {
@@ -182,6 +204,7 @@ registerAction2(ToggleGraphViewAction);
 registerAction2(OpenGraphViewToSideAction);
 registerAction2(AddCodeBoxAction);
 registerAction2(SetPortsAction);
+registerAction2(TidyGraphAction);
 
 /**
  * Undo and redo in the Graph pane act on its file's text edits, which is where every graph edit lives.

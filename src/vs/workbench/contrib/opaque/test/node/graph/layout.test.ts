@@ -42,6 +42,32 @@ suite('Opaque - Graph layout', () => {
 		]);
 	});
 
+	test('orders a row so that the cords do not cross', () => {
+		const crossing: Graph = {
+			name: 'crossing',
+			boxes: [
+				{ id: 0, label: 'in', start: 0, end: 0, inlets: [], outlets: ['a'] },
+				{ id: 1, label: 'f', start: 0, end: 0, inlets: ['a'], outlets: ['b'] },
+				{ id: 2, label: 'g', start: 0, end: 0, inlets: ['a'], outlets: ['c'] },
+				{ id: 3, label: 'h', start: 0, end: 0, inlets: ['c'], outlets: [] },
+				{ id: 4, label: 'i', start: 0, end: 0, inlets: ['b'], outlets: [] },
+			],
+			cords: [
+				{ from: 0, to: 1, name: 'a' },
+				{ from: 0, to: 2, name: 'a' },
+				{ from: 1, to: 4, name: 'b' },
+				{ from: 2, to: 3, name: 'c' },
+			],
+		};
+		const layout = layoutGraph(crossing);
+		const lowest = Math.max(...[...layout.places.values()].map(place => place.y));
+		const lastRow = [...layout.places.entries()]
+			.filter(([, place]) => place.y === lowest)
+			.sort(([, a], [, b]) => a.x - b.x)
+			.map(([id]) => id);
+		assert.deepStrictEqual(lastRow, [4, 3]);
+	});
+
 	test('draws every cord of the diamond downwards', () => {
 		const layout = layoutGraph(diamond);
 		for (const cord of diamond.cords) {

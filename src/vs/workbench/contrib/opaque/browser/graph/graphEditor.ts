@@ -7,9 +7,11 @@ import type { Node as TreeNode } from '@vscode/tree-sitter-wasm';
 import { $, addDisposableListener, append, Dimension, EventType, getWindow, reset, size } from '../../../../../base/browser/dom.js';
 import { RunOnceScheduler } from '../../../../../base/common/async.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
+import { Codicon } from '../../../../../base/common/codicons.js';
 import { DisposableMap, DisposableStore, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { ResourceMap } from '../../../../../base/common/map.js';
 import { basename, isEqual } from '../../../../../base/common/resources.js';
+import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { ICodeEditor } from '../../../../../editor/browser/editorBrowser.js';
 import { ICodeEditorService } from '../../../../../editor/browser/services/codeEditorService.js';
 import { CodeEditorWidget } from '../../../../../editor/browser/widget/codeEditor/codeEditorWidget.js';
@@ -25,6 +27,7 @@ import { getDefinitionsAtPosition } from '../../../../../editor/contrib/gotoSymb
 import { localize } from '../../../../../nls.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { IEditorOptions, ITextEditorOptions, ITextEditorSelection } from '../../../../../platform/editor/common/editor.js';
+import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { IQuickInputService } from '../../../../../platform/quickinput/common/quickInput.js';
@@ -149,6 +152,7 @@ export class GraphEditor extends EditorPane {
 		@IQuickInputService private readonly _quickInputService: IQuickInputService,
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IInstantiationService private readonly _instantiationService: IInstantiationService,
+		@IHoverService private readonly _hoverService: IHoverService,
 	) {
 		super(GraphEditor.ID, group, telemetryService, themeService, _storageService);
 	}
@@ -156,7 +160,13 @@ export class GraphEditor extends EditorPane {
 	protected createEditor(parent: HTMLElement): void {
 		const root = this._root = append(parent, $('.opaque-graph-editor'));
 		root.tabIndex = 0;
-		const title = this._title = append(root, $('.title'));
+		const titleRow = append(root, $('.title-row'));
+		const title = this._title = append(titleRow, $('.title'));
+		const tidyLabel = localize('opaqueGraph.tidyHover', "Tidy: Sort Boxes and Untangle Cords");
+		const tidyButton = append(titleRow, $('button.tidy', { 'aria-label': tidyLabel }));
+		append(tidyButton, $('span' + ThemeIcon.asCSSSelector(Codicon.layout)));
+		this._register(this._hoverService.setupDelayedHover(tidyButton, { content: tidyLabel }));
+		this._register(addDisposableListener(tidyButton, EventType.CLICK, () => this.tidy()));
 		const graph = this._graph = append(root, $('.graph'));
 
 		this._register(addDisposableListener(title, EventType.CLICK, event => {
@@ -244,6 +254,17 @@ export class GraphEditor extends EditorPane {
 		if (this._root) {
 			size(this._root, dimension.width, dimension.height);
 		}
+	}
+
+	/** Forgets the boxes the user dragged in the shown graph, and draws its automatic layout again. */
+	tidy(): void {
+		const shown = this._shownGraph();
+		if (!shown) {
+			return;
+		}
+		this._setPositions(shown.key, {});
+		this._storePositions(shown.key);
+		this._draw();
 	}
 
 	/** Stores the start of the selection in the options as the offset to show; false when the options have none. */

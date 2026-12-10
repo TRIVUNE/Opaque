@@ -36,10 +36,8 @@ Written 2026-12-09, updated 2026-12-10. Read this first when you resume on any m
 
 ## Done 2026-12-10, evening
 - L0, L2 part 4 (`value1 = ` with the name selected, Tab to the value), G1 (graph top to bottom), G2 (drag boxes, places kept in workspace storage). Journey `drag-box` added.
-- G3 (crossing reduction + Tidy button and command "Tidy Graph") is written and its unit tests pass, but not committed: the journey screenshot after a drag hangs (see Open).
-
-## Open
-- `drag-box` journey: Playwright's screenshot right after a box drag times out since G3 (also with `animations: 'disabled'`); the page itself still answers (rAF runs, evaluate works). Bisect G3 against G2 before committing it.
+- G3: crossing reduction, Tidy button and command "Tidy Graph". OPX keeps VS Code's rounded Modern UI.
+- Next: G4 (right-click menus, double-click edits code), G5 (journey `cords`), then UI3a, AU1, L2b.
 
 ## Next, in order
 Follow `PLAN.md` Step 5.c, section "Order" (user, 2026-12-10: keep the plan's order):

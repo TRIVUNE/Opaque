@@ -15,6 +15,41 @@
 	font-family: var(--monaco-monospace-font);
 }
 
+.opaque-graph-editor .title-row {
+	display: flex;
+	align-items: center;
+}
+
+.opaque-graph-editor .title-row .title {
+	flex: 1;
+	min-width: 0;
+}
+
+.opaque-graph-editor .tidy {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 22px;
+	height: 22px;
+	margin-right: 12px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--vscode-icon-foreground);
+	cursor: pointer;
+}
+
+.opaque-graph-editor .tidy:hover {
+	background-color: var(--vscode-toolbar-hoverBackground);
+}
+
+.opaque-graph-editor .tidy:focus-visible {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: -1px;
+}
+
 .opaque-graph-editor .crumb {
 	cursor: pointer;
 }

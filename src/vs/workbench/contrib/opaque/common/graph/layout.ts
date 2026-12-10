@@ -55,7 +55,51 @@ export function outletPoint(place: Place, index: number, count: number): { x: nu
 	return { x: place.x + place.width * (index + 0.5) / Math.max(1, count), y: place.y + place.height };
 }
 
-/** Places every box of the graph top to bottom by data flow, left to right by id inside a row. */
+/** Number of crossing-reduction sweeps: down, up, down, up. */
+const SWEEPS = 4;
+
+/** The index of every box inside its row, by box id. */
+function rowIndexes(rows: Box[][]): Map<number, number> {
+	const indexes = new Map<number, number>();
+	for (const row of rows) {
+		row.forEach((box, index) => indexes.set(box.id, index));
+	}
+	return indexes;
+}
+
+/**
+ * The barycenter of a box: the average index of the boxes it has cords with in the sweep direction,
+ * or its own index when it has none there.
+ */
+function barycenter(box: Box, cords: Graph['cords'], indexes: ReadonlyMap<number, number>, down: boolean): number {
+	const neighbours = cords
+		.filter(cord => down ? cord.to === box.id : cord.from === box.id)
+		.map(cord => indexes.get(down ? cord.from : cord.to) ?? 0);
+	if (neighbours.length === 0) {
+		return indexes.get(box.id) ?? 0;
+	}
+	return neighbours.reduce((sum, index) => sum + index, 0) / neighbours.length;
+}
+
+/** Sorts one row by the barycenter of its boxes, ties by id. */
+function sortRow(rows: Box[][], layer: number, cords: Graph['cords'], down: boolean): void {
+	const indexes = rowIndexes(rows);
+	const weighted = rows[layer].map(box => ({ box, weight: barycenter(box, cords, indexes, down) }));
+	weighted.sort((a, b) => a.weight - b.weight || a.box.id - b.box.id);
+	rows[layer] = weighted.map(entry => entry.box);
+}
+
+/** Orders the boxes of every row to reduce crossing cords, starting from id order. */
+function untangleRows(rows: Box[][], cords: Graph['cords']): void {
+	for (let sweep = 0; sweep < SWEEPS; sweep++) {
+		const down = sweep % 2 === 0;
+		for (let step = 0; step < rows.length; step++) {
+			sortRow(rows, down ? step : rows.length - 1 - step, cords, down);
+		}
+	}
+}
+
+/** Places every box of the graph top to bottom by data flow, and inside a row in the order that crosses fewest cords. */
 export function layoutGraph(graph: Graph): Layout {
 	const boxes = [...graph.boxes].sort((a, b) => a.id - b.id);
 
@@ -78,6 +122,7 @@ export function layoutGraph(graph: Graph): Layout {
 		row.push(box);
 		rows[layer] = row;
 	}
+	untangleRows(rows, graph.cords);
 
 	// Centre every row on the widest one, so the drawing hangs from a middle axis.
 	const widths = rows.map(row => row.reduce((sum, box) => sum + boxWidth(box), 0) + Math.max(0, row.length - 1) * BOX_GAP);
