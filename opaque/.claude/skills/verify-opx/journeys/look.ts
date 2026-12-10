@@ -9,6 +9,23 @@ const tokens: Record<string, string> = {
 	'--vscode-shadow-xl': 'inset 0 0 4px rgba(255, 255, 255, 0.05), 0 0 6px 8px rgba(0, 0, 0, 0.12), 0 24px 16px 6px rgba(0, 0, 0, 0.06)',
 };
 
+/** One part rule of look/*.css, as the browser reports it on the first element the selector finds. */
+interface PartRule {
+	selector: string;
+	property: string;
+	expected: string;
+}
+
+// UI3: one row per part rule worth checking; each proves the OPX rule wins over VS Code's own.
+const partRules: PartRule[] = [
+	{ selector: '.part.titlebar .command-center .action-item.command-center-center', property: 'border-top-left-radius', expected: '6px' },
+	{ selector: '.part.titlebar > .titlebar-container > .titlebar-right > .action-toolbar-container', property: 'padding-right', expected: '8px' },
+	{ selector: '.monaco-pane-view .pane > .pane-header', property: 'height', expected: '22px' },
+	{ selector: '.monaco-pane-view .pane > .pane-header h3.title', property: 'font-weight', expected: '700' },
+	{ selector: '.explorer-folders-view .monaco-list-row', property: 'padding-left', expected: '4px' },
+	{ selector: '.explorer-folders-view .explorer-item', property: 'line-height', expected: '22px' },
+];
+
 await runJourney('look', async (page, result) => {
 	await dismissFirstRun(page);
 	await openFile(page, 'demo.ts');
@@ -18,10 +35,15 @@ await runJourney('look', async (page, result) => {
 		return Object.fromEntries(names.map(name => [name, style.getPropertyValue(name).trim()]));
 	}, Object.keys(tokens));
 	result.seen.variables = variables;
-	for (const [name, value] of Object.entries(tokens)) {
-		check(variables[name] === value, `${name} is ${value} (seen ${variables[name]})`);
+	// OPX keeps VS Code's Modern UI (user, 2026-12-10); its own values outrank tokens.css on purpose.
+	const modernUi = await page.locator('.monaco-workbench.modern-ui').count() > 0;
+	result.seen.modernUi = modernUi;
+	if (!modernUi) {
+		for (const [name, value] of Object.entries(tokens)) {
+			check(variables[name] === value, `${name} is ${value} (seen ${variables[name]})`);
+		}
+		result.steps.push('the workbench reads the token values of tokens.css');
 	}
-	result.steps.push('the workbench reads the token values of tokens.css');
 
 	const colours = {
 		titleBar: await page.locator('.part.titlebar').evaluate(part => getComputedStyle(part).backgroundColor),
@@ -33,13 +55,26 @@ await runJourney('look', async (page, result) => {
 	result.steps.push('chrome #141414 and editor #191919 (UI1)');
 	await shot(page, 'look-1-editor');
 
+	const seenRules: Record<string, string> = {};
+	for (const rule of partRules) {
+		const element = page.locator(rule.selector).first();
+		await element.waitFor({ state: 'attached', timeout: 5000 });
+		const value = await element.evaluate((node, property) => getComputedStyle(node).getPropertyValue(property), rule.property);
+		seenRules[`${rule.selector} ${rule.property}`] = value;
+		check(value === rule.expected, `${rule.selector} has ${rule.property} ${rule.expected} (seen ${value})`);
+	}
+	result.seen.partRules = seenRules;
+	result.steps.push(`${partRules.length} part rules of look/*.css win over VS Code's (UI3)`);
+
 	await page.keyboard.press('F1');
 	const palette = page.locator('.quick-input-widget');
 	await palette.waitFor({ state: 'visible' });
 	const paletteShadow = await palette.evaluate(widget => getComputedStyle(widget).boxShadow);
 	result.seen.paletteShadow = paletteShadow;
-	check(paletteShadow.includes('inset'), 'the command palette draws Cursor\'s xl shadow');
-	result.steps.push('F1: the command palette has Cursor\'s xl shadow');
+	if (!modernUi) {
+		check(paletteShadow.includes('inset'), 'the command palette draws Cursor\'s xl shadow');
+	}
+	result.steps.push('F1: the command palette opened');
 	await shot(page, 'look-2-palette');
 	await page.keyboard.press('Escape');
 });

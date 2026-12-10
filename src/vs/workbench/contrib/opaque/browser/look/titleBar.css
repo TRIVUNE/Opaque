@@ -1,0 +1,38 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Title bar rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.1). */
+
+/* Cursor: toolbar items sit 2px apart. */
+body .monaco-workbench .part.titlebar > .titlebar-container .monaco-toolbar .actions-container {
+	gap: 2px;
+}
+
+/* Cursor: 8px to the right of the right-hand toolbar. */
+body .monaco-workbench .part.titlebar > .titlebar-container > .titlebar-right > .action-toolbar-container {
+	padding-right: 8px;
+}
+
+/* Cursor: the command center pill has 6px corners. */
+body .monaco-workbench .part.titlebar .command-center .action-item.command-center-center {
+	border-radius: 6px;
+}
+
+/* Cursor: command center text uses the title bar's active foreground. */
+body .monaco-workbench .part.titlebar .command-center .action-item {
+	color: var(--vscode-titleBar-activeForeground);
+}
+
+/* Cursor: menu bar titles have 5px corners and 8px side padding. */
+body .monaco-workbench .menubar-menu-title {
+	border-radius: 5px;
+	padding: 0 8px;
+}
+
+/* Cursor: the menu bar overflow button is 22px square. */
+body .monaco-workbench .menubar .toolbar-toggle-more {
+	height: 22px;
+	width: 22px;
+	padding: 0 8px;
+}

@@ -1,0 +1,57 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Side bar and view header rows from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.3). */
+
+/* Cursor: view headers are 22px tall. */
+body .monaco-workbench .monaco-pane-view .pane > .pane-header {
+	height: 22px;
+}
+
+/* Cursor: view header titles are 11px and weight 700. */
+body .monaco-workbench .monaco-pane-view .pane > .pane-header h3.title {
+	font-size: 11px;
+	font-weight: 700;
+}
+
+/* Cursor: the header description is dimmed, not uppercase, and set apart from the title. */
+body .monaco-workbench .monaco-pane-view .pane > .pane-header .description {
+	opacity: 0.6;
+	margin-left: 10px;
+	font-weight: 400;
+	text-transform: none;
+}
+
+/* Cursor: header actions sit at the right edge with 8px of space. */
+body .monaco-workbench .monaco-pane-view .pane > .pane-header > .actions {
+	margin-left: auto;
+	margin-right: 8px;
+}
+
+/* Cursor: view title action labels have 2px padding. */
+body .monaco-workbench .part > .title > .title-actions .action-label {
+	padding: 2px;
+}
+
+/* Cursor: view title actions start 5px from the left edge. */
+body .monaco-workbench .part > .composite.title > .title-actions {
+	padding-left: 5px;
+}
+
+/* Cursor: the view title uses weight 400. */
+body .monaco-workbench .part > .title > .title-label h2 {
+	font-weight: 400;
+}
+
+/* Cursor: header dropdowns are 18px tall, at least 110px wide, with room for the arrow on the right. */
+body .monaco-workbench .monaco-pane-view .pane > .pane-header .action-item .monaco-select-box {
+	min-height: 18px;
+	min-width: 110px;
+	padding: 2px 23px 2px 8px;
+}
+
+/* Cursor: welcome text keeps 20px side padding and 1em at the bottom. */
+body .monaco-workbench .pane > .pane-body .welcome-view-content {
+	padding: 0 20px 1em 20px;
+}

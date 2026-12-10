@@ -1,0 +1,53 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Explorer tree and list row rules from Cursor's measured spec (opaque/docs/research/apps/CURSOR_UI.md, section 2.4). Colours come from theme keys, so they are not here. */
+
+/* Cursor: explorer rows are 22px tall. */
+body .monaco-workbench .explorer-folders-view .explorer-item {
+	height: 22px;
+	line-height: 22px;
+}
+
+/* Cursor: explorer rows start 4px from the left edge. */
+body .monaco-workbench .explorer-folders-view .monaco-list-row {
+	padding-left: 4px;
+}
+
+/* Cursor: the explorer count badge sits 5px after the name. */
+body .monaco-workbench .explorer-folders-view .monaco-list-row .explorer-item .monaco-count-badge {
+	margin-left: 5px;
+}
+
+/* Cursor: count badges have 6px side padding and normal weight. */
+body .monaco-workbench .monaco-count-badge {
+	padding: 3px 6px;
+	font-weight: 400;
+}
+
+/* Cursor: custom view rows have no left padding and 12px on the right. */
+body .monaco-workbench .customview-tree .monaco-list .monaco-list-row {
+	padding-left: 0;
+	padding-right: 12px;
+}
+
+/* Cursor: custom view items are 22px tall with 3px left padding. */
+body .monaco-workbench .customview-tree .monaco-list .monaco-list-row .custom-view-tree-node-item {
+	height: 22px;
+	line-height: 22px;
+	padding-left: 3px;
+}
+
+/* Cursor: custom view checkboxes are 16px squares with 6px to the right. */
+body .monaco-workbench .customview-tree .monaco-list .monaco-list-row .custom-view-tree-node-item-checkbox {
+	width: 16px;
+	height: 16px;
+	margin: 3px 6px 3px 0;
+}
+
+/* Cursor: the type-filter box is 23px tall. */
+body .monaco-workbench .monaco-tree-type-filter-input .monaco-inputbox {
+	height: 23px;
+	padding: 2px 4px;
+}
