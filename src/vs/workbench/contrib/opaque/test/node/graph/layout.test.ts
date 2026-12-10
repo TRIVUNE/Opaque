@@ -27,7 +27,7 @@ const diamond: Graph = {
 suite('Opaque - Graph layout', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('places boxes in columns by data flow and in rows by code order', () => {
+	test('places boxes in rows by data flow and left to right by code order', () => {
 		const layout = layoutGraph(diamond);
 		const places = diamond.boxes.map(box => {
 			const place = layout.places.get(box.id);
@@ -35,11 +35,21 @@ suite('Opaque - Graph layout', () => {
 			return [box.id, place.x, place.y];
 		});
 		assert.deepStrictEqual(places, [
-			[0, 20, 20],
-			[1, 160, 20],
-			[2, 160, 78],
-			[3, 300, 20],
+			[0, 70, 20],
+			[1, 20, 130],
+			[2, 120, 130],
+			[3, 70, 240],
 		]);
+	});
+
+	test('draws every cord of the diamond downwards', () => {
+		const layout = layoutGraph(diamond);
+		for (const cord of diamond.cords) {
+			const from = layout.places.get(cord.from);
+			const to = layout.places.get(cord.to);
+			assert.ok(from && to);
+			assert.ok(from.y + from.height < to.y, 'cord goes down');
+		}
 	});
 
 	test('places ten boxes without overlaps and inside the drawing', () => {

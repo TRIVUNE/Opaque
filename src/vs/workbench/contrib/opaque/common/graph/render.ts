@@ -3,20 +3,22 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { Graph } from './graph.js';
-import { inletPoint, outletPoint, type Layout } from './layout.js';
+import { inletPoint, outletPoint, PORT_BAND, type Layout } from './layout.js';
 
-/** Smallest horizontal distance between a cord's end and its control point. */
+/** Smallest vertical distance between a cord's end and its control point. */
 const CURVE_MIN = 40;
 /** Radius of an inlet or outlet circle. */
 const PORT_RADIUS = 5;
 /** Distance from a box edge to the text inside it. */
 const TEXT_INSET = 6;
-/** Text baseline of the label inside the header. */
-const HEADER_BASELINE = 15;
-/** Text baseline of the order number, just above the box's top-left corner. */
-const ORDER_BASELINE = -4;
-/** Text baseline offset below the centre of a port. */
-const PORT_BASELINE = 4;
+/** Distance from the box's top edge to the label's baseline. */
+const LABEL_BASELINE = PORT_BAND + 15;
+/** Distance from the box's top edge to the baseline of an inlet name. */
+const INLET_BASELINE = PORT_BAND;
+/** Distance from the box's bottom edge to the baseline of an outlet name. */
+const OUTLET_BASELINE = 8;
+/** Distance from the box's left edge to the right edge of the order number. */
+const ORDER_INSET = 4;
 
 /** XML entities for the five characters that must not appear raw in text. */
 const XML_ENTITIES: Record<string, string> = {
@@ -69,11 +71,11 @@ export function renderTree(graph: Graph, layout: Layout): SvgNode {
 		if (!from || !to || !sender || !receiver) {
 			continue;
 		}
-		const start = outletPoint(from, Math.max(0, sender.outlets.indexOf(cord.name)));
-		const end = inletPoint(to, Math.max(0, receiver.inlets.indexOf(cord.name)));
-		const bend = Math.max(CURVE_MIN, (end.x - start.x) / 2);
+		const start = outletPoint(from, Math.max(0, sender.outlets.indexOf(cord.name)), sender.outlets.length);
+		const end = inletPoint(to, Math.max(0, receiver.inlets.indexOf(cord.name)), receiver.inlets.length);
+		const bend = Math.max(CURVE_MIN, (end.y - start.y) / 2);
 		const data = { 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name };
-		const d = `M ${start.x} ${start.y} C ${start.x + bend} ${start.y} ${end.x - bend} ${end.y} ${end.x} ${end.y}`;
+		const d = `M ${start.x} ${start.y} C ${start.x} ${start.y + bend} ${end.x} ${end.y - bend} ${end.x} ${end.y}`;
 		// A wide transparent copy under the cord makes it easy to click.
 		children.push({ tag: 'path', attributes: { class: 'cord-hit', ...data, d } });
 		children.push({ tag: 'path', attributes: { class: 'cord', ...data, d } });
@@ -92,27 +94,27 @@ export function renderTree(graph: Graph, layout: Layout): SvgNode {
 		const exits = box.exits ?? (box.exit ? [box.exit] : []);
 		const parts: SvgNode[] = [
 			{ tag: 'rect', attributes: { class: classes.join(' '), x: String(place.x), y: String(place.y), width: String(place.width), height: String(place.height) } },
-			{ tag: 'text', attributes: { class: 'label', x: String(place.x + TEXT_INSET), y: String(place.y + HEADER_BASELINE) }, text: box.label },
-			{ tag: 'text', attributes: { class: 'order', x: String(place.x + TEXT_INSET), y: String(place.y + ORDER_BASELINE) }, text: String(box.id) },
+			{ tag: 'text', attributes: { class: 'label', x: String(place.x + TEXT_INSET), y: String(place.y + LABEL_BASELINE) }, text: box.label },
+			{ tag: 'text', attributes: { class: 'order', x: String(place.x - ORDER_INSET), y: String(place.y + LABEL_BASELINE), 'text-anchor': 'end' }, text: String(box.id) },
 		];
 		for (const [index, name] of box.inlets.entries()) {
-			const point = inletPoint(place, index);
+			const point = inletPoint(place, index, box.inlets.length);
 			parts.push({ tag: 'circle', attributes: { class: 'inlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), 'data-box': String(box.id), 'data-name': name, 'data-side': 'in' } });
-			parts.push({ tag: 'text', attributes: { class: 'port', x: String(place.x + TEXT_INSET), y: String(point.y + PORT_BASELINE) }, text: name });
+			parts.push({ tag: 'text', attributes: { class: 'port', x: String(point.x), y: String(place.y + INLET_BASELINE), 'text-anchor': 'middle' }, text: name });
 		}
 		for (const [index, name] of box.outlets.entries()) {
-			const point = outletPoint(place, index);
+			const point = outletPoint(place, index, box.outlets.length);
 			parts.push({ tag: 'circle', attributes: { class: 'outlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), 'data-box': String(box.id), 'data-name': name, 'data-side': 'out' } });
-			parts.push({ tag: 'text', attributes: { class: 'port', x: String(right - TEXT_INSET), y: String(point.y + PORT_BASELINE), 'text-anchor': 'end' }, text: name });
+			parts.push({ tag: 'text', attributes: { class: 'port', x: String(point.x), y: String(place.y + place.height - OUTLET_BASELINE), 'text-anchor': 'middle' }, text: name });
 		}
 		// A statement whose value has no name yet gets an empty outlet: dragging a cord from it names the value (D24).
 		const hasUnnamedValue = box.id > 0 && !box.kind && !box.leaves && !box.noValue && box.outlets.length === 0;
 		if (hasUnnamedValue) {
-			const point = outletPoint(place, 0);
+			const point = outletPoint(place, 0, 1);
 			parts.push({ tag: 'circle', attributes: { class: 'outlet unnamed', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), 'data-box': String(box.id), 'data-name': '', 'data-side': 'out' } });
 		}
 		if (exits.length > 0) {
-			parts.push({ tag: 'text', attributes: { class: 'exit', x: String(right - TEXT_INSET), y: String(place.y + HEADER_BASELINE), 'text-anchor': 'end' }, text: exits.join(', ') });
+			parts.push({ tag: 'text', attributes: { class: 'exit', x: String(right - TEXT_INSET), y: String(place.y + LABEL_BASELINE), 'text-anchor': 'end' }, text: exits.join(', ') });
 		}
 		children.push({ tag: 'g', attributes: { class: 'box', 'data-id': String(box.id) }, children: parts });
 	}

@@ -84,8 +84,6 @@ class NewBoxEditor {
 const NEW_BOX_MAX_LINES = 5;
 /** Width of the new-box editor. */
 const NEW_BOX_WIDTH = 320;
-/** Space between the parameters box and a new-box editor beside it. */
-const NEW_BOX_GAP_BESIDE = 60;
 /** Space between a box and a new-box editor below it. */
 const NEW_BOX_GAP_BELOW = 20;
 /** Smallest height of the new-box editor. */
@@ -379,8 +377,8 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-		const bend = Math.max(40, (point.x - draft.start.x) / 2);
-		draft.path.setAttribute('d', `M ${draft.start.x} ${draft.start.y} C ${draft.start.x + bend} ${draft.start.y} ${point.x - bend} ${point.y} ${point.x} ${point.y}`);
+		const bend = Math.max(40, (point.y - draft.start.y) / 2);
+		draft.path.setAttribute('d', `M ${draft.start.x} ${draft.start.y} C ${draft.start.x} ${draft.start.y + bend} ${point.x} ${point.y - bend} ${point.x} ${point.y}`);
 	}
 
 	private _cancelDrag(): void {
@@ -527,7 +525,7 @@ export class GraphEditor extends EditorPane {
 		}
 		const position = model.getPositionAt(insertion.cursor);
 		const insertedLine = insertedLineText(insertion.edit, insertion.cursor);
-		this._openNewBoxEditor(model, position.lineNumber, position, layoutGraph(shown).places.get(anchor.id), anchor.id === 0, insertedLine, insertion.name);
+		this._openNewBoxEditor(model, position.lineNumber, position, layoutGraph(shown).places.get(anchor.id), insertedLine, insertion.name);
 	}
 
 	/** Writes, replaces or removes the port comment above the selected box. */
@@ -677,7 +675,7 @@ export class GraphEditor extends EditorPane {
 	}
 
 	/** Shows a code editor for the new line `lineNumber`; it closes on Escape, Ctrl+Enter or when it loses focus. */
-	private _openNewBoxEditor(model: ITextModel, lineNumber: number, position: { lineNumber: number; column: number }, place: Place | undefined, besideParameters: boolean, insertedLine: string, name: { start: number; end: number } | undefined): void {
+	private _openNewBoxEditor(model: ITextModel, lineNumber: number, position: { lineNumber: number; column: number }, place: Place | undefined, insertedLine: string, name: { start: number; end: number } | undefined): void {
 		if (!this._graph) {
 			return;
 		}
@@ -686,8 +684,8 @@ export class GraphEditor extends EditorPane {
 		const container = append(this._graph, $('.new-box'));
 		container.style.width = `${NEW_BOX_WIDTH}px`;
 		if (place) {
-			container.style.left = `${besideParameters ? place.x + place.width + NEW_BOX_GAP_BESIDE : place.x}px`;
-			container.style.top = `${besideParameters ? place.y : place.y + place.height + NEW_BOX_GAP_BELOW}px`;
+			container.style.left = `${place.x}px`;
+			container.style.top = `${place.y + place.height + NEW_BOX_GAP_BELOW}px`;
 		}
 
 		const editor = this._instantiationService.createInstance(CodeEditorWidget, container, newBoxEditorOptions(this._configurationService), { isSimpleWidget: false });

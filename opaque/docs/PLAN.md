@@ -178,7 +178,7 @@ A cell is done when it is `ok`. It may be `n/a` only when the language lacks the
 - [ ] L7. Reader coverage, the 111 MISSING cells of `COVERAGE.md` (Step 3.c D): family by family, the same way. *Check:* every cell is ok, or n/a with a reason.
 
 #### Track G: placing and editing boxes (user, 2026-12-10; D12)
-- [ ] G1. Vertical graph: boxes top to bottom by data flow, inlets on the top edge, outlets on the bottom edge, cords as vertical curves. *Check:* layout and render tests; journey `open-graph`.
+- [x] G1. Vertical graph: boxes top to bottom by data flow, inlets on the top edge, outlets on the bottom edge, cords as vertical curves. *Check:* layout and render tests; journey `open-graph`. Done 2026-12-10: rows by data flow, centred; port names in a band above and below the label; the new-box editor opens below.
 - [ ] G2. Drag a box anywhere; positions kept per function in workspace storage, keyed by the box's code and its occurrence; a new box appears where it was added. *Check:* unit tests for the keys; by hand: drag, close, reopen.
 - [ ] G3. Tidy button: layers by data flow, order inside a layer to reduce crossings, clears hand positions. *Check:* unit test that a crossing sample gets fewer crossings.
 - [ ] G4. Right-click: on empty canvas "Add Code Box Here"; on a box Edit Code, Open, Set Ports, Delete. Double-click on a box edits its code in the box; Enter opens it. *Check:* journey `code-box` extended.
