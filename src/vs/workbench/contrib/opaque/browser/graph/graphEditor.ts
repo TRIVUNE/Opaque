@@ -175,7 +175,6 @@ export class GraphEditor extends EditorPane {
 	private _zoomLevel: HTMLElement | undefined;
 	/** The zoom of the drawing, from `MIN_ZOOM` to `MAX_ZOOM`. */
 	private _zoom = 1;
-	private _hintBar: HTMLElement | undefined;
 	/** The size of the drawing at zoom 1. */
 	private _drawingSize: { width: number; height: number } | undefined;
 
@@ -240,10 +239,7 @@ export class GraphEditor extends EditorPane {
 		this._addButton(titleRow, 'show-code', localize('opaqueGraph.showCode', "Show Code"), Codicon.code, () => void this._commandService.executeCommand('opaqueGraph.toggle'));
 		this._addButton(titleRow, 'tidy', localize('opaqueGraph.tidyHover', "Tidy: Sort Boxes and Untangle Cords"), Codicon.layout, () => this.tidy());
 		this._createZoomControls(root);
-		this._hintBar = append(append(root, $('.hint-anchor')), $('.hint-bar.empty'));
 		const graph = this._graph = append(root, $('.graph'));
-		this._register(addDisposableListener(graph, EventType.MOUSE_OVER, event => this._showHint(event.target)));
-		this._register(addDisposableListener(graph, EventType.MOUSE_LEAVE, () => this._showHint(null)));
 
 		this._register(addDisposableListener(title, EventType.CLICK, event => {
 			const crumb = event.target instanceof Element ? event.target.closest('[data-depth]') : null;
@@ -291,54 +287,6 @@ export class GraphEditor extends EditorPane {
 		// A click leaves the focus on the button; the keys of the graph need it back on the pane.
 		this._register(addDisposableListener(card, EventType.CLICK, () => root.focus()));
 		this._applyZoom();
-	}
-
-	/**
-	 * Shows in the hint bar what the pointer is on: a box with its purpose, a port, or a cord with its two ends.
-	 * Read from the drawing, so it works for boxes inside group boxes too. Nothing under the pointer hides the bar.
-	 */
-	private _showHint(target: EventTarget | null): void {
-		const bar = this._hintBar;
-		if (!bar) {
-			return;
-		}
-		const element = target instanceof Element ? target : undefined;
-		const port = element?.closest('circle[data-side]');
-		const cord = element?.closest('path[data-from]');
-		const box = element?.closest('g.box');
-		const labelOf = (group: Element | null | undefined): string => group?.querySelector(':scope > text.label')?.textContent ?? '';
-
-		let text = '';
-		let purpose = '';
-		if (port) {
-			const name = port.getAttribute('data-name') ?? '';
-			const label = labelOf(port.closest('g.box'));
-			const isInlet = port.getAttribute('data-side') === 'in';
-			if (name === '') {
-				text = isInlet ? localize('opaqueGraph.hintInput', "Input of {0}", label) : localize('opaqueGraph.hintUnnamedOutput', "Value of {0}: drag a cord from it to name it", label);
-			} else {
-				text = isInlet ? localize('opaqueGraph.hintInlet', "{0} goes into {1}", name, label) : localize('opaqueGraph.hintOutlet', "{0} comes out of {1}", name, label);
-			}
-		} else if (cord && this._graph) {
-			const from = labelOf(this._graph.querySelector(`g.box[data-id="${cord.getAttribute('data-from')}"]`));
-			const to = labelOf(this._graph.querySelector(`g.box[data-id="${cord.getAttribute('data-to')}"]`));
-			const name = cord.getAttribute('data-name') ?? '';
-			text = name === '' ? localize('opaqueGraph.hintCord', "{0} → {1}", from, to) : localize('opaqueGraph.hintNamedCord', "{0}: {1} → {2}", name, from, to);
-		} else if (box) {
-			text = labelOf(box);
-			// The purpose is the box's SVG title, written by the user in a comment or README.
-			purpose = box.querySelector(':scope > title')?.textContent ?? '';
-		}
-
-		const parts: HTMLElement[] = [];
-		if (text) {
-			parts.push($('span.hint-text', undefined, text));
-		}
-		if (purpose) {
-			parts.push($('span.hint-purpose', undefined, purpose));
-		}
-		reset(bar, ...parts);
-		bar.classList.toggle('empty', parts.length === 0);
 	}
 
 	/** Ctrl+wheel (Cmd on macOS) zooms around the pointer; a plain wheel scrolls. A wheel turn over a code box is left to it. */
