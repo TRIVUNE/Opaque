@@ -1,6 +1,6 @@
 # 0001: The graph's 3 code levels and its toolbars
 
-Status: proposed (2026-12-11), from D30 round 4. No code until the user approves.
+Status: accepted (2026-12-11), from D30 round 4.
 
 ## What the code does today
 
@@ -57,13 +57,13 @@ export function fileGraph(root: TreeSitter.Node, table: LanguageTable, name: str
 What the editor owns:
 
 - **Where am I:** the input (resource and level) plus `GraphState.path`. Nothing else stores it.
-- **Open a box** (double-click, Enter), one rule per level:
+- **Open a box** (double-click, Enter, Alt+Down), one rule per level:
   - a box with branches: push its id on `path` (today's behaviour, all levels);
   - repository, file box: replace with a `file` input of that file;
   - file, function box: replace with a `function` input of the file, selection at `box.start`;
   - file, import box with `file`: replace with a `file` input of that file;
   - function, any other box: today's behaviour (open the callee, else Show Code).
-- **Up** (Back button, Alt+Left, Backspace; see the open question): pop `path` if it is not empty. Otherwise replace the input with its parent: function → file, file → repository with `folder` = the file's folder, repository → nothing.
+- **Up** (Alt+Up, or the Up button at the start of the top row; user, 2026-12-11): pop `path` if it is not empty. Otherwise replace the input with its parent: function → file, file → repository with `folder` = the file's folder, repository → nothing.
 - **Breadcrumb:** workspace folder name › folder › file › function › opened boxes. File and function inputs get the folder from `IWorkspaceContextService.getWorkspaceFolder(resource)` and the relative path. A click replaces the input with that crumb's level and options.
 - **Positions:** keyed by input resource, level and crumb names. Today's key is `resource::names`, so add the level to it.
 
@@ -84,14 +84,14 @@ Cost: each level change lays the graph out again and resets zoom. That matches D
 - Bottom row: Zoom Out, zoom %, Zoom In, Fit, as a bar along the pane's bottom edge. It replaces the floating card. Same buttons and handlers, moved from `_createZoomControls` into a `.bottom-row`.
 - Only `graphEditor.ts` and its CSS change. Icons stay codicons until the `opaque-icons` theme exists. The theme then swaps them with no code change.
 
-## The activity bar icon
+## Where the graph opens (user, 2026-12-11)
 
-VS Code's activity bar only shows view containers. Plan:
-1. Register an "OPX Graph" view container with one view, in `contrib/opaque` (no upstream file).
-2. When the view becomes visible, run `opaqueGraph.showWorkspace`, which opens or reveals the repository graph.
-3. The view itself shows only a welcome text: an Open Repository Graph button and the keys.
+No activity bar icon: it would hide the Explorer. The graph opens from:
+- the Explorer's title bar, a Graph button beside New File, Refresh and Collapse (Show Workspace Graph);
+- the editor title bar button and Ctrl+Alt+G (code ⇄ graph), as today;
+- right-clicking a folder in the Explorer, and the command palette, as today.
 
-Side effect: the Graph view takes the side bar's place, so the Explorer hides while it is open.
+Keys: Backspace and Delete only delete. Alt+Up goes up one level, Alt+Down or Enter opens the selected box. Alt+Left and Alt+Right stay VS Code's Back and Forward, which step through the levels visited, because each level is its own input.
 
 ## Files
 
@@ -99,7 +99,7 @@ Side effect: the Graph view takes the side bar's place, so the Explorer hides wh
 - `common/graph/fileGraph.ts` (new) and `test/node/graph/fileGraph.test.ts` (new).
 - `browser/graph/graphEditor.ts`: read per level, open and up rules, breadcrumb, toolbar rows, positions key.
 - `browser/graph/media/graphEditor.css`: top and bottom rows.
-- `browser/graph/graph.contribution.ts`: the callers of `isWorkspace` and the view container.
+- `browser/graph/graph.contribution.ts`: the callers of `isWorkspace`; the Explorer title bar button (done 2026-12-11).
 - `test/browser/graph/`: any test that builds inputs with `isWorkspace`.
 
 ## Order
@@ -107,9 +107,3 @@ Side effect: the Graph view takes the side bar's place, so the Explorer hides wh
 1. `fileGraph` with tests. Check: the unit tests pass for TypeScript, Python and one more grammar.
 2. The input's `level`, the open and up rules, and the breadcrumb. Check: verify-opx goes repository › file › function and back up.
 3. The toolbar rows. Check: a screenshot of each level.
-4. The activity bar icon. Check: a click opens the repository graph.
-
-## Open questions for the user
-
-1. Backspace already deletes the selected box. Proposal: Backspace goes up only when nothing is selected, and Alt+Left always goes up.
-2. The Graph icon hides the Explorer while it is open, because that is how the activity bar works. Is that acceptable?
