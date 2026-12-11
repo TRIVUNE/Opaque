@@ -6,6 +6,14 @@ import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import { basename, extname } from '../../../../../base/common/path.js';
 import { guessTable } from './guess.js';
 
+/** How a language's import modules name files: the rules that find the workspace file a module names. */
+export interface ModulePaths {
+	separator: string;     // what joins the parts of a module: '.' for Python's pkg.mod, '::' for Rust's crate::graph
+	endings: string[];     // file endings tried after a module's path, with the dot: '.ts', '.py', '' for a header named in full
+	indexNames: string[];  // file names that stand for their folder: 'index' for index.ts, '__init__' for Python packages
+	dropFirst?: string[];  // first parts that mean the root of the workspace: Rust's 'crate' and 'self'
+}
+
 /** The language-specific node type names the generic reader needs. */
 export interface LanguageTable {
 	grammar: string;                 // wasm file stem: 'typescript' loads 'tree-sitter-typescript.wasm'
@@ -26,6 +34,7 @@ export interface LanguageTable {
 	parameterFlags?: string[];       // options of a function header that the parameter names follow (Fish's --argument-names)
 	parameterArray?: string;         // the variable that holds a function's arguments, unpacked by its first statement (Perl's @_)
 	imports?: { type: string; field?: string }[]; // node types of imports, and the field that holds the module (no field: guessed, see imports.ts)
+	modulePaths?: ModulePaths;       // how the modules find workspace files (no value: the imports draw no cords)
 }
 
 /**
@@ -62,6 +71,7 @@ const typescript: LanguageTable = {
 		{ type: 'import_statement', field: 'source' },
 		{ type: 'export_statement', field: 'source' }, // a re-export; an export without a source has no field
 	],
+	modulePaths: { separator: '/', endings: ['.ts', '.tsx', '.d.ts', '.js', '.jsx', '.mjs'], indexNames: ['index'] },
 };
 
 const javascript: LanguageTable = { ...typescript, grammar: 'javascript' };
@@ -84,6 +94,7 @@ const python: LanguageTable = {
 		{ type: 'import_statement', field: 'name' },
 		{ type: 'import_from_statement', field: 'module_name' },
 	],
+	modulePaths: { separator: '.', endings: ['.py'], indexNames: ['__init__'] },
 };
 
 const cpp: LanguageTable = {
@@ -102,6 +113,7 @@ const cpp: LanguageTable = {
 	blocks: ['compound_statement'],
 	readWrites: ['update_expression'],
 	imports: [{ type: 'preproc_include', field: 'path' }],
+	modulePaths: { separator: '/', endings: [''], indexNames: [] },
 };
 
 const rust: LanguageTable = {
@@ -120,6 +132,7 @@ const rust: LanguageTable = {
 	blocks: ['block'],
 	readWrites: ['compound_assignment_expr'],
 	imports: [{ type: 'use_declaration', field: 'argument' }],
+	modulePaths: { separator: '::', endings: ['.rs'], indexNames: ['mod'], dropFirst: ['crate', 'self'] },
 };
 
 const go: LanguageTable = {
@@ -153,6 +166,7 @@ const java: LanguageTable = {
 	bodyWrappers: [],
 	blocks: ['block', 'constructor_body'],
 	imports: [{ type: 'import_declaration' }],
+	modulePaths: { separator: '.', endings: ['.java'], indexNames: [] },
 };
 
 const shellscript: LanguageTable = {

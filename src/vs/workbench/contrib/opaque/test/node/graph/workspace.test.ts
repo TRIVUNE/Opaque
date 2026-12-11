@@ -1,0 +1,139 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+import assert from 'assert';
+import * as path from '../../../../../../base/common/path.js';
+import type { Graph } from '../../../common/graph/graph.js';
+import { languages, type ModulePaths } from '../../../common/graph/languages.js';
+import { readImports } from '../../../common/graph/imports.js';
+import { resolveImport, workspaceGraph } from '../../../common/graph/workspace.js';
+import { grammarFor, loadLanguage, tableFor, withTree } from './graphLoader.js';
+import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
+
+const vsCodeWasmDir = path.join(process.cwd(), 'node_modules/@vscode/tree-sitter-wasm/wasm');
+const grammarsDir = path.join(process.cwd(), 'extensions/opaque-graph/grammars');
+const wasmDirs = [vsCodeWasmDir, grammarsDir];
+
+/** The module texts of the imports in `source`, read with the table of `languageId`. */
+async function importsOf(languageId: string, source: string): Promise<string[]> {
+	const language = await loadLanguage(wasmDirs, grammarFor(languageId));
+	const modules = withTree(source, language, root => readImports(root, tableFor(languageId, language)).map(item => item.module));
+	assert.ok(modules);
+	return modules;
+}
+
+/** The module rules of a language, which the sample languages all have. */
+function rulesOf(languageId: string): ModulePaths {
+	const rules = languages[languageId].modulePaths;
+	assert.ok(rules);
+	return rules;
+}
+
+/** A graph as the snapshot shows it: each box's id, label, file, kind, ports and inner graphs, then the cords. */
+interface GraphShape {
+	boxes: { id: number; label: string; file: string | null; kind: string | null; inlets: string[]; outlets: string[]; inner: GraphShape[] | null }[];
+	cords: { from: number; to: number; name: string }[];
+}
+
+function shapeOf(graph: Graph): GraphShape {
+	return {
+		boxes: graph.boxes.map(box => ({
+			id: box.id,
+			label: box.label,
+			file: box.file ?? null,
+			kind: box.kind ?? null,
+			inlets: box.inlets,
+			outlets: box.outlets,
+			inner: box.branches?.map(branch => shapeOf(branch.graph)) ?? null,
+		})),
+		cords: graph.cords,
+	};
+}
+
+suite('Opaque - Graph workspace', () => {
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	test('resolves each import to the workspace file it names', () => {
+		const files = new Set(['src/a.ts', 'src/util/index.ts', 'src/b.tsx', 'pkg/__init__.py', 'pkg/mod.py', 'pkg/sub/deep.py', 'src/lib.rs', 'src/graph.rs', 'include/util/a.h', 'com/x/Y.java']);
+		const cases: [string, string, string][] = [
+			['./util', 'src/a.ts', 'typescript'],
+			['./b', 'src/a.ts', 'typescript'],
+			['react', 'src/a.ts', 'typescript'],
+			['../../x', 'src/a.ts', 'typescript'],
+			['pkg.mod', 'main.py', 'python'],
+			['.mod', 'pkg/sub/deep.py', 'python'],
+			['..mod', 'pkg/sub/deep.py', 'python'],
+			['pkg', 'main.py', 'python'],
+			['crate::graph::layout', 'src/lib.rs', 'rust'],
+			['util/a.h', 'src/a.cpp', 'cpp'],
+			['util/a.h', 'include/x.cpp', 'cpp'],
+			['com.x.Y', 'com/z/Z.java', 'java'],
+		];
+		assert.deepStrictEqual(cases.map(([module, fromFile, languageId]) => resolveImport(module, fromFile, files, rulesOf(languageId))), [
+			'src/util/index.ts',
+			'src/b.tsx',
+			undefined,
+			undefined,
+			'pkg/mod.py',
+			undefined,
+			'pkg/mod.py',
+			'pkg/__init__.py',
+			'src/graph.rs',
+			undefined,
+			'include/util/a.h',
+			'com/x/Y.java',
+		]);
+	});
+
+	test('draws the folders, files and import cords of a TypeScript workspace', async () => {
+		const files = [
+			{ path: 'src/main.ts', imports: await importsOf('typescript', `import { add } from './util/math';\nimport { show } from './util/format';`) },
+			{ path: 'src/util/math.ts', imports: await importsOf('typescript', 'export const add = 1;') },
+			{ path: 'src/util/format.ts', imports: await importsOf('typescript', `import { add } from './math';`) },
+		];
+		const graph = workspaceGraph(files, () => rulesOf('typescript'), 'workspace');
+		assert.deepStrictEqual(shapeOf(graph), {
+			boxes: [
+				{
+					id: 1, label: 'src', file: null, kind: 'control', inlets: [''], outlets: [],
+					inner: [{ boxes: [{ id: 1, label: 'main.ts', file: 'src/main.ts', kind: null, inlets: [], outlets: [], inner: null }], cords: [] }],
+				},
+				{
+					id: 2, label: 'src/util', file: null, kind: 'control', inlets: [], outlets: [''],
+					inner: [{
+						boxes: [
+							{ id: 1, label: 'format.ts', file: 'src/util/format.ts', kind: null, inlets: [''], outlets: [], inner: null },
+							{ id: 2, label: 'math.ts', file: 'src/util/math.ts', kind: null, inlets: [], outlets: [''], inner: null },
+						],
+						cords: [{ from: 2, to: 1, name: '' }],
+					}],
+				},
+			],
+			cords: [{ from: 2, to: 1, name: '' }],
+		});
+	});
+
+	test('draws the file cords of a Python package in its folder box', async () => {
+		const files = [
+			{ path: 'app/main.py', imports: await importsOf('python', 'from .models import User\nimport app.db') },
+			{ path: 'app/models.py', imports: await importsOf('python', 'from .db import connect') },
+			{ path: 'app/db.py', imports: await importsOf('python', 'x = 1') },
+		];
+		const graph = workspaceGraph(files, () => rulesOf('python'), 'workspace');
+		assert.deepStrictEqual(shapeOf(graph), {
+			boxes: [{
+				id: 1, label: 'app', file: null, kind: 'control', inlets: [], outlets: [],
+				inner: [{
+					boxes: [
+						{ id: 1, label: 'db.py', file: 'app/db.py', kind: null, inlets: [], outlets: [''], inner: null },
+						{ id: 2, label: 'main.py', file: 'app/main.py', kind: null, inlets: [''], outlets: [], inner: null },
+						{ id: 3, label: 'models.py', file: 'app/models.py', kind: null, inlets: [''], outlets: [''], inner: null },
+					],
+					cords: [{ from: 3, to: 2, name: '' }, { from: 1, to: 2, name: '' }, { from: 1, to: 3, name: '' }],
+				}],
+			}],
+			cords: [],
+		});
+	});
+});

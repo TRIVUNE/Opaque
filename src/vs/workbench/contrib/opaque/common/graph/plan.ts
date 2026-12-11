@@ -157,14 +157,14 @@ function crossCords(sections: PlanSection[]): Cord[] {
 }
 
 /** Adds the cord unless the same one is there already. */
-function addCord(cords: Cord[], cord: Cord): void {
+export function addCord(cords: Cord[], cord: Cord): void {
 	if (!cords.some(other => other.from === cord.from && other.to === cord.to && other.name === cord.name)) {
 		cords.push(cord);
 	}
 }
 
 /** Gives each box the names of the cords that leave and enter it, in first-seen order, no duplicates. */
-function addPorts(boxes: Box[], cords: Cord[]): void {
+export function addPorts(boxes: Box[], cords: Cord[]): void {
 	for (const box of boxes) {
 		const outlets = new Set(cords.filter(cord => cord.from === box.id).map(cord => cord.name));
 		const inlets = new Set(cords.filter(cord => cord.to === box.id).map(cord => cord.name));
