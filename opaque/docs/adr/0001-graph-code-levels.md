@@ -98,6 +98,14 @@ The graph also opens from:
 
 Keys: Backspace and Delete only delete. Alt+Up goes up one level, Alt+Down or Enter opens the selected box. Alt+Left and Alt+Right stay VS Code's Back and Forward, which step through the levels visited, because each level is its own input.
 
+## Order of boxes (user, 2026-12-11)
+
+Bug today: `layoutGraph` gives each box a row from its incoming cords and assumes a cord runs from a lower id to a higher one. That holds in a function graph, not in the repository graph, whose ids follow names. So nearly every folder lands in one row and import cords run sideways.
+
+- **Top to bottom by use:** a box that others import sits above the boxes that import it; cords flow down, outlet to inlet, as in Max. In a cycle the box imported more goes on top, and the one cord that runs back up is drawn dashed. Rows come from a topological order, not from ids; function graphs keep today's order.
+- **Folders nest:** the repository level shows only the top folders. Opening a folder shows its subfolders and files. Between two boxes, all imports become one cord labelled with the count.
+- **Long rows wrap:** a row wider than the pane continues below, in name order. Boxes with no cords at all sit last, in a block at the bottom.
+
 ## Files
 
 - `browser/graph/graphEditorInput.ts`: `level` replaces `isWorkspace`; name, `isDirty` and the serializer follow it.
@@ -109,6 +117,7 @@ Keys: Backspace and Delete only delete. Alt+Up goes up one level, Alt+Down or En
 
 ## Order
 
+0. The order of boxes: layers by use, nested folders, counted cords, wrapped rows, with tests in `layout.test.ts` and `workspace.test.ts`. Check: the repository graph of this repo reads top to bottom (`base` above `workbench`).
 1. `fileGraph` with tests. Check: the unit tests pass for TypeScript, Python and one more grammar.
 2. The input's `level`, the open and up rules, and the breadcrumb. Check: verify-opx goes repository › file › function and back up.
 3. The toolbar rows. Check: a screenshot of each level.
