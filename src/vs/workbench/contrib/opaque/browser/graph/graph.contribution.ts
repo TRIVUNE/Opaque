@@ -24,7 +24,7 @@ import { EditorPaneDescriptor, IEditorPaneRegistry } from '../../../../browser/e
 import { REOPEN_ACTIVE_EDITOR_WITH_COMMAND_ID } from '../../../../browser/parts/editor/editorCommands.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../../common/contributions.js';
 import { ActiveEditorContext, EditorAreaFocusContext, ResourceContextKey } from '../../../../common/contextkeys.js';
-import { ExplorerFolderContext } from '../../../files/common/files.js';
+import { ExplorerFolderContext, VIEW_ID as EXPLORER_VIEW_ID } from '../../../files/common/files.js';
 import { DEFAULT_EDITOR_ASSOCIATION, EditorExtensions, IEditorFactoryRegistry } from '../../../../common/editor.js';
 import { IEditorResolverService, RegisteredEditorPriority } from '../../../../services/editor/common/editorResolverService.js';
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
@@ -216,18 +216,25 @@ class ShowWorkspaceGraphAction extends Action2 {
 			id: 'opaqueGraph.showWorkspace',
 			title: localize2('opaqueGraph.showWorkspace', "Show Workspace Graph"),
 			category,
+			icon: Codicon.typeHierarchy,
 			f1: true,
-			menu: {
+			menu: [{
 				id: MenuId.ExplorerContext,
 				when: ExplorerFolderContext,
 				group: 'navigation',
 				order: 100,
-			},
+			}, {
+				id: MenuId.ViewTitle,
+				when: ContextKeyExpr.equals('view', EXPLORER_VIEW_ID),
+				group: 'navigation',
+				order: 100,
+			}],
 		});
 	}
 
-	async run(accessor: ServicesAccessor, folder?: URI): Promise<void> {
-		const folderUri = folder ?? accessor.get(IWorkspaceContextService).getWorkspace().folders[0]?.uri;
+	async run(accessor: ServicesAccessor, folder?: unknown): Promise<void> {
+		// The Explorer's title bar passes no folder: show the first workspace folder.
+		const folderUri = (URI.isUri(folder) ? folder : undefined) ?? accessor.get(IWorkspaceContextService).getWorkspace().folders[0]?.uri;
 		if (!folderUri) {
 			return;
 		}
