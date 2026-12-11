@@ -106,6 +106,15 @@ Bug today: `layoutGraph` gives each box a row from its incoming cords and assume
 - **Folders nest:** the repository level shows only the top folders. Opening a folder shows its subfolders and files. Between two boxes, all imports become one cord labelled with the count.
 - **Long rows wrap:** a row wider than the pane continues below, in name order. Boxes with no cords at all sit last, in a block at the bottom.
 
+## Readability checks (user, 2026-12-11)
+
+Readability and precision come first: the graph must make the code clearer, never harder to read. Every step passes these on a screenshot before it is committed:
+1. Nothing overlaps: no box on a box, no cord behind a box or through a label.
+2. Every label reads in full at 100% zoom.
+3. Cords flow down; only a cord in an import cycle goes up, dashed.
+4. The first view of any level fits the pane at 75% zoom or more; a level with too many boxes groups them further instead.
+5. Few crossings: the order keeps crossing cords low, and a merged cord shows its count instead of parallel lines.
+
 ## Files
 
 - `browser/graph/graphEditorInput.ts`: `level` replaces `isWorkspace`; name, `isDirty` and the serializer follow it.
