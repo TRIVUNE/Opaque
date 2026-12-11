@@ -14,12 +14,8 @@
 	--opx-patch-inlet: #69dcf0;
 	--opx-patch-outlet: #d6dd6c;
 	--opx-patch-selection: #4d9fe6;
-	--opx-patch-grid-dot: color-mix(in srgb, var(--opx-patch-canvas-top) 80%, var(--vscode-editor-foreground));
 
-	/* A dot grid, as in an unlocked patcher: it scrolls with the drawing (local); its spacing follows the zoom (set by the pane). */
-	background:
-		radial-gradient(circle, var(--opx-patch-grid-dot) 1px, transparent 1.5px) 0 0 / var(--opx-grid-spacing, 15px) var(--opx-grid-spacing, 15px) local,
-		linear-gradient(var(--opx-patch-canvas-top), var(--opx-patch-canvas-bottom));
+	background: linear-gradient(var(--opx-patch-canvas-top), var(--opx-patch-canvas-bottom));
 	color: var(--vscode-editor-foreground);
 	overflow: auto;
 	/* A native scrollbar, so it takes the theme's slider colour instead of the browser's white track. */
@@ -123,11 +119,6 @@
 
 .opaque-graph-editor .crumb:hover {
 	text-decoration: underline;
-}
-
-/* A graph that cannot be edited (workspace, plan) has no grid, as a locked patcher. */
-.opaque-graph-editor.read-only {
-	background: linear-gradient(var(--opx-patch-canvas-top), var(--opx-patch-canvas-bottom));
 }
 
 /* The hint bar: one line in the bottom-left corner naming what the pointer is on. */

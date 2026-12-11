@@ -12,7 +12,6 @@ import { RedoCommand, UndoCommand } from '../../../../../editor/browser/editorEx
 import { EditorContextKeys } from '../../../../../editor/common/editorContextKeys.js';
 import { localize, localize2 } from '../../../../../nls.js';
 import { Action2, MenuId, registerAction2 } from '../../../../../platform/actions/common/actions.js';
-import { IClipboardService } from '../../../../../platform/clipboard/common/clipboardService.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { ContextKeyExpr } from '../../../../../platform/contextkey/common/contextkey.js';
 import { SyncDescriptor } from '../../../../../platform/instantiation/common/descriptors.js';
@@ -186,30 +185,6 @@ class TidyGraphAction extends Action2 {
 }
 
 /**
- * Copies the graph the active graph editor shows as Mermaid flowchart text.
- */
-class CopyGraphAsMermaidAction extends Action2 {
-
-	constructor() {
-		super({
-			id: 'opaqueGraph.copyMermaid',
-			title: localize2('opaqueGraph.copyMermaid', "Copy Graph as Mermaid"),
-			category,
-			f1: true,
-		});
-	}
-
-	async run(accessor: ServicesAccessor): Promise<void> {
-		const clipboardService = accessor.get(IClipboardService);
-		const pane = accessor.get(IEditorService).activeEditorPane;
-		const text = pane instanceof GraphEditor ? pane.mermaid() : undefined;
-		if (text !== undefined) {
-			await clipboardService.writeText(text);
-		}
-	}
-}
-
-/**
  * Sets the ports of the selected box in the active graph editor.
  */
 class SetPortsAction extends Action2 {
@@ -267,7 +242,6 @@ registerAction2(OpenGraphViewToSideAction);
 registerAction2(AddCodeBoxAction);
 registerAction2(SetPortsAction);
 registerAction2(TidyGraphAction);
-registerAction2(CopyGraphAsMermaidAction);
 
 /**
  * Undo and redo in the Graph pane act on its file's text edits, which is where every graph edit lives.

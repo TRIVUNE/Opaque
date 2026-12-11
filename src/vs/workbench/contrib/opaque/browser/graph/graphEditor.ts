@@ -49,7 +49,6 @@ import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, portLineA
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
 import { layoutGraph, Layout, Place } from '../../common/graph/layout.js';
-import { toMermaid } from '../../common/graph/mermaid.js';
 import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
 import { readPlan } from '../../common/graph/plan.js';
 import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
@@ -142,10 +141,6 @@ const MAX_ZOOM = 2;
 /** One step of a zoom button or key, and of one wheel notch (a deltaY of 100): the zoom grows or shrinks by this factor. */
 const ZOOM_STEP = 1.1;
 const WHEEL_NOTCH = 100;
-/** Distance between two grid dots at 100 % zoom, in drawing pixels (Max's default grid). */
-const GRID_SIZE = 15;
-/** Closest two grid dots get on screen: when zoomed out, every other row and column is dropped until they are this far apart. */
-const MIN_GRID_SPACING = 10;
 
 /** A pointer position at a time, kept to measure the speed of a pan. */
 interface PanSample {
@@ -407,11 +402,6 @@ export class GraphEditor extends EditorPane {
 		if (this._zoomLevel) {
 			this._zoomLevel.textContent = localize('opaqueGraph.zoomPercent', "{0} %", Math.round(this._zoom * 100));
 		}
-		let gridSpacing = GRID_SIZE * this._zoom;
-		while (gridSpacing < MIN_GRID_SPACING) {
-			gridSpacing *= 2;
-		}
-		this._root?.style.setProperty('--opx-grid-spacing', `${gridSpacing}px`);
 		const svg = this._drawing();
 		const size = this._drawingSize;
 		if (!svg || !size) {
@@ -519,12 +509,6 @@ export class GraphEditor extends EditorPane {
 		this._setPositions(shown.key, {});
 		this._storePositions(shown.key);
 		this._draw();
-	}
-
-	/** The graph the pane shows now as Mermaid flowchart text; undefined when it shows no graph. */
-	mermaid(): string | undefined {
-		const shown = this._shownGraph();
-		return shown ? toMermaid(shown.graph) : undefined;
 	}
 
 	/** Stores the start of the selection in the options as the offset to show; false when the options have none. */
@@ -660,8 +644,6 @@ export class GraphEditor extends EditorPane {
 		}
 		this._drawn = drawn;
 		this._drawingSize = { width: layout.width, height: layout.height };
-		// A graph that cannot be edited shows no grid.
-		this._root?.classList.toggle('read-only', this._isReadOnlyGraph());
 		if (!this._boxDrag) {
 			this._cancelDrag();
 		}
