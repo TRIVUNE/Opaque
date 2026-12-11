@@ -21,6 +21,7 @@ export interface Box {
 	noValue?: true;      // set on a statement box that holds no value to name (import, pass, global, using...)
 	done?: true;         // set only on a plan item that is ticked (- [x])
 	file?: string;       // set only on a workspace file box: its path from the workspace folder, with '/'
+	purpose?: string;    // set only on a workspace box: one line saying what the file or folder is for (its tooltip)
 }
 
 /** One branch of a control box: its name and the graph of its statements. */

@@ -17,7 +17,8 @@ import { ISearchService } from '../../../../services/search/common/search.js';
 import { Graph } from '../../common/graph/graph.js';
 import { readImports } from '../../common/graph/imports.js';
 import { ModulePaths } from '../../common/graph/languages.js';
-import { workspaceGraph } from '../../common/graph/workspace.js';
+import { filePurpose, readmePurpose } from '../../common/graph/purpose.js';
+import { README_NAME, workspaceGraph } from '../../common/graph/workspace.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
 
 /** How many files a folder lists at most. */
@@ -29,17 +30,18 @@ const BATCH_SIZE = 20;
 /** Files over this many bytes are drawn as boxes without imports. */
 const MAX_FILE_SIZE = 1_000_000;
 
-/** What the reader keeps of one file: its imports, and its module rules when its language has them. */
+/** What the reader keeps of one file: its imports, its module rules when its language has them, and its purpose. */
 interface FileEntry {
 	mtime: number;
 	imports: string[];
 	rules?: ModulePaths;
+	purpose?: string;
 }
 
 // shortcut: the graph does not redraw when files change, upgrade with a file watcher
 /**
  * Reads a workspace folder into a graph: lists its files with the search service, then reads each file's imports
- * in batches while the window is idle. Files read before keep their imports until their modification time changes.
+ * and purpose in batches while the window is idle. Files read before keep their entry until their modification time changes.
  */
 export class WorkspaceGraphReader extends Disposable {
 
@@ -67,7 +69,7 @@ export class WorkspaceGraphReader extends Disposable {
 		const uris = await this._listFiles(folder, token);
 
 		// Step 1: sort the files into boxes without imports and files to read.
-		const files: { path: string; imports: string[] }[] = [];
+		const files: { path: string; imports: string[]; purpose?: string }[] = [];
 		const readable: { uri: URI; path: string; languageId: string }[] = [];
 		for (const uri of uris) {
 			const path = extUri.relativePath(folder, uri);
@@ -75,7 +77,9 @@ export class WorkspaceGraphReader extends Disposable {
 				continue;
 			}
 			const languageId = this._languageService.guessLanguageIdByFilepathOrFirstLine(uri);
-			if (languageId === null || languageId === 'plaintext') {
+			if (README_NAME.test(basename(uri))) {
+				readable.push({ uri, path, languageId: 'plaintext' });
+			} else if (languageId === null || languageId === 'plaintext') {
 				files.push({ path, imports: [] });
 			} else {
 				readable.push({ uri, path, languageId });
@@ -92,7 +96,7 @@ export class WorkspaceGraphReader extends Disposable {
 			for (const file of readable.slice(start, start + BATCH_SIZE)) {
 				// A file deleted or unreadable while the folder is read is a box without imports.
 				const entry = await this._entry(file.uri, file.languageId).catch((): FileEntry => ({ mtime: -1, imports: [] }));
-				files.push({ path: file.path, imports: entry.imports });
+				files.push({ path: file.path, imports: entry.imports, purpose: entry.purpose });
 				if (entry.rules) {
 					rulesByPath.set(file.path, entry.rules);
 				}
@@ -125,12 +129,16 @@ export class WorkspaceGraphReader extends Disposable {
 	/** Parses a file with its language's grammar. A file whose grammar fails to load or parse has no imports. */
 	private async _parse(uri: URI, languageId: string, mtime: number): Promise<FileEntry> {
 		const text = (await this._fileService.readFile(uri)).value.toString();
+		if (README_NAME.test(basename(uri))) {
+			return { mtime, imports: [], purpose: readmePurpose(text) };
+		}
 		try {
 			const parsed = await this._graphLanguageService.withTree(text, languageId, basename(uri), (root, table) => ({
 				imports: readImports(root, table).map(imported => imported.module),
 				rules: table.modulePaths,
+				purpose: filePurpose(root),
 			}));
-			return { mtime, imports: parsed?.imports ?? [], rules: parsed?.rules };
+			return { mtime, imports: parsed?.imports ?? [], rules: parsed?.rules, purpose: parsed?.purpose };
 		} catch {
 			return { mtime, imports: [] };
 		}

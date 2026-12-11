@@ -10,6 +10,9 @@ import { addCord, addPorts } from './plan.js';
 /** How many last parts of a module are dropped at most when the whole module names no file (Rust's crate::graph::layout). */
 const MAX_DROPPED_PARTS = 2;
 
+/** The base names of a folder's README file, whose purpose becomes the folder box's purpose. */
+export const README_NAME = /^readme(\.|$)/i;
+
 /** Where a workspace file sits: its folder, and its box id inside that folder's graph. */
 interface Placement {
 	folder: string;
@@ -91,17 +94,26 @@ function firstFile(bases: string[], files: ReadonlySet<string>, rules: ModulePat
  * The graph of a workspace: each folder with files is a group box, each file a box inside it, and each import that names
  * another workspace file a cord from that file to the importer. A cord between files of two folders joins their folder boxes.
  * `rulesFor` gives a file's module rules; a file without rules draws no cords. `name` labels the files at the root.
+ * A file with a purpose gives its box that purpose, and a folder takes the purpose of its README file.
  */
-export function workspaceGraph(files: { path: string; imports: string[] }[], rulesFor: (path: string) => ModulePaths | undefined, name: string): Graph {
+export function workspaceGraph(files: { path: string; imports: string[]; purpose?: string }[], rulesFor: (path: string) => ModulePaths | undefined, name: string): Graph {
 	const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
 	const paths = new Set(sorted.map(file => file.path));
 	const folders = new Map<string, Graph>();
 	const placements = new Map<string, Placement>();
+	const readmePurposes = new Map<string, string>();
 	for (const file of sorted) {
 		const folder = posix.dirname(file.path);
 		const graph = folderGraph(folders, folder, name);
 		const id = graph.boxes.length + 1;
-		graph.boxes.push({ id, label: posix.basename(file.path), file: file.path, start: 0, end: 0, inlets: [], outlets: [] });
+		const box: Box = { id, label: posix.basename(file.path), file: file.path, start: 0, end: 0, inlets: [], outlets: [] };
+		if (file.purpose !== undefined) {
+			box.purpose = file.purpose;
+			if (README_NAME.test(posix.basename(file.path))) {
+				readmePurposes.set(folder, file.purpose);
+			}
+		}
+		graph.boxes.push(box);
 		placements.set(file.path, { folder, id });
 	}
 
@@ -129,9 +141,14 @@ export function workspaceGraph(files: { path: string; imports: string[] }[], rul
 		}
 	}
 
-	const folderBoxes = folderEntries.map(([, graph], index): Box => ({
-		id: index + 1, label: graph.name, start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: [{ name: '', graph }],
-	}));
+	const folderBoxes = folderEntries.map(([folder, graph], index): Box => {
+		const box: Box = { id: index + 1, label: graph.name, start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: [{ name: '', graph }] };
+		const purpose = readmePurposes.get(folder);
+		if (purpose !== undefined) {
+			box.purpose = purpose;
+		}
+		return box;
+	});
 	for (const [, graph] of folderEntries) {
 		addPorts(graph.boxes, graph.cords);
 	}

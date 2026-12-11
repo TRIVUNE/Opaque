@@ -104,7 +104,10 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[]
 		}
 		const right = place.x + place.width;
 		const exits = box.exits ?? (box.exit ? [box.exit] : []);
+		// An SVG title must be the first child of its group: it is the box's tooltip.
+		const titles: SvgNode[] = box.purpose === undefined ? [] : [{ tag: 'title', attributes: {}, text: box.purpose }];
 		const parts: SvgNode[] = [
+			...titles,
 			{ tag: 'rect', attributes: { class: classes.join(' '), x: String(place.x), y: String(place.y), width: String(place.width), height: String(place.height) } },
 			{ tag: 'text', attributes: { class: 'label', x: String(place.x + TEXT_INSET), y: String(place.y + LABEL_BASELINE) }, text: box.label },
 			{ tag: 'text', attributes: { class: 'order', x: String(place.x - ORDER_INSET), y: String(place.y + LABEL_BASELINE), 'text-anchor': 'end' }, text: String(box.id) },
