@@ -18,6 +18,8 @@ const notWriteTypes = /(^|_)(list|pattern|function|method|class|struct|type|enum
 // Node types of binding forms: a where, a let ... in whose bindings come before its value, or Faust's value with { definitions }.
 const bindingTypes = /(^|_)(where|binds|let_in)(_|$)|^(let|local)_(expression|expr|exp|bind)$|^declarations$|^with_environment$/;
 const readWriteTypes = /augmented|operator_assignment|compound/; // write types whose target is also read
+const importTypes = /(^|_)(import|include|using|use|require)(_|$)/; // node types that import a module (C#'s using, Rust's use)
+const notImportTypes = /(^|_)(list|clause|prefix|alias|name|path|item|specifier|specifiers|keyword|attribute|wildcard)(_|$)/; // a part of an import, or a using statement's name
 // Node types that hold statements: blocks, bodies, and plural sequences (Crystal's expressions, Elvish's chunk); not block_item_declaration.
 const blockTypes = /(^|_)(block|body|statements|expressions|chunk)$|^(block|body|compound|braced)_|declaration_list/;
 const bodyWrapperTypes = /^statement_list$|(^|_)sequence_(expression|expr)$/; // node types that only wrap statements: OCaml's a; b too
@@ -62,5 +64,6 @@ export function guessTable(language: TreeSitter.Language, grammar: string): Lang
 		blocks: named(blockTypes, /comment/),
 		readWrites: writeNodes.filter(type => readWriteTypes.test(type)),
 		bindings,
+		imports: named(importTypes, notImportTypes).map(type => ({ type })), // the reader finds each module (imports.ts)
 	};
 }

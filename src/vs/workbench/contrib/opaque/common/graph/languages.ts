@@ -25,6 +25,7 @@ export interface LanguageTable {
 	forms?: Forms;                   // Lisp-like languages: what a parenthesized form is, by its first symbol
 	parameterFlags?: string[];       // options of a function header that the parameter names follow (Fish's --argument-names)
 	parameterArray?: string;         // the variable that holds a function's arguments, unpacked by its first statement (Perl's @_)
+	imports?: { type: string; field?: string }[]; // node types of imports, and the field that holds the module (no field: guessed, see imports.ts)
 }
 
 /**
@@ -57,6 +58,10 @@ const typescript: LanguageTable = {
 	bodyWrappers: [],
 	blocks: ['statement_block'],
 	readWrites: ['augmented_assignment_expression', 'update_expression'],
+	imports: [
+		{ type: 'import_statement', field: 'source' },
+		{ type: 'export_statement', field: 'source' }, // a re-export; an export without a source has no field
+	],
 };
 
 const javascript: LanguageTable = { ...typescript, grammar: 'javascript' };
@@ -75,6 +80,10 @@ const python: LanguageTable = {
 	bodyWrappers: [],
 	blocks: ['block'],
 	readWrites: ['augmented_assignment'],
+	imports: [
+		{ type: 'import_statement', field: 'name' },
+		{ type: 'import_from_statement', field: 'module_name' },
+	],
 };
 
 const cpp: LanguageTable = {
@@ -92,6 +101,7 @@ const cpp: LanguageTable = {
 	bodyWrappers: [],
 	blocks: ['compound_statement'],
 	readWrites: ['update_expression'],
+	imports: [{ type: 'preproc_include', field: 'path' }],
 };
 
 const rust: LanguageTable = {
@@ -109,6 +119,7 @@ const rust: LanguageTable = {
 	bodyWrappers: [],
 	blocks: ['block'],
 	readWrites: ['compound_assignment_expr'],
+	imports: [{ type: 'use_declaration', field: 'argument' }],
 };
 
 const go: LanguageTable = {
@@ -125,6 +136,7 @@ const go: LanguageTable = {
 	identifiers: ['identifier'],
 	bodyWrappers: ['statement_list'],
 	blocks: ['block'],
+	imports: [{ type: 'import_spec', field: 'path' }],
 };
 
 const java: LanguageTable = {
@@ -140,6 +152,7 @@ const java: LanguageTable = {
 	identifiers: ['identifier', 'this'],
 	bodyWrappers: [],
 	blocks: ['block', 'constructor_body'],
+	imports: [{ type: 'import_declaration' }],
 };
 
 const shellscript: LanguageTable = {
@@ -191,6 +204,7 @@ const haskell: LanguageTable = {
 	bodyWrappers: ['do'],
 	blocks: ['match'],
 	bindings: ['local_binds', 'let_in'],
+	imports: [{ type: 'import', field: 'module' }],
 };
 
 /** Language tables keyed by VS Code language id. */
