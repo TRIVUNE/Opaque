@@ -49,6 +49,7 @@ import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, portLineA
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable } from '../../common/graph/languages.js';
 import { layoutGraph, Layout, Place } from '../../common/graph/layout.js';
+import { toMermaid } from '../../common/graph/mermaid.js';
 import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
 import { readPlan } from '../../common/graph/plan.js';
 import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
@@ -457,6 +458,12 @@ export class GraphEditor extends EditorPane {
 		this._setPositions(shown.key, {});
 		this._storePositions(shown.key);
 		this._draw();
+	}
+
+	/** The graph the pane shows now as Mermaid flowchart text; undefined when it shows no graph. */
+	mermaid(): string | undefined {
+		const shown = this._shownGraph();
+		return shown ? toMermaid(shown.graph) : undefined;
 	}
 
 	/** Stores the start of the selection in the options as the offset to show; false when the options have none. */
