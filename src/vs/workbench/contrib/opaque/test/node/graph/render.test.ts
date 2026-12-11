@@ -94,7 +94,7 @@ suite('Opaque - Graph render', () => {
 			'<rect class="box-rect control" x="20" y="130" width="80" height="50"/>',
 			'<text class="label" x="26" y="159">if x</text>',
 			'<text class="order" x="16" y="159" text-anchor="end">1</text>',
-			'<circle class="inlet" cx="60" cy="130" r="5" data-box="1" data-name="x" data-side="in"/>',
+			'<circle class="inlet hot" cx="60" cy="130" r="5" data-box="1" data-name="x" data-side="in"/>',
 			'<text class="port" x="60" y="144" text-anchor="middle">x</text>',
 			'<text class="exit" x="94" y="159" text-anchor="end">return</text>',
 			'</g>',

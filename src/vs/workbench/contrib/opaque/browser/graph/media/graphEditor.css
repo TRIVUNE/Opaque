@@ -3,7 +3,19 @@
  *--------------------------------------------------------------------------------------------*/
 
 .opaque-graph-editor {
-	background-color: var(--vscode-editor-background);
+	/* The patcher palette, measured from Max 9 dark: the canvas and box colours follow the theme, the port and selection hues are fixed. */
+	--opx-patch-canvas-top: color-mix(in srgb, var(--vscode-editor-background) 80%, var(--vscode-editor-foreground));
+	--opx-patch-canvas-bottom: color-mix(in srgb, var(--vscode-editor-background) 70%, var(--vscode-editor-foreground));
+	--opx-patch-box: color-mix(in srgb, var(--vscode-editor-background) 25%, #262626); /* near-black on any theme, so the light text reads */
+	--opx-patch-box-border: color-mix(in srgb, var(--opx-patch-box) 80%, white);
+	--opx-patch-text: #f7f7f7;
+	--opx-patch-cord: color-mix(in srgb, var(--vscode-editor-foreground) 80%, var(--vscode-editor-background));
+	--opx-patch-inlet-hot: #ff937f;
+	--opx-patch-inlet: #69dcf0;
+	--opx-patch-outlet: #d6dd6c;
+	--opx-patch-selection: #4d9fe6;
+
+	background: linear-gradient(var(--opx-patch-canvas-top), var(--opx-patch-canvas-bottom));
 	color: var(--vscode-editor-foreground);
 	overflow: auto;
 	/* A native scrollbar, so it takes the theme's slider colour instead of the browser's white track. */
@@ -109,13 +121,13 @@
 	text-decoration: underline;
 }
 
-/* Cursor's look: every colour is the text colour at a fixed alpha, and only the selection takes the accent. */
+/* A box is a dark patcher object; only its selection takes the accent. */
 .opaque-graph-editor .box-rect {
-	fill: color-mix(in srgb, var(--vscode-editor-foreground) 6%, transparent);
-	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 8%, transparent);
+	fill: var(--opx-patch-box);
+	stroke: var(--opx-patch-box-border);
 	stroke-width: 1;
-	rx: 6;
-	ry: 6;
+	rx: 3;
+	ry: 3;
 }
 
 .opaque-graph-editor g.box {
@@ -123,7 +135,7 @@
 }
 
 .opaque-graph-editor g.box:hover .box-rect:where(:not(.control, .function)) {
-	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 20%, transparent);
+	stroke: color-mix(in srgb, var(--opx-patch-box-border) 70%, var(--opx-patch-text));
 }
 
 .opaque-graph-editor.dragging-box,
@@ -132,28 +144,33 @@
 	cursor: grabbing;
 }
 
+/* A group box is a subpatcher frame: no fill of its own, a muted border and the label as its title. */
+.opaque-graph-editor .box-rect.control,
+.opaque-graph-editor .box-rect.function {
+	fill: color-mix(in srgb, var(--vscode-editor-foreground) 4%, transparent);
+}
+
 .opaque-graph-editor .box-rect.control {
-	stroke: color-mix(in srgb, var(--vscode-charts-purple) 56%, transparent);
-	stroke-dasharray: 6 3;
+	stroke: color-mix(in srgb, var(--vscode-charts-purple) 45%, transparent);
 }
 
 .opaque-graph-editor .box-rect.function {
-	stroke: color-mix(in srgb, var(--vscode-charts-green) 56%, transparent);
+	stroke: color-mix(in srgb, var(--vscode-charts-green) 45%, transparent);
 }
 
 .opaque-graph-editor .cord {
 	fill: none;
-	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 36%, transparent);
-	stroke-width: 1.25;
+	stroke: var(--opx-patch-cord);
+	stroke-width: 1.5;
 	cursor: pointer;
 }
 
 .opaque-graph-editor .cord-hit:hover + .cord:not(.selected) {
-	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);
+	stroke: var(--opx-patch-text);
 }
 
 .opaque-graph-editor .cord.selected {
-	stroke: var(--vscode-charts-blue);
+	stroke: var(--opx-patch-selection);
 	stroke-width: 2;
 }
 
@@ -174,31 +191,39 @@
 
 /* g.box, not .box: it must outrank the hover rule above. */
 .opaque-graph-editor g.box.selected .box-rect {
-	stroke: var(--vscode-charts-blue);
+	stroke: var(--opx-patch-selection);
 	stroke-width: 1.5;
 }
 
 .opaque-graph-editor .inlet,
 .opaque-graph-editor .outlet {
-	fill: color-mix(in srgb, var(--vscode-editor-foreground) 52%, transparent);
+	fill: var(--opx-patch-inlet);
 	cursor: crosshair;
+}
+
+.opaque-graph-editor .inlet.hot {
+	fill: var(--opx-patch-inlet-hot);
+}
+
+.opaque-graph-editor .outlet {
+	fill: var(--opx-patch-outlet);
 }
 
 .opaque-graph-editor .outlet.unnamed {
 	/* Transparent, not none: an SVG shape with no fill takes the pointer only on its outline. */
 	fill: transparent;
-	stroke: color-mix(in srgb, var(--vscode-editor-foreground) 52%, transparent);
+	stroke: var(--opx-patch-outlet);
 	stroke-width: 1.5;
 }
 
 .opaque-graph-editor .label {
-	fill: var(--vscode-editor-foreground);
+	fill: var(--opx-patch-text);
 	font-family: var(--monaco-monospace-font);
 	font-size: 12px;
 }
 
 .opaque-graph-editor .box.done .label {
-	fill: color-mix(in srgb, var(--vscode-editor-foreground) 55%, transparent);
+	fill: color-mix(in srgb, var(--opx-patch-text) 55%, transparent);
 }
 
 .opaque-graph-editor .port,

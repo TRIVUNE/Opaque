@@ -111,7 +111,8 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[]
 		];
 		for (const [index, name] of box.inlets.entries()) {
 			const point = inletPoint(place, index, box.inlets.length);
-			parts.push({ tag: 'circle', attributes: { class: 'inlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'in' }) } });
+			// The first inlet is the hot one: it starts the box's work when a value arrives (coloured apart, as in a patcher).
+			parts.push({ tag: 'circle', attributes: { class: index === 0 ? 'inlet hot' : 'inlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'in' }) } });
 			parts.push({ tag: 'text', attributes: { class: 'port', x: String(point.x), y: String(place.y + INLET_BASELINE), 'text-anchor': 'middle' }, text: name });
 		}
 		for (const [index, name] of box.outlets.entries()) {
