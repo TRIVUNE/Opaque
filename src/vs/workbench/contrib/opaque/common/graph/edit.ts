@@ -189,8 +189,11 @@ export function insertLine(source: string, root: TreeSitter.Node, table: Languag
  */
 export function emptyBinding(source: string, root: TreeSitter.Node, table: LanguageTable, binding: { start: number; end: number }, valueName: string): { text: string; nameOffset: number; valueOffset: number } | undefined {
 	const node = nodeInRange(root, binding);
-	const name = node && collectIdentifiers(node, table)[0];
-	let value = node?.lastNamedChild;
+	if (!node) {
+		return undefined;
+	}
+	const name = collectIdentifiers(node, table)[0];
+	let value = node.lastNamedChild;
 	// A node that starts with other syntax (Haskell's match holds `= expr`) keeps that syntax before the value.
 	while (value) {
 		const children = namedChildren(value);
@@ -199,7 +202,7 @@ export function emptyBinding(source: string, root: TreeSitter.Node, table: Langu
 		}
 		value = children[0];
 	}
-	if (!node || !name || !value || value.id === name.id) {
+	if (!name || !value || value.id === name.id) {
 		return undefined;
 	}
 	const before = source.slice(binding.start, name.startIndex);
