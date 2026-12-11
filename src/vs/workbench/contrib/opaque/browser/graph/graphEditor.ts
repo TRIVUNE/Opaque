@@ -7,12 +7,13 @@ import type { Node as TreeNode } from '@vscode/tree-sitter-wasm';
 import { $, addDisposableListener, append, Dimension, EventType, getWindow, isSVGElement, reset, scheduleAtNextAnimationFrame, size } from '../../../../../base/browser/dom.js';
 import { IAction, Separator, toAction } from '../../../../../base/common/actions.js';
 import { RunOnceScheduler } from '../../../../../base/common/async.js';
-import { CancellationToken } from '../../../../../base/common/cancellation.js';
+import { CancellationToken, CancellationTokenSource } from '../../../../../base/common/cancellation.js';
 import { Codicon } from '../../../../../base/common/codicons.js';
+import { isCancellationError } from '../../../../../base/common/errors.js';
 import { DisposableMap, DisposableStore, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { ResourceMap } from '../../../../../base/common/map.js';
 import { clamp } from '../../../../../base/common/numbers.js';
-import { basename, isEqual } from '../../../../../base/common/resources.js';
+import { basename, isEqual, joinPath } from '../../../../../base/common/resources.js';
 import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { ICodeEditor } from '../../../../../editor/browser/editorBrowser.js';
 import { ICodeEditorService } from '../../../../../editor/browser/services/codeEditorService.js';
@@ -54,6 +55,7 @@ import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../comm
 import { collectIdentifiers } from '../../common/graph/reader/tree.js';
 import { renderTree } from '../../common/graph/render.js';
 import { GraphEditorInput } from './graphEditorInput.js';
+import { WorkspaceGraphReader } from './workspaceGraphReader.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
 import { svgElement } from './svgElement.js';
 
@@ -201,6 +203,10 @@ export class GraphEditor extends EditorPane {
 	/** Removes the animation class from the drawing when its animation ends. */
 	private readonly _animationEnd = this._register(new MutableDisposable());
 	private readonly _readScheduler = this._register(new RunOnceScheduler(() => this._read(), READ_DELAY));
+	/** Reads the boxes of a folder: created in the constructor, so its services are not fetched later. */
+	private readonly _workspaceReader: WorkspaceGraphReader;
+	/** The read of a workspace graph in progress: a later read or clearing the input cancels it. */
+	private readonly _workspaceRead = this._register(new MutableDisposable<CancellationTokenSource>());
 
 	constructor(
 		group: IEditorGroup,
@@ -222,6 +228,7 @@ export class GraphEditor extends EditorPane {
 		@ICommandService private readonly _commandService: ICommandService,
 	) {
 		super(GraphEditor.ID, group, telemetryService, themeService, _storageService);
+		this._workspaceReader = this._register(_instantiationService.createInstance(WorkspaceGraphReader));
 	}
 
 	protected createEditor(parent: HTMLElement): void {
@@ -356,11 +363,16 @@ export class GraphEditor extends EditorPane {
 	override async setInput(input: GraphEditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {
 		await super.setInput(input, options, context, token);
 		this._inputDisposables.clear();
+		this._cancelWorkspaceRead();
 		this._textModel = undefined;
 		this._state = undefined;
 		this._selection = undefined;
 		this._zoom = 1;
 		this._applyZoom();
+		if (input.isWorkspace) {
+			await this._read();
+			return;
+		}
 
 		const reference = await this._textModelService.createModelReference(input.resource);
 		if (token.isCancellationRequested || this.input !== input) {
@@ -409,6 +421,7 @@ export class GraphEditor extends EditorPane {
 		this._animationEnd.clear();
 		this._newBox.clear();
 		this._newBoxPlace = undefined;
+		this._cancelWorkspaceRead();
 		this._textModel = undefined;
 		this._state = undefined;
 		this._selection = undefined;
@@ -438,7 +451,7 @@ export class GraphEditor extends EditorPane {
 	/** Forgets the boxes the user dragged in the shown graph, and draws its automatic layout again. */
 	tidy(): void {
 		const shown = this._shownGraph();
-		if (!shown || this._isPlan()) {
+		if (!shown || this._textModel?.textEditorModel.getLanguageId() === 'markdown') {
 			return;
 		}
 		this._setPositions(shown.key, {});
@@ -456,24 +469,63 @@ export class GraphEditor extends EditorPane {
 		return true;
 	}
 
-	/** Whether the file is a Markdown plan: its graph is read-only, and every action that would change the text does nothing. */
-	private _isPlan(): boolean {
-		return this._textModel?.textEditorModel.getLanguageId() === 'markdown';
+	/** Whether the graph is read-only: a Markdown plan, or a workspace graph. Every action that would change the text does nothing. */
+	private _isReadOnlyGraph(): boolean {
+		return (this.input instanceof GraphEditorInput && this.input.isWorkspace) || this._textModel?.textEditorModel.getLanguageId() === 'markdown';
+	}
+
+	/** The model version the shown graph is read from; 0 for a workspace graph, which has no text model. */
+	private _version(): number {
+		return this._textModel?.textEditorModel.getVersionId() ?? 0;
+	}
+
+	/** Cancels the read of a workspace graph in progress. */
+	private _cancelWorkspaceRead(): void {
+		this._workspaceRead.value?.cancel();
+		this._workspaceRead.clear();
+	}
+
+	/** Reads the workspace graph of the input's folder and draws it. A later read, or clearing the input, cancels this one. */
+	private async _readWorkspace(input: GraphEditorInput): Promise<void> {
+		this._cancelWorkspaceRead();
+		const source = this._workspaceRead.value = new CancellationTokenSource();
+		const read = ++this._reads;
+		this._showMessage(localize('opaqueGraph.workspaceReading', "Reading the workspace…"));
+		try {
+			const graph = await this._workspaceReader.read(input.resource, source.token);
+			if (read !== this._reads || this.input !== input) {
+				return;
+			}
+			this._state = { top: graph, version: this._version(), path: [] };
+			this._draw();
+		} catch (error) {
+			if (!isCancellationError(error) && read === this._reads && this.input === input) {
+				this._state = undefined;
+				this._showMessage(localize('opaqueGraph.workspaceFailed', "Could not read the workspace graph."));
+			}
+		}
 	}
 
 	/** Reads the graph at the remembered offset and draws it. A later read wins over an earlier one still running. */
 	private async _read(): Promise<void> {
 		const input = this.input;
+		if (!(input instanceof GraphEditorInput)) {
+			return;
+		}
+		if (input.isWorkspace) {
+			await this._readWorkspace(input);
+			return;
+		}
 		const model = this._textModel?.textEditorModel;
-		if (!(input instanceof GraphEditorInput) || !model) {
+		if (!model) {
 			return;
 		}
 		this._readScheduler.cancel();
 		const read = ++this._reads;
-		const version = model.getVersionId();
+		const version = this._version();
 		let graph: Graph | undefined;
 		try {
-			graph = this._isPlan()
+			graph = model.getLanguageId() === 'markdown'
 				? readPlan(model.getValue(), basename(input.resource))
 				: await this._graphLanguageService.readGraph(model.getValue(), model.getLanguageId(), basename(input.resource), this._offsets.get(model.uri) ?? 0);
 		} catch {
@@ -986,7 +1038,7 @@ export class GraphEditor extends EditorPane {
 		const textModel = this._textModel;
 		const model = textModel?.textEditorModel;
 		const input = this.input;
-		if (!box || !textModel || !model || !(input instanceof GraphEditorInput) || textModel.isReadonly() || this._isPlan()) {
+		if (!box || !textModel || !model || !(input instanceof GraphEditorInput) || textModel.isReadonly() || this._isReadOnlyGraph()) {
 			return;
 		}
 		const version = model.getVersionId();
@@ -1017,6 +1069,10 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const box = target.closest('g.box');
+		if (box && this._isReadOnlyGraph()) {
+			void this._open(Number(box.getAttribute('data-id')), false); // nothing to edit: open the box instead
+			return;
+		}
 		if (box) {
 			void this.editBoxCode(Number(box.getAttribute('data-id')));
 			return;
@@ -1089,7 +1145,7 @@ export class GraphEditor extends EditorPane {
 	/** The box with this id in the shown graph, while the graph still matches the text. */
 	private _shownBox(id: number): Box | undefined {
 		const state = this._state;
-		if (!state || state.version !== this._textModel?.textEditorModel.getVersionId()) {
+		if (!state || state.version !== this._version()) {
 			return undefined;
 		}
 		return shownGraph(state.top, openedBoxes(state.top, state.path)).boxes.find(box => box.id === id);
@@ -1125,7 +1181,7 @@ export class GraphEditor extends EditorPane {
 		if (!state || !textModel || !model || !(input instanceof GraphEditorInput)) {
 			return;
 		}
-		if (state.version !== model.getVersionId() || textModel.isReadonly() || this._isPlan()) {
+		if (state.version !== model.getVersionId() || textModel.isReadonly() || this._isReadOnlyGraph()) {
 			return;
 		}
 		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
@@ -1165,7 +1221,7 @@ export class GraphEditor extends EditorPane {
 	async setPorts(): Promise<void> {
 		const selection = this._selection;
 		const box = selection?.kind === 'box' ? this._shownBox(selection.id) : undefined;
-		if (!box || box.id === 0 || box.kind || this._isPlan()) {
+		if (!box || box.id === 0 || box.kind || this._isReadOnlyGraph()) {
 			return;
 		}
 		const model = this._textModel?.textEditorModel;
@@ -1204,7 +1260,7 @@ export class GraphEditor extends EditorPane {
 
 	private _connect(to: number, name: string, inlet: string | undefined): void {
 		const box = this._shownBox(to);
-		if (!box || this._isPlan()) {
+		if (!box || this._isReadOnlyGraph()) {
 			return;
 		}
 		if (inlet !== undefined) {
@@ -1229,7 +1285,7 @@ export class GraphEditor extends EditorPane {
 		const receiver = this._shownBox(to);
 		const model = this._textModel?.textEditorModel;
 		const state = this._state;
-		if (!sender || !receiver || !model || !state || this._isPlan()) {
+		if (!sender || !receiver || !model || !state || this._isReadOnlyGraph()) {
 			return;
 		}
 		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
@@ -1265,14 +1321,14 @@ export class GraphEditor extends EditorPane {
 	/** Deleting a cord removes the argument it feeds (D25). */
 	private _deleteCord(to: number, name: string): void {
 		const box = this._shownBox(to);
-		if (box && !this._isPlan()) {
+		if (box && !this._isReadOnlyGraph()) {
 			this._edit((root, table) => removeArgument(root, table, box, name), localize('opaqueGraph.argumentInExpression', "{0} is used inside an expression in {1}; change it in the code.", name, box.label));
 		}
 	}
 
 	private _deleteBox(id: number): void {
 		const box = this._shownBox(id);
-		if (box && !this._isPlan()) {
+		if (box && !this._isReadOnlyGraph()) {
 			this._edit((root, table, source) => deleteBox(source, root, table, box), localize('opaqueGraph.boxInCall', "{0} is inside another call; change it in the code.", box.label));
 		}
 	}
@@ -1440,9 +1496,13 @@ export class GraphEditor extends EditorPane {
 	/** Opens the box: an if or loop shows its inner graph, a call its callee's graph, anything else its code. With `reveal`, always its code. */
 	private async _open(id: number, reveal: boolean): Promise<void> {
 		const box = this._shownBox(id);
+		const input = this.input;
+		if (box?.file && input instanceof GraphEditorInput) {
+			await this._editorService.openEditor({ resource: joinPath(input.resource, box.file) });
+			return;
+		}
 		const state = this._state;
-		const model = this._textModel?.textEditorModel;
-		if (!box || !state || !model) {
+		if (!box || !state) {
 			return;
 		}
 		if (!reveal && box.branches?.length) {
@@ -1450,6 +1510,10 @@ export class GraphEditor extends EditorPane {
 			state.path = [...state.path, box.id];
 			this._draw();
 			this._animateDrawing('opx-graph-open', place);
+			return;
+		}
+		const model = this._textModel?.textEditorModel;
+		if (!model) {
 			return;
 		}
 		if (reveal || !await this._openCallee(model, box)) {

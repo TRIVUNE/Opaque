@@ -47,6 +47,7 @@ Journeys are TypeScript on `playwright-core` (resolved from the repo `node_modul
 - `node opaque/.claude/skills/verify-opx/journeys/zoom.ts` (the zoom card, Ctrl+wheel around the pointer, the keys = - 0, a code box at 200 %, Show Code)
 - `node opaque/.claude/skills/verify-opx/journeys/group-boxes.ts` (a loop and an if/else drawn inside their boxes)
 - `node opaque/.claude/skills/verify-opx/journeys/plan-graph.ts` (a Markdown plan as a read-only graph: headings as group boxes, ticked items faded, N adds nothing; then the real `PLAN.md`)
+- `node opaque/.claude/skills/verify-opx/journeys/workspace-graph.ts` (Show Workspace Graph: folders as group boxes, imports as cords; double-click a folder, then a file opens as text)
 - `node opaque/.claude/skills/verify-opx/journeys/terminals.ts` (four PowerShell terminals in a 2 by 2 grid; `pnpm run build-fast` builds the extension)
 - `node opaque/.claude/skills/verify-opx/journeys/brand.ts`
 - `node opaque/.claude/skills/verify-opx/journeys/look.ts`

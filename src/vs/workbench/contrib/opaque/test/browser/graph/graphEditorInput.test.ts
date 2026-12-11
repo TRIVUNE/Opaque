@@ -18,9 +18,9 @@ suite('Opaque - GraphEditorInput', () => {
 		const instantiationService = workbenchInstantiationService(undefined, disposables);
 		const resource = URI.file('/src/main.ts');
 
-		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource));
-		const sameResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/main.ts')));
-		const otherResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/other.ts')));
+		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource, false));
+		const sameResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/main.ts'), false));
+		const otherResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/other.ts'), false));
 
 		const serializer = new GraphEditorInputSerializer();
 		const serialized = serializer.serialize(input);
@@ -55,7 +55,7 @@ suite('Opaque - GraphEditorInput', () => {
 		const accessor = instantiationService.createInstance(TestServiceAccessor);
 		disposables.add(toDisposable(() => (accessor.textFileService.files as TextFileEditorModelManager).dispose()));
 		const resource = URI.file('/src/main.ts');
-		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource));
+		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource, false));
 		let dirtyEvents = 0;
 		disposables.add(input.onDidChangeDirty(() => dirtyEvents++));
 

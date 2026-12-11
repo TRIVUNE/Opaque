@@ -22,6 +22,8 @@ export class GraphEditorInput extends EditorInput {
 
 	constructor(
 		readonly resource: URI,
+		/** Whether the input draws the workspace graph of a folder instead of the graph of a file. */
+		readonly isWorkspace = false,
 		@ITextFileService private readonly _textFileService: ITextFileService,
 	) {
 		super();
@@ -41,11 +43,14 @@ export class GraphEditorInput extends EditorInput {
 	}
 
 	override getName(): string {
+		if (this.isWorkspace) {
+			return localize('opaqueGraph.workspaceInputName', "{0} (Workspace Graph)", basename(this.resource));
+		}
 		return localize('opaqueGraph.inputName', "{0} (Graph)", basename(this.resource));
 	}
 
 	override isDirty(): boolean {
-		return this._textFileService.isDirty(this.resource);
+		return !this.isWorkspace && this._textFileService.isDirty(this.resource);
 	}
 
 	override async save(group: GroupIdentifier, options?: ITextFileSaveOptions): Promise<EditorInput | undefined> {
@@ -58,7 +63,7 @@ export class GraphEditorInput extends EditorInput {
 	}
 
 	override matches(otherInput: EditorInput | IUntypedEditorInput): boolean {
-		return super.matches(otherInput) || (otherInput instanceof GraphEditorInput && isEqual(this.resource, otherInput.resource));
+		return super.matches(otherInput) || (otherInput instanceof GraphEditorInput && isEqual(this.resource, otherInput.resource) && this.isWorkspace === otherInput.isWorkspace);
 	}
 
 	override toUntyped(): IResourceEditorInput {
@@ -68,6 +73,8 @@ export class GraphEditorInput extends EditorInput {
 
 interface ISerializedGraphEditorInput {
 	readonly resource: UriComponents;
+	/** Missing in data saved before workspace graphs existed. */
+	readonly isWorkspace?: boolean;
 }
 
 /**
@@ -83,11 +90,11 @@ export class GraphEditorInputSerializer implements IEditorSerializer {
 		if (!(editor instanceof GraphEditorInput)) {
 			return undefined;
 		}
-		return JSON.stringify({ resource: editor.resource.toJSON() } satisfies ISerializedGraphEditorInput);
+		return JSON.stringify({ resource: editor.resource.toJSON(), isWorkspace: editor.isWorkspace } satisfies ISerializedGraphEditorInput);
 	}
 
 	deserialize(instantiationService: IInstantiationService, serializedEditor: string): GraphEditorInput {
 		const data: ISerializedGraphEditorInput = JSON.parse(serializedEditor);
-		return instantiationService.createInstance(GraphEditorInput, URI.revive(data.resource));
+		return instantiationService.createInstance(GraphEditorInput, URI.revive(data.resource), data.isWorkspace ?? false);
 	}
 }

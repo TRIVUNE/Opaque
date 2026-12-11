@@ -6,6 +6,7 @@ import { Codicon } from '../../../../../base/common/codicons.js';
 import { KeyCode, KeyMod } from '../../../../../base/common/keyCodes.js';
 import { Disposable } from '../../../../../base/common/lifecycle.js';
 import { Schemas } from '../../../../../base/common/network.js';
+import { URI } from '../../../../../base/common/uri.js';
 import { isCodeEditor } from '../../../../../editor/browser/editorBrowser.js';
 import { RedoCommand, UndoCommand } from '../../../../../editor/browser/editorExtensions.js';
 import { EditorContextKeys } from '../../../../../editor/common/editorContextKeys.js';
@@ -17,11 +18,13 @@ import { SyncDescriptor } from '../../../../../platform/instantiation/common/des
 import { IInstantiationService, ServicesAccessor } from '../../../../../platform/instantiation/common/instantiation.js';
 import { KeybindingWeight } from '../../../../../platform/keybinding/common/keybindingsRegistry.js';
 import { Registry } from '../../../../../platform/registry/common/platform.js';
+import { IWorkspaceContextService } from '../../../../../platform/workspace/common/workspace.js';
 import { IUndoRedoService } from '../../../../../platform/undoRedo/common/undoRedo.js';
 import { EditorPaneDescriptor, IEditorPaneRegistry } from '../../../../browser/editor.js';
 import { REOPEN_ACTIVE_EDITOR_WITH_COMMAND_ID } from '../../../../browser/parts/editor/editorCommands.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../../common/contributions.js';
 import { ActiveEditorContext, EditorAreaFocusContext, ResourceContextKey } from '../../../../common/contextkeys.js';
+import { ExplorerFolderContext } from '../../../files/common/files.js';
 import { DEFAULT_EDITOR_ASSOCIATION, EditorExtensions, IEditorFactoryRegistry } from '../../../../common/editor.js';
 import { IEditorResolverService, RegisteredEditorPriority } from '../../../../services/editor/common/editorResolverService.js';
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
@@ -63,7 +66,7 @@ class GraphEditorResolverContribution extends Disposable implements IWorkbenchCo
 			},
 			{},
 			{
-				createEditorInput: ({ resource }) => ({ editor: instantiationService.createInstance(GraphEditorInput, resource) }),
+				createEditorInput: ({ resource }) => ({ editor: instantiationService.createInstance(GraphEditorInput, resource, false) }),
 			}
 		));
 	}
@@ -103,6 +106,9 @@ class ToggleGraphViewAction extends Action2 {
 		const commandService = accessor.get(ICommandService);
 		// Reopening carries the text editor's selection in the options; the graph shows the function at its start.
 		if (editorService.activeEditor instanceof GraphEditorInput) {
+			if (editorService.activeEditor.isWorkspace) {
+				return; // a folder has no text to swap to
+			}
 			await commandService.executeCommand(REOPEN_ACTIVE_EDITOR_WITH_COMMAND_ID, DEFAULT_EDITOR_ASSOCIATION.id);
 		} else if (isCodeEditor(editorService.activeTextEditorControl)) {
 			await commandService.executeCommand(REOPEN_ACTIVE_EDITOR_WITH_COMMAND_ID, GraphEditorInput.EDITOR_ID);
@@ -200,7 +206,38 @@ class SetPortsAction extends Action2 {
 	}
 }
 
+/**
+ * Opens the workspace graph of a folder: the folder the Explorer shows, else the first workspace folder.
+ */
+class ShowWorkspaceGraphAction extends Action2 {
+
+	constructor() {
+		super({
+			id: 'opaqueGraph.showWorkspace',
+			title: localize2('opaqueGraph.showWorkspace', "Show Workspace Graph"),
+			category,
+			f1: true,
+			menu: {
+				id: MenuId.ExplorerContext,
+				when: ExplorerFolderContext,
+				group: 'navigation',
+				order: 100,
+			},
+		});
+	}
+
+	async run(accessor: ServicesAccessor, folder?: URI): Promise<void> {
+		const folderUri = folder ?? accessor.get(IWorkspaceContextService).getWorkspace().folders[0]?.uri;
+		if (!folderUri) {
+			return;
+		}
+		const input = accessor.get(IInstantiationService).createInstance(GraphEditorInput, folderUri, true);
+		await accessor.get(IEditorService).openEditor(input);
+	}
+}
+
 registerAction2(ToggleGraphViewAction);
+registerAction2(ShowWorkspaceGraphAction);
 registerAction2(OpenGraphViewToSideAction);
 registerAction2(AddCodeBoxAction);
 registerAction2(SetPortsAction);
