@@ -86,7 +86,12 @@ Cost: each level change lays the graph out again and resets zoom. That matches D
 
 ## Where the graph opens (user, 2026-12-11)
 
-No activity bar icon: it would hide the Explorer. The graph opens from:
+A Graph icon in the activity bar shows the level of the active graph as a badge (1 repository, 2 file, 3 function). It opens a narrow Graph view in the side bar listing where you are: repository › folder › file › function, the current line marked; a click on a line opens that level. Clicking the icon again brings the Explorer back. Plan:
+1. Register a view container and one view in `contrib/opaque` (no upstream file).
+2. Set the badge with `IActivityService.showViewContainerActivity` and a `NumberBadge`, from the active graph input.
+3. The view lists the active graph's crumbs; when no graph is active, it offers Show Workspace Graph.
+
+The graph also opens from:
 - the Explorer's title bar, a Graph button beside New File, Refresh and Collapse (Show Workspace Graph);
 - the editor title bar button and Ctrl+Alt+G (code ⇄ graph), as today;
 - right-clicking a folder in the Explorer, and the command palette, as today.
@@ -107,3 +112,5 @@ Keys: Backspace and Delete only delete. Alt+Up goes up one level, Alt+Down or En
 1. `fileGraph` with tests. Check: the unit tests pass for TypeScript, Python and one more grammar.
 2. The input's `level`, the open and up rules, and the breadcrumb. Check: verify-opx goes repository › file › function and back up.
 3. The toolbar rows. Check: a screenshot of each level.
+4. The activity bar icon, its badge and the Graph view. Check: the badge follows the level; a click on a line opens it.
+5. A faster repository read (it reads up to 5,000 files before it draws). Check: time to first drawing on this repo, before and after.
