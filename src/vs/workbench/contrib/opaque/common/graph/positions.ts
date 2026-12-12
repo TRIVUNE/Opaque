@@ -60,5 +60,5 @@ export function placeBoxes(layout: Layout, graph: Graph, positions: Positions): 
 		}
 	}
 
-	return { places, routes, width, height };
+	return { places, routes, stubs: layout.stubs, width, height };
 }

@@ -107,7 +107,7 @@ suite('Opaque - Graph render', () => {
 		const fileBox = (id: number) => ({ id, label: String(id), file: String(id), start: 0, end: 0, inlets: [], outlets: [] });
 		const column: Graph = { name: 'column', boxes: [fileBox(1), fileBox(2), fileBox(3)], cords: [{ from: 1, to: 3, name: '' }] };
 		const place = (y: number) => ({ x: 100, y, width: 80, height: 40 });
-		const layout = { places: new Map([[1, place(0)], [2, place(100)], [3, place(200)]]), routes: new Map(), width: 400, height: 260 };
+		const layout = { places: new Map([[1, place(0)], [2, place(100)], [3, place(200)]]), routes: new Map(), stubs: new Set<Graph['cords'][number]>(), width: 400, height: 260 };
 		const cordPath = (route: boolean) => renderTree(column, layout, route).children?.find(node => node.attributes.class === 'cord')?.attributes.d ?? '';
 		assert.deepStrictEqual([cordPath(true).includes(' Q '), cordPath(false).includes(' Q '), cordPath(false).includes(' C ')], [true, false, true]);
 	});
@@ -179,6 +179,48 @@ suite('Opaque - Graph render', () => {
 			[2, place.x + place.width / 4 + 4, place.y + place.height + 16, 1],
 			[3, place.x + place.width * 3 / 4 + 4, place.y + place.height + 16, 2],
 		]);
+	});
+
+	test('draws the cords of a busy outlet as one outlet stub and a stub at each inlet, hidden until lit', () => {
+		const names = ['b', 'c', 'd', 'e', 'f'];
+		const busy: Graph = {
+			name: 'busy',
+			boxes: [
+				{ id: 1, label: 'a', start: 0, end: 0, inlets: [], outlets: ['value'] },
+				...names.map((label, index) => ({ id: index + 2, label, start: 0, end: 0, inlets: ['value'], outlets: [] })),
+			],
+			cords: names.map((_, index) => ({ from: 1, to: index + 2, name: 'value', order: index + 1, count: 2 })),
+		};
+		const layout = layoutGraph(busy);
+		const place = layout.places.get(1)!;
+		const svg = renderGraph(busy, layout);
+		assert.deepStrictEqual({
+			cords: svg.match(/class="cord stubbed"/g)?.length,
+			hits: svg.match(/class="cord-hit stubbed"/g)?.length,
+			counts: svg.match(/class="cord-count stubbed" data-from="1"/g)?.length,
+			outletStubs: svg.match(/data-stub="out:/g)?.length,
+			inletStubs: svg.match(/data-stub="in:/g)?.length,
+			names: svg.match(/class="stub-name"[^>]*>value</g)?.length,
+			linked: svg.match(new RegExp(`data-stubs="out:${place.x + place.width / 2},${place.y + place.height} in:`, 'g'))?.length,
+			orderUnderName: svg.includes(` y="${place.y + place.height + 30}">1</text>`),
+		}, { cords: 5, hits: 5, counts: 5, outletStubs: 1, inletStubs: 5, names: 6, linked: 20, orderUnderName: true });
+	});
+
+	test('names a long cord stub after the other box when the cord has no name, and still routes it around boxes', () => {
+		const fileBox = (id: number, label: string) => ({ id, label, file: label, start: 0, end: 0, inlets: [], outlets: [] });
+		const chain: Graph = {
+			name: 'chain',
+			boxes: [fileBox(1, 'a-rather-long-label.ts'), fileBox(2, 'b'), fileBox(3, 'c'), fileBox(4, 'd'), fileBox(5, 'e')],
+			cords: [[1, 2], [2, 3], [3, 4], [4, 5], [1, 5]].map(([from, to]) => ({ from, to, name: '' })),
+		};
+		const layout = layoutGraph(chain);
+		const svg = renderGraph(chain, layout);
+		assert.deepStrictEqual({
+			lanes: layout.routes.size,
+			routed: /class="cord stubbed" data-from="1" data-to="5"[^>]* d="[^"]* Q /.test(svg),
+			titles: [...svg.matchAll(/<title>([^<]*)<\/title>/g)].map(match => match[1]),
+			names: [...svg.matchAll(/class="stub-name"[^>]*>([^<]*)</g)].map(match => match[1]),
+		}, { lanes: 0, routed: true, titles: ['e', 'a-rather-long-label.ts'], names: ['e', 'a-rather-lon…'] });
 	});
 
 	test('writes every element, attribute and text in a fixed order', () => {

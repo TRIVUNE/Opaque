@@ -206,6 +206,8 @@ export class GraphEditor extends EditorPane {
 	private _selection: GraphSelection | undefined;
 	/** The box under the pointer, whose cords light. */
 	private _hoveredBox: number | undefined;
+	/** The stub under the pointer, whose cords light. */
+	private _hoveredStub: string | undefined;
 	private _draft: Draft | undefined;
 	private _boxDrag: BoxDrag | undefined;
 	/** A drag ends with a click on the common ancestor; that click must not clear the selection. */
@@ -747,23 +749,33 @@ export class GraphEditor extends EditorPane {
 		this._paintCords();
 	}
 
-	/** Lights the cords from and to the hovered box and the selected box. */
+	/** Lights the cords from and to the hovered box and the selected box, the cords of the hovered stub, and the selected cord. */
 	private _paintCords(): void {
-		const boxes = [this._hoveredBox, this._selection?.kind === 'box' ? this._selection.id : undefined];
+		const selection = this._selection;
+		const boxes = [this._hoveredBox, selection?.kind === 'box' ? selection.id : undefined];
 		// Cords and their counts are direct children of the drawing; the inner drawings of group boxes light by hover in the stylesheet.
 		for (const cord of this._drawing()?.children ?? []) {
-			if (cord.hasAttribute('data-from')) {
-				cord.classList.toggle('lit', boxes.includes(Number(cord.getAttribute('data-from'))) || boxes.includes(Number(cord.getAttribute('data-to'))));
+			if (!cord.hasAttribute('data-from')) {
+				continue;
 			}
+			const from = Number(cord.getAttribute('data-from'));
+			const to = Number(cord.getAttribute('data-to'));
+			const atStub = this._hoveredStub !== undefined && cord.getAttribute('data-stubs')?.split(' ').includes(this._hoveredStub);
+			// A selected stub cord stays whole: its hit area and count light with it.
+			const selected = selection?.kind === 'cord' && selection.from === from && selection.to === to && selection.name === cord.getAttribute('data-name');
+			cord.classList.toggle('lit', boxes.includes(from) || boxes.includes(to) || atStub || selected);
 		}
 	}
 
-	/** Follows the box under the pointer; leaving the graph, or moving off every box, is no box. */
+	/** Follows the box or stub under the pointer; leaving the graph, or moving off every one, is none. */
 	private _onHover(event: PointerEvent): void {
-		const box = event.type === 'pointerover' && event.target instanceof Element ? event.target.closest('g.box[data-id]') : null;
+		const target = event.type === 'pointerover' && event.target instanceof Element ? event.target : null;
+		const box = target?.closest('g.box[data-id]');
 		const id = box ? Number(box.getAttribute('data-id')) : undefined;
-		if (id !== this._hoveredBox) {
+		const stub = target?.closest('g.stub[data-stub]')?.getAttribute('data-stub') ?? undefined;
+		if (id !== this._hoveredBox || stub !== this._hoveredStub) {
 			this._hoveredBox = id;
+			this._hoveredStub = stub;
 			this._paintCords();
 		}
 	}

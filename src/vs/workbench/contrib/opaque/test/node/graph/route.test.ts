@@ -14,7 +14,7 @@ const fileBox = (id: number, label: string): Box => ({ id, label, file: label, s
 
 /** The `d` of every drawn cord, in cord order. */
 function cordPaths(graph: Graph, layout: Layout): string[] {
-	return [...renderGraph(graph, layout).matchAll(/<path class="cord(?: up)?(?: type-only)?" [^>]* d="([^"]*)"/g)].map(match => match[1]);
+	return [...renderGraph(graph, layout).matchAll(/<path class="cord(?: up)?(?: type-only| stubbed)?" [^>]* d="([^"]*)"/g)].map(match => match[1]);
 }
 
 /** Points along a path of M, L, Q and C pieces, about a pixel apart. */

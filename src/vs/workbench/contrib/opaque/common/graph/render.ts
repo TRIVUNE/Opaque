@@ -2,6 +2,7 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
+import { truncate } from '../../../../../base/common/strings.js';
 import type { Cord, Graph } from './graph.js';
 import { inletPoint, MAX_LABELLED_PORTS, outletPoint, PORT_BAND, type Layout } from './layout.js';
 import { curveEntersBox, routeCords, type Curve, type Point } from './route.js';
@@ -34,6 +35,17 @@ const COUNT_OFFSET = 8;
 const ORDER_NUMBER = { x: 4, y: 16 };
 /** Radius of the rounded bends of a cord routed around boxes. */
 const CORNER_RADIUS = 5;
+
+/** Distance from a port to the far end of its stub. */
+const STUB_END = 10;
+/** Distance from an outlet down to the baseline of its stub's name. */
+const STUB_NAME_BELOW = 19;
+/** Distance from an inlet up to the baseline of its stub's name. */
+const STUB_NAME_ABOVE = 13;
+/** Width of one character of a stub's name. */
+const STUB_CHAR_WIDTH = 6;
+/** Where a stub cord's order number sits below its outlet: under the stub's name. */
+const STUB_ORDER_BELOW = 30;
 
 /** XML entities for the five characters that must not appear raw in text. */
 const XML_ENTITIES: Record<string, string> = {
@@ -145,6 +157,7 @@ interface DrawnCord {
 	end: Point;
 	d: string;
 	countAnchor: Point; // where the cord's count sits beside it
+	stubbed: boolean;
 }
 
 /** Draws every cord between two placed boxes; a cord whose curve would pass behind a box goes around the boxes instead. */
@@ -163,10 +176,12 @@ function drawCords(graph: Graph, layout: Layout, route: boolean): DrawnCord[] {
 		// A cord with no inlet of its own (a call into parameters, an import into a class) lands at the top centre.
 		const inlet = receiver.inlets.indexOf(cord.toPort ?? cord.name);
 		const end = inlet < 0 ? inletPoint(to, 0, 1) : inletPoint(to, inlet, receiver.inlets.length);
-		const waypoints = layout.routes.get(`${cord.from}>${cord.to}`) ?? [];
+		const stubbed = layout.stubs.has(cord);
+		// Another cord between the same two boxes may have lanes; a stub cord never takes them.
+		const waypoints = (stubbed ? undefined : layout.routes.get(`${cord.from}>${cord.to}`)) ?? [];
 		const curves = waypoints.length > 0 ? laneCurves(start, waypoints, end) : [directCurve(start, end)];
 		// The count sits at the cord's first lane, or at the middle between its two ends.
-		const entry: DrawnCord = { cord, start, end, d: curvedPath(curves), countAnchor: waypoints[0] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 } };
+		const entry: DrawnCord = { cord, start, end, d: curvedPath(curves), countAnchor: waypoints[0] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }, stubbed };
 		if (route && curves.some(curve => boxes.some(box => curveEntersBox(curve, box)))) {
 			crossing.push(entry);
 		}
@@ -194,6 +209,38 @@ function portNodes(attributes: Record<string, string>, name: string, count: numb
 	];
 }
 
+/** A port where stub cords end, drawn once for all of them. */
+interface Stub {
+	id: string;
+	box: number;
+	side: 'in' | 'out';
+	point: Point;
+	names: Set<string>; // of its cords; a cord with no name gives the label of the box at its other end
+}
+
+/** A short line at each stub's port, with the names of its cords cut to the room up to the box's edges and the neighbouring stubs. */
+function stubNodes(stubs: Stub[], layout: Layout, data: (attributes: Record<string, string>) => Record<string, string>): SvgNode[] {
+	return stubs.map(stub => {
+		const place = layout.places.get(stub.box)!;
+		const { x, y } = stub.point;
+		const neighbours = stubs.filter(other => other !== stub && other.box === stub.box && other.side === stub.side).map(other => Math.abs(other.point.x - x));
+		const fits = Math.floor(Math.min(2 * (x - place.x), 2 * (place.x + place.width - x), ...neighbours) / STUB_CHAR_WIDTH);
+		const name = [...stub.names].join(', ');
+		const [direction, baseline] = stub.side === 'out' ? [1, y + STUB_NAME_BELOW] : [-1, y - STUB_NAME_ABOVE];
+		const d = `M ${x} ${y + direction * PORT_RADIUS} L ${x} ${y + direction * STUB_END}`;
+		const children: SvgNode[] = [
+			{ tag: 'title', attributes: {}, text: name },
+			{ tag: 'path', attributes: { class: 'stub-hit', d } },
+			{ tag: 'path', attributes: { class: 'stub-line', d } },
+		];
+		// With room for less than one letter and the dots, the name is left to the tooltip.
+		if (fits >= 2) {
+			children.push({ tag: 'text', attributes: { class: 'stub-name', x: String(x), y: String(baseline), 'text-anchor': 'middle' }, text: name.length > fits ? truncate(name, fits - 1) : name });
+		}
+		return { tag: 'g', attributes: { class: 'stub', ...data({ 'data-stub': stub.id }) }, children };
+	});
+}
+
 /**
  * The cords and boxes of one graph. `inner` is true for a graph drawn inside a group box: its boxes get the class `inner`
  * and nothing carries a `data-*` attribute, so the pane cannot find or select them.
@@ -202,22 +249,35 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 	const children: SvgNode[] = [];
 	const data = (attributes: Record<string, string>): Record<string, string> => inner ? {} : attributes;
 
-	for (const { cord, start, end, d, countAnchor } of drawCords(graph, layout, route)) {
-		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name });
-		// The stylesheet hides a type-only cord, its hit area and its count until the pane lights them.
-		const hidden = cord.typeOnly ? ' type-only' : '';
+	const stubs = new Map<string, Stub>();
+	/** Adds a cord's end to the stub at its port, and returns the stub's id. */
+	const addStub = (side: Stub['side'], box: number, point: Point, name: string, otherBox: number): string => {
+		const id = `${side}:${point.x},${point.y}`;
+		const stub = stubs.get(id) ?? { id, box, side, point, names: new Set<string>() };
+		stub.names.add(name || (graph.boxes.find(entry => entry.id === otherBox)?.label ?? ''));
+		stubs.set(id, stub);
+		return id;
+	};
+
+	for (const { cord, start, end, d, countAnchor, stubbed } of drawCords(graph, layout, route)) {
+		// A stub cord lists its two stubs, so the pane lights it while one is hovered.
+		const stubData: Record<string, string> = stubbed ? { 'data-stubs': `${addStub('out', cord.from, start, cord.name, cord.to)} ${addStub('in', cord.to, end, cord.name, cord.from)}` } : {};
+		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name, ...stubData });
+		// The stylesheet hides a type-only or stub cord, its hit area and its count until the pane lights them.
+		const hidden = cord.typeOnly ? ' type-only' : stubbed ? ' stubbed' : '';
 		// A wide transparent copy under the cord makes it easy to click.
 		children.push({ tag: 'path', attributes: { class: `cord-hit${hidden}`, ...cordData, d } });
 		// A cord that does not end below its start runs up: it is a cycle's returning cord.
 		children.push({ tag: 'path', attributes: { class: `${end.y <= start.y ? 'cord up' : 'cord'}${hidden}`, ...cordData, d } });
 		// The order of a call, shown while its cord is lit; it follows the cord so the stylesheet can show it for a selected one.
 		if (cord.order !== undefined) {
-			children.push({ tag: 'text', attributes: { class: 'cord-order', ...cordData, x: String(start.x + ORDER_NUMBER.x), y: String(start.y + ORDER_NUMBER.y) }, text: String(cord.order) });
+			children.push({ tag: 'text', attributes: { class: 'cord-order', ...cordData, x: String(start.x + ORDER_NUMBER.x), y: String(start.y + (stubbed ? STUB_ORDER_BELOW : ORDER_NUMBER.y)) }, text: String(cord.order) });
 		}
 		if (cord.count !== undefined && cord.count > 1) {
 			children.push({ tag: 'text', attributes: { class: `cord-count${hidden}`, ...(hidden ? cordData : {}), x: String(countAnchor.x + COUNT_OFFSET), y: String(countAnchor.y), 'text-anchor': 'start' }, text: String(cord.count) });
 		}
 	}
+	children.push(...stubNodes([...stubs.values()], layout, data));
 
 	for (const box of graph.boxes) {
 		const place = layout.places.get(box.id);

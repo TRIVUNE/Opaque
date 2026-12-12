@@ -198,6 +198,45 @@ suite('Opaque - Graph layout', () => {
 		}, { keys: ['1>3', '1>4'], waypoints: [1, 2], overlapping: [] });
 	});
 
+	test('makes a cord more than 3 rows long a stub cord, with no lane', () => {
+		const fileBox = (id: number) => ({ id, label: String(id), file: String(id), start: 0, end: 0, inlets: [], outlets: [] });
+		const chain: Graph = {
+			name: 'chain',
+			boxes: [1, 2, 3, 4, 5].map(fileBox),
+			cords: [[1, 2], [2, 3], [3, 4], [4, 5], [1, 4], [1, 5]].map(([from, to]) => ({ from, to, name: String(to) })),
+		};
+		const layout = layoutGraph(chain);
+		assert.deepStrictEqual({
+			stubs: [...layout.stubs].map(cord => `${cord.from}>${cord.to}`),
+			lanes: [...layout.routes.keys()],
+		}, { stubs: ['1>5'], lanes: ['1>4'] });
+	});
+
+	test('makes the cords of an outlet that feeds 5 or more boxes stub cords, with no lane', () => {
+		// Box 1 sends one cord of each name to the boxes listed; box 2 also feeds box 3, so box 3 sits two rows down.
+		const stubbed = (users: [name: string, to: number, typeOnly?: true][]) => {
+			const graph: Graph = {
+				name: 'fan',
+				boxes: [1, 2, 3, 4, 5, 6, 7].map(id => ({ id, label: String(id), file: String(id), start: 0, end: 0, inlets: [], outlets: [] })),
+				cords: [{ from: 2, to: 3, name: '' }, ...users.map(([name, to, typeOnly]) => ({ from: 1, to, name, typeOnly }))],
+			};
+			graph.cords.push({ from: 1, to: 2, name: 'other' });
+			const layout = layoutGraph(graph);
+			return { stubs: layout.stubs.size, lanes: [...layout.routes.keys()] };
+		};
+		assert.deepStrictEqual({
+			five: stubbed([['x', 3], ['x', 4], ['x', 5], ['x', 6], ['x', 7]]),
+			four: stubbed([['x', 3], ['x', 4], ['x', 5], ['x', 6]]),
+			twoNames: stubbed([['x', 3], ['x', 4], ['x', 5], ['y', 6], ['y', 7]]),
+			typeUser: stubbed([['x', 3], ['x', 4], ['x', 5], ['x', 6], ['x', 7, true]]),
+		}, {
+			five: { stubs: 5, lanes: [] },
+			four: { stubs: 0, lanes: ['1>3'] },
+			twoNames: { stubs: 0, lanes: ['1>3'] },
+			typeUser: { stubs: 0, lanes: ['1>3'] },
+		});
+	});
+
 	test('keeps no route in a graph without cords that skip rows', () => {
 		assert.strictEqual(layoutGraph(diamond).routes.size, 0);
 	});

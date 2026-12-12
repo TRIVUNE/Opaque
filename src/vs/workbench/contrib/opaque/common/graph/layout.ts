@@ -30,6 +30,10 @@ const BOX_GAP = 20;
 export const LANE_WIDTH = 44;
 /** The widest a row of boxes may be, in pixels; a wider row continues in a new row below it. */
 export const MAX_ROW_WIDTH = 1400;
+/** A cord whose sender and receiver are more than this many rows apart is drawn as stubs. */
+const STUB_ROW_GAP = 3;
+/** An outlet that feeds this many boxes or more draws its cords as stubs. */
+const STUB_FAN_OUT = 5;
 
 /** Height of the band that holds a branch's name inside a group box. */
 const BRANCH_CAPTION = 14;
@@ -60,6 +64,8 @@ export interface Layout {
 	places: Map<number, Place>;
 	/** Waypoints of a cord that passes other rows, in travel order, keyed `${from}>${to}`; cords without lanes have no entry. */
 	routes: Map<string, { x: number; y: number }[]>;
+	/** The cords of the graph drawn as a short named stub at each end; they have no lanes and are not routed. */
+	stubs: Set<Cord>;
 	width: number;
 	height: number;
 }
@@ -273,6 +279,18 @@ function findLongCords(cords: Cord[], rowOf: ReadonlyMap<number, number>): LongC
 	return [...found.values()];
 }
 
+/** The cords to draw as stubs: too long, or from an outlet with too many users. A type-only cord is hidden already, so it is neither a stub nor a user. */
+function stubCords(cords: Cord[], rowOf: ReadonlyMap<number, number>): Set<Cord> {
+	const shown = cords.filter(cord => !cord.typeOnly);
+	const outletKey = (cord: Cord): string => `${cord.from}>${cord.name}`;
+	const users = new Map<string, Set<number>>();
+	for (const cord of shown) {
+		users.set(outletKey(cord), (users.get(outletKey(cord)) ?? new Set<number>()).add(cord.to));
+	}
+	const isLong = (cord: Cord): boolean => Math.abs((rowOf.get(cord.to) ?? 0) - (rowOf.get(cord.from) ?? 0)) > STUB_ROW_GAP;
+	return new Set(shown.filter(cord => isLong(cord) || (users.get(outletKey(cord))?.size ?? 0) >= STUB_FAN_OUT));
+}
+
 /** Whether the cord passes the row: the row lies strictly between its two ends. */
 function passesRow(cord: LongCord, row: number): boolean {
 	return row > Math.min(cord.first, cord.last) && row < Math.max(cord.first, cord.last);
@@ -378,8 +396,9 @@ export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH
 			layerOf.set(box.id, (layers.get(box.id) ?? 0) - firstLayer);
 		}
 	}
-	// A type-only cord is hidden until lit, so it takes no lane.
-	const passingLayers = findLongCords(graph.cords.filter(cord => !cord.typeOnly), layerOf);
+	// A type-only cord is hidden until lit and a stub cord shows only its ends, so neither takes a lane.
+	const stubs = stubCords(graph.cords, layerOf);
+	const passingLayers = findLongCords(graph.cords.filter(cord => !cord.typeOnly && !stubs.has(cord)), layerOf);
 	const roomForLanes = (layer: number): number => passingLayers.filter(cord => passesRow(cord, layer)).length * (LANE_WIDTH + BOX_GAP);
 	const layerLines = rows.map((row, layer) => wrapRow(row, widthOf, maxRowWidth - roomForLanes(layer)));
 	const looseLines = wrapRow(loose, widthOf, maxRowWidth);
@@ -421,5 +440,5 @@ export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH
 
 	// `top` is the bottom of the last row plus a layer gap, which the drawing does not keep.
 	const bottom = lines.length > 0 ? top - LAYER_GAP : MARGIN;
-	return { places, routes, width: widest + 2 * MARGIN, height: bottom + MARGIN };
+	return { places, routes, stubs, width: widest + 2 * MARGIN, height: bottom + MARGIN };
 }

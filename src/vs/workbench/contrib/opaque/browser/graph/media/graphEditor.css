@@ -185,6 +185,41 @@
 	display: none;
 }
 
+/* A stub cord shows only its two stubs, until it is lit or selected. */
+.opaque-graph-editor .cord.stubbed:not(.lit, .selected),
+.opaque-graph-editor .cord-hit.stubbed:not(.lit),
+.opaque-graph-editor .cord-count.stubbed:not(.lit) {
+	display: none;
+}
+
+/* Inside a group box nothing lights cords one by one: hovering the box shows them all. */
+.opaque-graph-editor g.box:hover .group .cord.stubbed {
+	display: inline;
+}
+
+.opaque-graph-editor .stub-line {
+	stroke: var(--opx-patch-cord);
+	stroke-width: 1.5;
+	opacity: 0.6;
+}
+
+.opaque-graph-editor .stub-hit {
+	stroke: transparent;
+	stroke-width: 10;
+}
+
+.opaque-graph-editor .stub-name {
+	fill: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);
+	font-size: 10px;
+	paint-order: stroke;
+	stroke: var(--vscode-editor-background);
+	stroke-width: 3px;
+}
+
+.opaque-graph-editor .stub:hover .stub-line {
+	opacity: 1;
+}
+
 /* A call's order number shows only while its cord is lit. */
 .opaque-graph-editor .cord-order {
 	fill: var(--vscode-editor-foreground);
