@@ -183,6 +183,25 @@
 	display: none;
 }
 
+/* A call's order number shows only while its cord is lit. */
+.opaque-graph-editor .cord-order {
+	fill: var(--vscode-editor-foreground);
+	font-size: 10px;
+	paint-order: stroke;
+	stroke: var(--vscode-editor-background);
+	stroke-width: 3px;
+	pointer-events: none;
+}
+
+.opaque-graph-editor .cord-order:not(.lit) {
+	display: none;
+}
+
+.opaque-graph-editor .cord.selected + .cord-order,
+.opaque-graph-editor g.box:hover .group .cord-order {
+	display: inline;
+}
+
 .opaque-graph-editor .cord.up {
 	stroke-dasharray: 6 4;
 }

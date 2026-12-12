@@ -2,8 +2,9 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Graph } from './graph.js';
+import type { Cord, Graph } from './graph.js';
 import { inletPoint, MAX_LABELLED_PORTS, outletPoint, PORT_BAND, type Layout } from './layout.js';
+import { curveEntersBox, routeCords, type Curve, type Point } from './route.js';
 
 /** Smallest vertical distance between a cord's end and its control point. */
 const CURVE_MIN = 40;
@@ -21,12 +22,18 @@ const INLET_BASELINE = PORT_BAND;
 const OUTLET_BASELINE = 8;
 /** Distance from the box's left edge to the right edge of the order number. */
 const ORDER_INSET = 4;
+/** Room left of a box for its number: cords keep out of it too. */
+const NUMBER_ROOM = 16;
 
 /** Distance from the top edge of a branch's drawing up to the baseline of its name. */
 const BRANCH_NAME_BASELINE = 4;
 
 /** Distance from a cord to the left edge of its count. */
 const COUNT_OFFSET = 8;
+/** Where a call cord's order number sits, right of and below its outlet. */
+const ORDER_NUMBER = { x: 4, y: 16 };
+/** Radius of the rounded bends of a cord routed around boxes. */
+const CORNER_RADIUS = 5;
 
 /** XML entities for the five characters that must not appear raw in text. */
 const XML_ENTITIES: Record<string, string> = {
@@ -72,31 +79,108 @@ export function renderTree(graph: Graph, layout: Layout): SvgNode {
 	return { tag: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: String(layout.width), height: String(layout.height) }, children: renderContents(graph, layout, false) };
 }
 
-type Point = { x: number; y: number };
-
-/** The path of a cord with no lane: one curve from the outlet down to the inlet. */
-function directPath(start: Point, end: Point): string {
+/** The curve of a cord with no lane: from the outlet down to the inlet. */
+function directCurve(start: Point, end: Point): Curve {
 	const bend = Math.max(CURVE_MIN, (end.y - start.y) / 2);
-	return `M ${start.x} ${start.y} C ${start.x} ${start.y + bend} ${end.x} ${end.y - bend} ${end.x} ${end.y}`;
+	return [start, { x: start.x, y: start.y + bend }, { x: end.x, y: end.y - bend }, end];
 }
 
 /**
- * The path of a cord that passes lanes: one curve from each point to the next. The cord leaves its outlet and enters its inlet
+ * The curves of a cord that passes lanes: one from each point to the next. The cord leaves its outlet and enters its inlet
  * heading down, and passes every lane heading the way the cord travels (down, or up for a cord that runs up).
  */
-function routedPath(start: Point, waypoints: Point[], end: Point): string {
+function laneCurves(start: Point, waypoints: Point[], end: Point): Curve[] {
 	const direction = waypoints[waypoints.length - 1].y >= waypoints[0].y ? 1 : -1;
 	const points = [start, ...waypoints, end];
-	let d = `M ${start.x} ${start.y}`;
-	for (let index = 1; index < points.length; index++) {
-		const from = points[index - 1];
-		const to = points[index];
+	return points.slice(1).map((to, index): Curve => {
+		const from = points[index];
 		const bend = Math.max(CURVE_MIN, Math.abs(to.y - from.y) / 2);
-		const leave = index === 1 ? 1 : direction;
-		const arrive = index === points.length - 1 ? -1 : -direction;
-		d += ` C ${from.x} ${from.y + leave * bend} ${to.x} ${to.y + arrive * bend} ${to.x} ${to.y}`;
+		const leave = index === 0 ? 1 : direction;
+		const arrive = index === points.length - 2 ? -1 : -direction;
+		return [from, { x: from.x, y: from.y + leave * bend }, { x: to.x, y: to.y + arrive * bend }, to];
+	});
+}
+
+/** The path of curves that follow one another. */
+function curvedPath(curves: Curve[]): string {
+	const pieces = curves.map(([, a, b, to]) => ` C ${a.x} ${a.y} ${b.x} ${b.y} ${to.x} ${to.y}`);
+	return `M ${curves[0][0].x} ${curves[0][0].y}${pieces.join('')}`;
+}
+
+/** The path of a routed cord: straight pieces with rounded bends. */
+function roundedPath(points: Point[]): string {
+	let d = `M ${points[0].x} ${points[0].y}`;
+	for (let index = 1; index < points.length - 1; index++) {
+		const corner = points[index];
+		// The point on the way to a neighbour where the rounding begins or ends: at most half that piece.
+		const toward = (other: Point): Point => {
+			const length = Math.abs(other.x - corner.x) + Math.abs(other.y - corner.y);
+			const part = length === 0 ? 0 : Math.min(CORNER_RADIUS, length / 2) / length;
+			return { x: corner.x + (other.x - corner.x) * part, y: corner.y + (other.y - corner.y) * part };
+		};
+		const before = toward(points[index - 1]);
+		const after = toward(points[index + 1]);
+		d += ` L ${before.x} ${before.y} Q ${corner.x} ${corner.y} ${after.x} ${after.y}`;
 	}
-	return d;
+	const last = points[points.length - 1];
+	return `${d} L ${last.x} ${last.y}`;
+}
+
+/** The middle of the longest piece of a routed cord. */
+function longestMiddle(points: Point[]): Point {
+	const length = (index: number): number => Math.abs(points[index].x - points[index - 1].x) + Math.abs(points[index].y - points[index - 1].y);
+	let longest = 1;
+	for (let index = 2; index < points.length; index++) {
+		if (length(index) > length(longest)) {
+			longest = index;
+		}
+	}
+	return { x: (points[longest - 1].x + points[longest].x) / 2, y: (points[longest - 1].y + points[longest].y) / 2 };
+}
+
+/** A cord with its ends and how it is drawn. */
+interface DrawnCord {
+	cord: Cord;
+	start: Point;
+	end: Point;
+	d: string;
+	countAnchor: Point; // where the cord's count sits beside it
+}
+
+/** Draws every cord between two placed boxes; a cord whose curve would pass behind a box goes around the boxes instead. */
+function drawCords(graph: Graph, layout: Layout): DrawnCord[] {
+	const boxes = [...layout.places.values()].map(place => ({ ...place, x: place.x - NUMBER_ROOM, width: place.width + NUMBER_ROOM }));
+	const crossing: DrawnCord[] = [];
+	const drawn = graph.cords.flatMap(cord => {
+		const from = layout.places.get(cord.from);
+		const to = layout.places.get(cord.to);
+		const sender = graph.boxes.find(box => box.id === cord.from);
+		const receiver = graph.boxes.find(box => box.id === cord.to);
+		if (!from || !to || !sender || !receiver) {
+			return [];
+		}
+		const start = outletPoint(from, Math.max(0, sender.outlets.indexOf(cord.name)), sender.outlets.length);
+		// A cord with no inlet of its own (a call into parameters, an import into a class) lands at the top centre.
+		const inlet = receiver.inlets.indexOf(cord.toPort ?? cord.name);
+		const end = inlet < 0 ? inletPoint(to, 0, 1) : inletPoint(to, inlet, receiver.inlets.length);
+		const waypoints = layout.routes.get(`${cord.from}>${cord.to}`) ?? [];
+		const curves = waypoints.length > 0 ? laneCurves(start, waypoints, end) : [directCurve(start, end)];
+		// The count sits at the cord's first lane, or at the middle between its two ends.
+		const entry: DrawnCord = { cord, start, end, d: curvedPath(curves), countAnchor: waypoints[0] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 } };
+		if (curves.some(curve => boxes.some(box => curveEntersBox(curve, box)))) {
+			crossing.push(entry);
+		}
+		return [entry];
+	});
+	const routes = routeCords(crossing, boxes, layout.width, layout.height);
+	routes.forEach((route, index) => {
+		// No route: the cord keeps its curve.
+		if (route) {
+			crossing[index].d = roundedPath(route);
+			crossing[index].countAnchor = longestMiddle(route);
+		}
+	});
+	return drawn;
 }
 
 /** One port: its circle and label, or, on a side with too many ports for labels, a smaller circle named on hover. */
@@ -118,31 +202,20 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[]
 	const children: SvgNode[] = [];
 	const data = (attributes: Record<string, string>): Record<string, string> => inner ? {} : attributes;
 
-	for (const cord of graph.cords) {
-		const from = layout.places.get(cord.from);
-		const to = layout.places.get(cord.to);
-		const sender = graph.boxes.find(box => box.id === cord.from);
-		const receiver = graph.boxes.find(box => box.id === cord.to);
-		if (!from || !to || !sender || !receiver) {
-			continue;
-		}
-		const start = outletPoint(from, Math.max(0, sender.outlets.indexOf(cord.name)), sender.outlets.length);
-		// A cord with no inlet of its own (a call into parameters, an import into a class) lands at the top centre.
-		const inlet = receiver.inlets.indexOf(cord.toPort ?? cord.name);
-		const end = inlet < 0 ? inletPoint(to, 0, 1) : inletPoint(to, inlet, receiver.inlets.length);
-		const waypoints = layout.routes.get(`${cord.from}>${cord.to}`) ?? [];
+	for (const { cord, start, end, d, countAnchor } of drawCords(graph, layout)) {
 		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name });
-		const d = waypoints.length > 0 ? routedPath(start, waypoints, end) : directPath(start, end);
 		// The stylesheet hides a type-only cord, its hit area and its count until the pane lights them.
 		const hidden = cord.typeOnly ? ' type-only' : '';
 		// A wide transparent copy under the cord makes it easy to click.
 		children.push({ tag: 'path', attributes: { class: `cord-hit${hidden}`, ...cordData, d } });
 		// A cord that does not end below its start runs up: it is a cycle's returning cord.
 		children.push({ tag: 'path', attributes: { class: `${end.y <= start.y ? 'cord up' : 'cord'}${hidden}`, ...cordData, d } });
+		// The order of a call, shown while its cord is lit; it follows the cord so the stylesheet can show it for a selected one.
+		if (cord.order !== undefined) {
+			children.push({ tag: 'text', attributes: { class: 'cord-order', ...cordData, x: String(start.x + ORDER_NUMBER.x), y: String(start.y + ORDER_NUMBER.y) }, text: String(cord.order) });
+		}
 		if (cord.count !== undefined && cord.count > 1) {
-			// The label sits beside the cord: at its first lane, or right of the middle between its two ends.
-			const anchor = waypoints[0] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-			children.push({ tag: 'text', attributes: { class: `cord-count${hidden}`, ...(hidden ? cordData : {}), x: String(anchor.x + COUNT_OFFSET), y: String(anchor.y), 'text-anchor': 'start' }, text: String(cord.count) });
+			children.push({ tag: 'text', attributes: { class: `cord-count${hidden}`, ...(hidden ? cordData : {}), x: String(countAnchor.x + COUNT_OFFSET), y: String(countAnchor.y), 'text-anchor': 'start' }, text: String(cord.count) });
 		}
 	}
 

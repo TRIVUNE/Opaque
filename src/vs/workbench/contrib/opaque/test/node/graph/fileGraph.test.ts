@@ -67,6 +67,19 @@ suite('Opaque - Graph file', () => {
 		});
 	});
 
+	test('orders calls as they run, inner before outer and a repeated name at its first place, and numbers the cords of 2 or more callees', async () => {
+		const source = `function nested() { a(b()); }\nfunction sequence() { c(); a(); c(); }\nfunction single() { a(); a(); }\nfunction a(x: number) { }\nfunction b() { }\nfunction c() { }`;
+		const language = await loadLanguage(wasmDirs, grammarFor('typescript'));
+		const graph = withTree(source, language, root => fileGraph(root, tableFor('typescript', language), 'file'))!;
+		assert.deepStrictEqual({
+			outlets: graph.boxes.slice(0, 3).map(box => box.outlets),
+			cords: graph.cords.map(cord => [cord.from, cord.name, cord.order]),
+		}, {
+			outlets: [['b', 'a'], ['c', 'a'], ['a']],
+			cords: [[1, 'b', 1], [1, 'a', 2], [2, 'c', 1], [2, 'a', 2], [3, 'a', undefined]],
+		});
+	});
+
 	test('marks the cord of an import used only as a type, and keeps its ports', async () => {
 		const source = `import { T, v } from './m';\nfunction f(a: T) { v(); }`;
 		const language = await loadLanguage(wasmDirs, grammarFor('typescript'));

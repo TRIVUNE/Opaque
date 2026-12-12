@@ -52,9 +52,13 @@ function functionsGraph(name: string, items: Item[], table: LanguageTable): Grap
 			});
 		}
 	});
-	// A function has one outlet per function it calls here.
+	// A function has one outlet per function it calls here, in call order; with 2 or more, their cords are numbered.
 	for (const box of boxes) {
-		box.outlets = [...new Set(cords.filter(cord => cord.from === box.id).map(cord => cord.name))];
+		const calls = cords.filter(cord => cord.from === box.id);
+		box.outlets = [...new Set(calls.map(cord => cord.name))];
+		if (box.outlets.length > 1) {
+			calls.forEach(cord => cord.order = box.outlets.indexOf(cord.name) + 1);
+		}
 	}
 	return { name, boxes, cords };
 }
@@ -87,18 +91,20 @@ function collectItems(node: TreeSitter.Node, table: LanguageTable): Item[] {
 	return items;
 }
 
-/** The names a function calls, once each, without its nested functions: for a.b.c() the name is c. */
+/** The names a function calls, once each, in the order the calls run, without its nested functions: for a.b.c() the name is c. */
 function calledNames(fn: TreeSitter.Node, table: LanguageTable): string[] {
-	const names: string[] = [];
+	const calls: { name: string; end: number }[] = [];
 	forEachNode(fn, table, node => {
 		if (!table.calls.includes(node.type)) {
 			return;
 		}
 		const callee = callCallee(node, table);
 		const name = callee?.text.match(/\w+$/)?.[0];
-		if (name !== undefined && !names.includes(name)) {
-			names.push(name);
+		if (name !== undefined) {
+			calls.push({ name, end: node.endIndex });
 		}
 	});
-	return names;
+	// A call runs once its arguments have, so the one that ends first runs first: a(b()) is b, then a.
+	calls.sort((a, b) => a.end - b.end);
+	return [...new Set(calls.map(call => call.name))];
 }

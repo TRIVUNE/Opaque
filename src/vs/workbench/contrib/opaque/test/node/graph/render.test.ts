@@ -153,6 +153,25 @@ suite('Opaque - Graph render', () => {
 		}, { lanes: 0, marked: ['cord-hit type-only', 'cord type-only', 'cord-count type-only'], boxOrder: [20, 130, 240] });
 	});
 
+	test('draws the order number of a call cord below its outlet', () => {
+		const graph: Graph = {
+			name: 'file',
+			boxes: [
+				{ id: 1, label: 'run', start: 0, end: 0, inlets: [], outlets: ['b', 'a'] },
+				{ id: 2, label: 'b', start: 0, end: 0, inlets: [], outlets: [] },
+				{ id: 3, label: 'a', start: 0, end: 0, inlets: [], outlets: [] },
+			],
+			cords: [{ from: 1, to: 2, name: 'b', order: 1 }, { from: 1, to: 3, name: 'a', order: 2 }],
+		};
+		const layout = layoutGraph(graph);
+		const place = layout.places.get(1)!;
+		const numbers = [...renderGraph(graph, layout).matchAll(/class="cord-order" data-from="1" data-to="(\d)" data-name="\w" x="([^"]*)" y="([^"]*)">(\d)</g)].map(match => match.slice(1).map(Number));
+		assert.deepStrictEqual(numbers, [
+			[2, place.x + place.width / 4 + 4, place.y + place.height + 16, 1],
+			[3, place.x + place.width * 3 / 4 + 4, place.y + place.height + 16, 2],
+		]);
+	});
+
 	test('writes every element, attribute and text in a fixed order', () => {
 		const controlBox: Graph = {
 			name: 'f',

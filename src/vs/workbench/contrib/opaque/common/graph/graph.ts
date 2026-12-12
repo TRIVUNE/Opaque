@@ -38,6 +38,7 @@ export interface Cord {
 	toPort?: string;     // the inlet the cord enters, when it is not named like the cord (a repository cord enters at the sender's label)
 	count?: number;      // set only when the cord stands for several imports (more than 1)
 	typeOnly?: true;     // set when everything the cord stands for is used only as a type: it is drawn only when lit
+	order?: number;      // set only on a call cord of a caller with 2 or more callees: 1, 2, 3... in the order the calls run
 }
 
 /** The graph of one function: its boxes and the cords between them. */
