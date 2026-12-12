@@ -74,9 +74,9 @@ function serialize(node: SvgNode): string {
 	return `<${node.tag}${attributes}/>`;
 }
 
-/** Turns the graph and its layout into the tree of one standalone SVG element. */
-export function renderTree(graph: Graph, layout: Layout): SvgNode {
-	return { tag: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: String(layout.width), height: String(layout.height) }, children: renderContents(graph, layout, false) };
+/** Turns the graph and its layout into the tree of one standalone SVG element. With `route` false every cord keeps its curve, which is quick enough to redraw while a box is dragged. */
+export function renderTree(graph: Graph, layout: Layout, route = true): SvgNode {
+	return { tag: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: String(layout.width), height: String(layout.height) }, children: renderContents(graph, layout, false, route) };
 }
 
 /** The curve of a cord with no lane: from the outlet down to the inlet. */
@@ -148,7 +148,7 @@ interface DrawnCord {
 }
 
 /** Draws every cord between two placed boxes; a cord whose curve would pass behind a box goes around the boxes instead. */
-function drawCords(graph: Graph, layout: Layout): DrawnCord[] {
+function drawCords(graph: Graph, layout: Layout, route: boolean): DrawnCord[] {
 	const boxes = [...layout.places.values()].map(place => ({ ...place, x: place.x - NUMBER_ROOM, width: place.width + NUMBER_ROOM }));
 	const crossing: DrawnCord[] = [];
 	const drawn = graph.cords.flatMap(cord => {
@@ -167,7 +167,7 @@ function drawCords(graph: Graph, layout: Layout): DrawnCord[] {
 		const curves = waypoints.length > 0 ? laneCurves(start, waypoints, end) : [directCurve(start, end)];
 		// The count sits at the cord's first lane, or at the middle between its two ends.
 		const entry: DrawnCord = { cord, start, end, d: curvedPath(curves), countAnchor: waypoints[0] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 } };
-		if (curves.some(curve => boxes.some(box => curveEntersBox(curve, box)))) {
+		if (route && curves.some(curve => boxes.some(box => curveEntersBox(curve, box)))) {
 			crossing.push(entry);
 		}
 		return [entry];
@@ -198,11 +198,11 @@ function portNodes(attributes: Record<string, string>, name: string, count: numb
  * The cords and boxes of one graph. `inner` is true for a graph drawn inside a group box: its boxes get the class `inner`
  * and nothing carries a `data-*` attribute, so the pane cannot find or select them.
  */
-function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[] {
+function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boolean): SvgNode[] {
 	const children: SvgNode[] = [];
 	const data = (attributes: Record<string, string>): Record<string, string> => inner ? {} : attributes;
 
-	for (const { cord, start, end, d, countAnchor } of drawCords(graph, layout)) {
+	for (const { cord, start, end, d, countAnchor } of drawCords(graph, layout, route)) {
 		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name });
 		// The stylesheet hides a type-only cord, its hit area and its count until the pane lights them.
 		const hidden = cord.typeOnly ? ' type-only' : '';
@@ -269,7 +269,7 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[]
 				attributes: { class: 'group', transform: `translate(${place.x + branch.dx} ${place.y + branch.dy})` },
 				children: [
 					{ tag: 'text', attributes: { class: 'branch-name', x: '0', y: String(-BRANCH_NAME_BASELINE) }, text: branch.name },
-					...renderContents(branchGraph, branch.layout, true),
+					...renderContents(branchGraph, branch.layout, true, route),
 				],
 			});
 		}

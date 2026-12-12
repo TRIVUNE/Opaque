@@ -18,6 +18,8 @@
 	background: linear-gradient(var(--opx-patch-canvas-top), var(--opx-patch-canvas-bottom));
 	color: var(--vscode-editor-foreground);
 	overflow: auto;
+	/* The layout wraps rows to the pane's width: that width must not change when a scrollbar appears, or boxes jump. */
+	scrollbar-gutter: stable;
 	/* A native scrollbar, so it takes the theme's slider colour instead of the browser's white track. */
 	scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
 }

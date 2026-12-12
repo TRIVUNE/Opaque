@@ -678,7 +678,8 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const layout = this._layoutShownGraph(shown.graph, shown.names);
-		const tree = renderTree(shown.graph, layout);
+		// Routing every cord on each pointer move makes a drag stutter: cords go around boxes again when the box is dropped.
+		const tree = renderTree(shown.graph, layout, !this._boxDrag?.moved);
 		const input = this.input instanceof GraphEditorInput ? this.input : undefined;
 		const drawn = JSON.stringify([input?.level, shown.names, tree]);
 		if (drawn === this._drawn) {
@@ -1122,6 +1123,7 @@ export class GraphEditor extends EditorPane {
 		this._root?.classList.remove('dragging-box');
 		if (drag.moved) {
 			this._storePositions(drag.graphKey);
+			this._draw();
 			this._suppressClick = true;
 			this._selection = { kind: 'box', id: drag.id };
 			this._paintSelection();

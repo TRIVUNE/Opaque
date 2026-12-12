@@ -5,7 +5,7 @@
 import assert from 'assert';
 import type { Graph } from '../../../common/graph/graph.js';
 import { layoutGraph } from '../../../common/graph/layout.js';
-import { renderGraph } from '../../../common/graph/render.js';
+import { renderGraph, renderTree } from '../../../common/graph/render.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 
 const twoBoxes: Graph = {
@@ -101,6 +101,15 @@ suite('Opaque - Graph render', () => {
 			throughLane: routed.includes(` ${lane.x} ${lane.y}`),
 			count: svg.match(/class="cord-count" x="([^"]*)" y="([^"]*)" text-anchor="start">12</)?.slice(1),
 		}, { throughLane: true, count: [String(lane.x + 8), String(lane.y)] });
+	});
+
+	test('goes around a box in the way, and keeps the plain curve when asked not to route', () => {
+		const fileBox = (id: number) => ({ id, label: String(id), file: String(id), start: 0, end: 0, inlets: [], outlets: [] });
+		const column: Graph = { name: 'column', boxes: [fileBox(1), fileBox(2), fileBox(3)], cords: [{ from: 1, to: 3, name: '' }] };
+		const place = (y: number) => ({ x: 100, y, width: 80, height: 40 });
+		const layout = { places: new Map([[1, place(0)], [2, place(100)], [3, place(200)]]), routes: new Map(), width: 400, height: 260 };
+		const cordPath = (route: boolean) => renderTree(column, layout, route).children?.find(node => node.attributes.class === 'cord')?.attributes.d ?? '';
+		assert.deepStrictEqual([cordPath(true).includes(' Q '), cordPath(false).includes(' Q '), cordPath(false).includes(' C ')], [true, false, true]);
 	});
 
 	test('labels up to 8 ports on a side, and draws more as small tabs named on hover in a wider box', () => {
