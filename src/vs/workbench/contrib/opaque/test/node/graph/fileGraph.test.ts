@@ -80,6 +80,11 @@ suite('Opaque - Graph file', () => {
 		});
 	});
 
+	test('a call inside a callback is a call of the function around it, a call inside a stored function is not', async () => {
+		const source = `function run(xs: number[]) { xs.forEach(x => save(x)); const later = () => load(); }\nfunction save(x: number) { }\nfunction load() { }`;
+		assert.deepStrictEqual((await fileOf('typescript', source))?.cords, ['run>save']);
+	});
+
 	test('marks the cord of an import used only as a type, and keeps its ports', async () => {
 		const source = `import { T, v } from './m';\nfunction f(a: T) { v(); }`;
 		const language = await loadLanguage(wasmDirs, grammarFor('typescript'));

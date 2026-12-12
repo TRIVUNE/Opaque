@@ -9,7 +9,7 @@ import type { LanguageTable } from './languages.js';
 import { callCallee } from './reader/calls.js';
 import { readSignature } from './reader/functionGraph.js';
 import { graphName } from './reader/names.js';
-import { collectIdentifiers, forEachNode, isFunction, namedChildren } from './reader/tree.js';
+import { collectIdentifiers, isFunction, namedChildren } from './reader/tree.js';
 
 /** Node types of a holder of functions (a class, an impl, a namespace...), matched on their type name so every grammar is read the same way. */
 const HOLDER_TYPES = /class|struct|interface|trait|impl|mod|namespace|object|enum|record|instance|protocol|extension/;
@@ -91,19 +91,23 @@ function collectItems(node: TreeSitter.Node, table: LanguageTable): Item[] {
 	return items;
 }
 
-/** The names a function calls, once each, in the order the calls run, without its nested functions: for a.b.c() the name is c. */
+/** The names a function calls, once each, in the order the calls run, with its callbacks and without its other nested functions: for a.b.c() the name is c. */
 function calledNames(fn: TreeSitter.Node, table: LanguageTable): string[] {
 	const calls: { name: string; end: number }[] = [];
-	forEachNode(fn, table, node => {
-		if (!table.calls.includes(node.type)) {
-			return;
-		}
-		const callee = callCallee(node, table);
-		const name = callee?.text.match(/\w+$/)?.[0];
+	// A function written inside a call is that call's callback; one that is only stored or declared may never run.
+	const walk = (node: TreeSitter.Node, inCall: boolean) => {
+		const isCall = table.calls.includes(node.type);
+		const name = isCall ? callCallee(node, table)?.text.match(/\w+$/)?.[0] : undefined;
 		if (name !== undefined) {
 			calls.push({ name, end: node.endIndex });
 		}
-	});
+		for (const child of namedChildren(node)) {
+			if (inCall || isCall || !isFunction(child, table)) {
+				walk(child, inCall || isCall);
+			}
+		}
+	};
+	walk(fn, false);
 	// A call runs once its arguments have, so the one that ends first runs first: a(b()) is b, then a.
 	calls.sort((a, b) => a.end - b.end);
 	return [...new Set(calls.map(call => call.name))];
