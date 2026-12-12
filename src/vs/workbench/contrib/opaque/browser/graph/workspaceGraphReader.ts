@@ -15,7 +15,7 @@ import { IInstantiationService } from '../../../../../platform/instantiation/com
 import { QueryBuilder } from '../../../../services/search/common/queryBuilder.js';
 import { ISearchService } from '../../../../services/search/common/search.js';
 import { Graph } from '../../common/graph/graph.js';
-import { readImports } from '../../common/graph/imports.js';
+import { ImportRef, readImports } from '../../common/graph/imports.js';
 import { ModulePaths } from '../../common/graph/languages.js';
 import { filePurpose, readmePurpose } from '../../common/graph/purpose.js';
 import { README_NAME, workspaceGraph } from '../../common/graph/workspace.js';
@@ -33,7 +33,7 @@ const MAX_FILE_SIZE = 1_000_000;
 /** What the reader keeps of one file: its imports, its module rules when its language has them, and its purpose. */
 interface FileEntry {
 	mtime: number;
-	imports: string[];
+	imports: ImportRef[];
 	rules?: ModulePaths;
 	purpose?: string;
 }
@@ -69,7 +69,7 @@ export class WorkspaceGraphReader extends Disposable {
 		const uris = await this._listFiles(folder, token);
 
 		// Step 1: sort the files into boxes without imports and files to read.
-		const files: { path: string; imports: string[]; purpose?: string }[] = [];
+		const files: { path: string; imports: ImportRef[]; purpose?: string }[] = [];
 		const readable: { uri: URI; path: string; languageId: string }[] = [];
 		for (const uri of uris) {
 			const path = extUri.relativePath(folder, uri);
@@ -134,7 +134,7 @@ export class WorkspaceGraphReader extends Disposable {
 		}
 		try {
 			const parsed = await this._graphLanguageService.withTree(text, languageId, basename(uri), (root, table) => ({
-				imports: readImports(root, table).map(imported => imported.module),
+				imports: readImports(root, table),
 				rules: table.modulePaths,
 				purpose: filePurpose(root),
 			}));

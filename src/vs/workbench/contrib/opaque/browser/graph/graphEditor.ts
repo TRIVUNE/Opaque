@@ -204,6 +204,8 @@ export class GraphEditor extends EditorPane {
 	private _drawn: string | undefined;
 	private _reads = 0;
 	private _selection: GraphSelection | undefined;
+	/** The box under the pointer, whose cords light. */
+	private _hoveredBox: number | undefined;
 	private _draft: Draft | undefined;
 	private _boxDrag: BoxDrag | undefined;
 	/** A drag ends with a click on the common ancestor; that click must not clear the selection. */
@@ -285,6 +287,8 @@ export class GraphEditor extends EditorPane {
 		}, { passive: false }));
 		this._register(addDisposableListener(graph, EventType.POINTER_DOWN, event => this._onPointerDown(event)));
 		this._register(addDisposableListener(graph, EventType.CLICK, event => this._onClick(event)));
+		this._register(addDisposableListener(graph, 'pointerover', event => this._onHover(event)));
+		this._register(addDisposableListener(graph, EventType.POINTER_LEAVE, event => this._onHover(event)));
 		this._register(addDisposableListener(root, EventType.DBLCLICK, event => this._onDoubleClick(event)));
 		this._register(addDisposableListener(graph, EventType.CONTEXT_MENU, event => this._onContextMenu(event)));
 		this._register(addDisposableListener(root, EventType.KEY_DOWN, event => this._onKeyDown(event)));
@@ -459,6 +463,7 @@ export class GraphEditor extends EditorPane {
 		this._textModel = undefined;
 		this._state = undefined;
 		this._selection = undefined;
+		this._hoveredBox = undefined;
 		this._drawn = undefined;
 		this._drawingSize = undefined;
 		this._zoom = 1;
@@ -738,6 +743,28 @@ export class GraphEditor extends EditorPane {
 		} else {
 			this._selection = undefined;
 		}
+		this._paintCords();
+	}
+
+	/** Lights the cords from and to the hovered box and the selected box. */
+	private _paintCords(): void {
+		const boxes = [this._hoveredBox, this._selection?.kind === 'box' ? this._selection.id : undefined];
+		// Cords and their counts are direct children of the drawing; the inner drawings of group boxes light by hover in the stylesheet.
+		for (const cord of this._drawing()?.children ?? []) {
+			if (cord.hasAttribute('data-from')) {
+				cord.classList.toggle('lit', boxes.includes(Number(cord.getAttribute('data-from'))) || boxes.includes(Number(cord.getAttribute('data-to'))));
+			}
+		}
+	}
+
+	/** Follows the box under the pointer; leaving the graph, or moving off every box, is no box. */
+	private _onHover(event: PointerEvent): void {
+		const box = event.type === 'pointerover' && event.target instanceof Element ? event.target.closest('g.box[data-id]') : null;
+		const id = box ? Number(box.getAttribute('data-id')) : undefined;
+		if (id !== this._hoveredBox) {
+			this._hoveredBox = id;
+			this._paintCords();
+		}
 	}
 
 	private _shownGraph(): { graph: Graph; names: string[]; key: string } | undefined {
@@ -814,7 +841,9 @@ export class GraphEditor extends EditorPane {
 		const closedId = this._state.path[depth];
 		this._state.path = this._state.path.slice(0, depth);
 		const place = closedId === undefined ? undefined : this._placeOfBox(closedId);
+		this._hoveredBox = this._selection = undefined; // the ids of the other graph mean other boxes
 		this._draw();
+		this._fit(FIT_ZOOM);
 		this._animateDrawing('opx-graph-close', place);
 	}
 
@@ -1698,7 +1727,9 @@ export class GraphEditor extends EditorPane {
 		if (!reveal && box.branches?.length) {
 			const place = this._placeOfBox(box.id);
 			state.path = [...state.path, box.id];
+			this._hoveredBox = this._selection = undefined; // the ids of the other graph mean other boxes
 			this._draw();
+			this._fit(FIT_ZOOM);
 			this._animateDrawing('opx-graph-open', place);
 			return;
 		}

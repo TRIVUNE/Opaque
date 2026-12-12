@@ -4,6 +4,7 @@
 
 import { posix } from '../../../../../base/common/path.js';
 import type { Box, Graph } from './graph.js';
+import type { ImportRef } from './imports.js';
 import type { ModulePaths } from './languages.js';
 import { addPorts } from './plan.js';
 
@@ -127,10 +128,11 @@ function fillGraph(node: FolderNode): void {
 }
 
 /**
- * Counts one import: the cord goes from the child of the lowest common folder that holds the imported file
+ * Counts one imported name: the cord goes from the child of the lowest common folder that holds the imported file
  * to the child that holds the importer. Two files in the same child are counted deeper, so they give no cord here.
+ * The cord stays type-only while every import it counts is.
  */
-function countImport(root: FolderNode, importedPath: string, importerPath: string): void {
+function countImport(root: FolderNode, importedPath: string, importerPath: string, name: string, typeOnly: boolean): void {
 	const imported = importedPath.split('/');
 	const importer = importerPath.split('/');
 	let common = 0;
@@ -146,11 +148,15 @@ function countImport(root: FolderNode, importedPath: string, importerPath: strin
 	if (from === undefined || to === undefined || from === to) {
 		return;
 	}
-	const existing = node.graph.cords.find(cord => cord.from === from && cord.to === to);
+	const existing = node.graph.cords.find(cord => cord.from === from && cord.to === to && cord.name === name);
 	if (existing) {
 		existing.count = (existing.count ?? 1) + 1;
+		if (!typeOnly) {
+			delete existing.typeOnly;
+		}
 	} else {
-		node.graph.cords.push({ from, to, name: '' });
+		const sender = node.graph.boxes.find(box => box.id === from)!;
+		node.graph.cords.push({ from, to, name, toPort: sender.label, ...(typeOnly ? { typeOnly: true as const } : {}) });
 	}
 }
 
@@ -164,12 +170,12 @@ function addAllPorts(node: FolderNode): void {
 
 /**
  * The graph of a workspace's root folder: one box per sub-folder and per file, folders first, each in name order.
- * A folder box opens into the graph of that folder. Each import that names another workspace file counts once as a cord
- * from the imported box to the importer's box, in the lowest folder that holds them both; several imports make one cord with a count.
+ * A folder box opens into the graph of that folder. Each name a file imports from another workspace file counts once as a cord
+ * from the imported box to the importer's box, in the lowest folder that holds them both; the same name from several files makes one cord with a count.
  * `rulesFor` gives a file's module rules; a file without rules draws no cords. `name` labels the root graph.
  * A file with a purpose gives its box that purpose, and a folder takes the purpose of its README file.
  */
-export function workspaceGraph(files: { path: string; imports: string[]; purpose?: string }[], rulesFor: (path: string) => ModulePaths | undefined, name: string): Graph {
+export function workspaceGraph(files: { path: string; imports: Pick<ImportRef, 'module' | 'names'>[]; purpose?: string }[], rulesFor: (path: string) => ModulePaths | undefined, name: string): Graph {
 	const paths = new Set(files.map(file => file.path));
 	const root = newFolderNode(name);
 	for (const file of files) {
@@ -196,12 +202,18 @@ export function workspaceGraph(files: { path: string; imports: string[]; purpose
 		if (!rules) {
 			continue;
 		}
-		// A file that imports the same file twice counts once.
-		const targets = new Set(file.imports.map(module => resolveImport(module, file.path, paths, rules)));
-		for (const target of targets) {
+		// A file that imports the same name from the same file twice counts once. Per target: each name, and whether it is type-only.
+		const targets = new Map<string, Map<string, boolean>>();
+		for (const { module, names } of file.imports) {
+			const target = resolveImport(module, file.path, paths, rules);
 			if (target !== undefined && target !== file.path) {
-				countImport(root, target, file.path);
+				const taken = targets.get(target) ?? new Map<string, boolean>();
+				names.forEach(imported => taken.set(imported.name, imported.typeOnly === true && (taken.get(imported.name) ?? true)));
+				targets.set(target, taken);
 			}
+		}
+		for (const [target, names] of targets) {
+			names.forEach((typeOnly, name) => countImport(root, target, file.path, name, typeOnly));
 		}
 	}
 	addAllPorts(root);

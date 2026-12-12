@@ -14,6 +14,10 @@ const PADDING = 12;
 const HEADER = 22;
 /** Height of the top and bottom bands that hold the port names, in pixels. */
 export const PORT_BAND = 14;
+/** How many ports one side of a box labels; a side with more draws small tabs, named on hover. */
+export const MAX_LABELLED_PORTS = 8;
+/** Width of one unlabelled port in pixels. */
+const TAB_WIDTH = 10;
 /** Height of every box in pixels. */
 const BOX_HEIGHT = 2 * PORT_BAND + HEADER;
 /** Space between the drawing edge and the boxes. */
@@ -63,7 +67,7 @@ export interface Layout {
 /** The width a box needs for its label and ports. */
 function boxWidth(box: Box): number {
 	const longest = (names: string[]) => Math.max(0, ...names.map(name => name.length));
-	const side = (names: string[]) => names.length * (longest(names) * CHAR_WIDTH + PADDING);
+	const side = (names: string[]) => names.length * (names.length > MAX_LABELLED_PORTS ? TAB_WIDTH : longest(names) * CHAR_WIDTH + PADDING);
 	return Math.max(MIN_WIDTH, box.label.length * CHAR_WIDTH + 2 * PADDING, side(box.inlets), side(box.outlets));
 }
 
@@ -181,7 +185,9 @@ function boxesInCycles(ids: number[], cords: Cord[]): Set<number> {
  */
 function layeringCords(ids: number[], cords: Cord[]): Cord[] {
 	const known = new Set(ids);
-	const kept = cords.filter(cord => cord.from !== cord.to && known.has(cord.from) && known.has(cord.to));
+	// Several names between two boxes are one dependency, so "imported most" counts boxes, not names.
+	const pairs = [...new Map(cords.map(cord => [routeKey(cord), cord])).values()];
+	const kept = pairs.filter(cord => cord.from !== cord.to && known.has(cord.from) && known.has(cord.to));
 	const outgoing = (id: number): number => kept.filter(cord => cord.from === id).length;
 	for (let cyclic = boxesInCycles(ids, kept); cyclic.size > 0; cyclic = boxesInCycles(ids, kept)) {
 		const [importedMost] = [...cyclic].sort((a, b) => outgoing(b) - outgoing(a) || a - b);
@@ -372,7 +378,8 @@ export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH
 			layerOf.set(box.id, (layers.get(box.id) ?? 0) - firstLayer);
 		}
 	}
-	const passingLayers = findLongCords(graph.cords, layerOf);
+	// A type-only cord is hidden until lit, so it takes no lane.
+	const passingLayers = findLongCords(graph.cords.filter(cord => !cord.typeOnly), layerOf);
 	const roomForLanes = (layer: number): number => passingLayers.filter(cord => passesRow(cord, layer)).length * (LANE_WIDTH + BOX_GAP);
 	const layerLines = rows.map((row, layer) => wrapRow(row, widthOf, maxRowWidth - roomForLanes(layer)));
 	const looseLines = wrapRow(loose, widthOf, maxRowWidth);

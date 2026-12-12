@@ -18,6 +18,12 @@ async function modulesOf(languageId: string, source: string): Promise<string[] |
 	return withTree(source, language, root => readImports(root, tableFor(languageId, language)).map(item => item.module));
 }
 
+/** The names each import of `source` brings in, as "name" or "name as local". */
+async function namesOf(languageId: string, source: string): Promise<string[][] | undefined> {
+	const language = await loadLanguage(wasmDirs, grammarFor(languageId));
+	return withTree(source, language, root => readImports(root, tableFor(languageId, language)).map(item => item.names.map(({ name, local }) => name === local ? name : `${name} as ${local}`)));
+}
+
 suite('Opaque - Graph imports', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
@@ -56,10 +62,44 @@ suite('Opaque - Graph imports', () => {
 		assert.deepStrictEqual(await modulesOf('csharp', source), ['System', 'App.Models']);
 	});
 
+	test('reads the names each import brings in, or the last segment of its module when it names none', async () => {
+		assert.deepStrictEqual({
+			typescript: await namesOf('typescript', `import d, { a, b as c } from './m';\nimport * as ns from './n';\nimport './side.js';\nexport { e as f } from './e';\nexport * from '../all';`),
+			python: await namesOf('python', 'import os, pkg.mod as m\nfrom .sibling import x, y as z\nfrom ..up import *'),
+			rust: await namesOf('rust', 'use crate::graph::layout;\nuse std::io::{self, Write, fmt::Debug as D};\nuse a::b as c;\nuse x::*;\nuse p::{q::{r, s}};'),
+			java: await namesOf('java', 'import java.util.List;\nimport static a.B.max;'),
+			go: await namesOf('go', 'import (\n\t"fmt"\n\tm "example.com/m/pkg"\n\t_ "example.com/driver"\n)'),
+			c: await namesOf('c', '#include <stdio.h>\n#include "util/a.h"'),
+		}, {
+			typescript: [['d', 'a', 'b as c'], ['ns'], ['side'], ['e as f'], ['all']],
+			python: [['os'], ['mod as m'], ['x', 'y as z'], ['up']],
+			rust: [['layout'], ['io', 'Write', 'Debug as D'], ['b as c'], ['x'], ['r', 's']],
+			java: [['List'], ['max']],
+			go: [['fmt'], ['pkg as m'], ['driver']],
+			c: [['stdio'], ['a']],
+		});
+	});
+
+	test('marks the names used outside their imports only as types', async () => {
+		const typeOnlyOf = async (languageId: string, source: string) => {
+			const language = await loadLanguage(wasmDirs, grammarFor(languageId));
+			return withTree(source, language, root => readImports(root, tableFor(languageId, language)).flatMap(item => item.names).filter(name => name.typeOnly).map(name => name.local));
+		};
+		assert.deepStrictEqual({
+			typescript: await typeOnlyOf('typescript', `import { T, V, Both, Unused, Shorthand } from './m';\nimport * as ns from './n';\nexport { R } from './r';\nexport function f(a: T, b: Both, c: ns.Inner): T { return { Shorthand, v: V(a.Unused), w: new Both() }; }`),
+			rust: await typeOnlyOf('rust', 'use a::{T, V, S};\nfn f(t: T) { V::new(); S { x: 1 }; }'),
+			java: await typeOnlyOf('java', 'import a.T;\nimport a.V;\nclass C { void f(T t) { new V<T>(); } }'),
+		}, {
+			typescript: ['T'],
+			rust: ['T'],
+			java: ['T'],
+		});
+	});
+
 	test('an import spans its whole statement', async () => {
 		const source = `import { a } from './a';`;
 		const language = await loadLanguage(wasmDirs, grammarFor('typescript'));
 		const imports = withTree(source, language, root => readImports(root, tableFor('typescript', language)));
-		assert.deepStrictEqual(imports, [{ module: './a', start: 0, end: source.length }]);
+		assert.deepStrictEqual(imports, [{ module: './a', start: 0, end: source.length, names: [{ name: 'a', local: 'a' }] }]);
 	});
 });

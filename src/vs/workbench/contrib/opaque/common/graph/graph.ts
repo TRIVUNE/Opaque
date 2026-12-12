@@ -35,7 +35,9 @@ export interface Cord {
 	from: number;
 	to: number;
 	name: string;
+	toPort?: string;     // the inlet the cord enters, when it is not named like the cord (a repository cord enters at the sender's label)
 	count?: number;      // set only when the cord stands for several imports (more than 1)
+	typeOnly?: true;     // set when everything the cord stands for is used only as a type: it is drawn only when lit
 }
 
 /** The graph of one function: its boxes and the cords between them. */

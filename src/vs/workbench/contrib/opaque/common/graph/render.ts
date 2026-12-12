@@ -3,12 +3,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { Graph } from './graph.js';
-import { inletPoint, outletPoint, PORT_BAND, type Layout } from './layout.js';
+import { inletPoint, MAX_LABELLED_PORTS, outletPoint, PORT_BAND, type Layout } from './layout.js';
 
 /** Smallest vertical distance between a cord's end and its control point. */
 const CURVE_MIN = 40;
 /** Radius of an inlet or outlet circle. */
 const PORT_RADIUS = 5;
+/** Radius of an unlabelled port, small enough to stay apart from its neighbours. */
+const TAB_RADIUS = 4;
 /** Distance from a box edge to the text inside it. */
 const TEXT_INSET = 6;
 /** Distance from the box's top edge to the label's baseline. */
@@ -97,6 +99,17 @@ function routedPath(start: Point, waypoints: Point[], end: Point): string {
 	return d;
 }
 
+/** One port: its circle and label, or, on a side with too many ports for labels, a smaller circle named on hover. */
+function portNodes(attributes: Record<string, string>, name: string, count: number, baseline: number): SvgNode[] {
+	if (count > MAX_LABELLED_PORTS) {
+		return [{ tag: 'circle', attributes: { ...attributes, r: String(TAB_RADIUS) }, children: [{ tag: 'title', attributes: {}, text: name }] }];
+	}
+	return [
+		{ tag: 'circle', attributes },
+		{ tag: 'text', attributes: { class: 'port', x: attributes.cx, y: String(baseline), 'text-anchor': 'middle' }, text: name },
+	];
+}
+
 /**
  * The cords and boxes of one graph. `inner` is true for a graph drawn inside a group box: its boxes get the class `inner`
  * and nothing carries a `data-*` attribute, so the pane cannot find or select them.
@@ -114,18 +127,22 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[]
 			continue;
 		}
 		const start = outletPoint(from, Math.max(0, sender.outlets.indexOf(cord.name)), sender.outlets.length);
-		const end = inletPoint(to, Math.max(0, receiver.inlets.indexOf(cord.name)), receiver.inlets.length);
+		// A cord with no inlet of its own (a call into parameters, an import into a class) lands at the top centre.
+		const inlet = receiver.inlets.indexOf(cord.toPort ?? cord.name);
+		const end = inlet < 0 ? inletPoint(to, 0, 1) : inletPoint(to, inlet, receiver.inlets.length);
 		const waypoints = layout.routes.get(`${cord.from}>${cord.to}`) ?? [];
 		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name });
 		const d = waypoints.length > 0 ? routedPath(start, waypoints, end) : directPath(start, end);
+		// The stylesheet hides a type-only cord, its hit area and its count until the pane lights them.
+		const hidden = cord.typeOnly ? ' type-only' : '';
 		// A wide transparent copy under the cord makes it easy to click.
-		children.push({ tag: 'path', attributes: { class: 'cord-hit', ...cordData, d } });
+		children.push({ tag: 'path', attributes: { class: `cord-hit${hidden}`, ...cordData, d } });
 		// A cord that does not end below its start runs up: it is a cycle's returning cord.
-		children.push({ tag: 'path', attributes: { class: end.y <= start.y ? 'cord up' : 'cord', ...cordData, d } });
+		children.push({ tag: 'path', attributes: { class: `${end.y <= start.y ? 'cord up' : 'cord'}${hidden}`, ...cordData, d } });
 		if (cord.count !== undefined && cord.count > 1) {
 			// The label sits beside the cord: at its first lane, or right of the middle between its two ends.
 			const anchor = waypoints[0] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-			children.push({ tag: 'text', attributes: { class: 'cord-count', x: String(anchor.x + COUNT_OFFSET), y: String(anchor.y), 'text-anchor': 'start' }, text: String(cord.count) });
+			children.push({ tag: 'text', attributes: { class: `cord-count${hidden}`, ...(hidden ? cordData : {}), x: String(anchor.x + COUNT_OFFSET), y: String(anchor.y), 'text-anchor': 'start' }, text: String(cord.count) });
 		}
 	}
 
@@ -151,13 +168,13 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[]
 		for (const [index, name] of box.inlets.entries()) {
 			const point = inletPoint(place, index, box.inlets.length);
 			// The first inlet is the hot one: it starts the box's work when a value arrives (coloured apart, as in a patcher).
-			parts.push({ tag: 'circle', attributes: { class: index === 0 ? 'inlet hot' : 'inlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'in' }) } });
-			parts.push({ tag: 'text', attributes: { class: 'port', x: String(point.x), y: String(place.y + INLET_BASELINE), 'text-anchor': 'middle' }, text: name });
+			const attributes = { class: index === 0 ? 'inlet hot' : 'inlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'in' }) };
+			parts.push(...portNodes(attributes, name, box.inlets.length, place.y + INLET_BASELINE));
 		}
 		for (const [index, name] of box.outlets.entries()) {
 			const point = outletPoint(place, index, box.outlets.length);
-			parts.push({ tag: 'circle', attributes: { class: 'outlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'out' }) } });
-			parts.push({ tag: 'text', attributes: { class: 'port', x: String(point.x), y: String(place.y + place.height - OUTLET_BASELINE), 'text-anchor': 'middle' }, text: name });
+			const attributes = { class: 'outlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'out' }) };
+			parts.push(...portNodes(attributes, name, box.outlets.length, place.y + place.height - OUTLET_BASELINE));
 		}
 		// A statement whose value has no name yet gets an empty outlet: dragging a cord from it names the value (D24).
 		const hasUnnamedValue = box.id > 0 && !box.kind && !box.leaves && !box.noValue && box.outlets.length === 0;

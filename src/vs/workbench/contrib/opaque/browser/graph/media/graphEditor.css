@@ -165,6 +165,22 @@
 	stroke: var(--opx-patch-cord);
 	stroke-width: 1.5;
 	cursor: pointer;
+	/* Faint until lit, so many cords stay readable. */
+	opacity: 0.3;
+}
+
+.opaque-graph-editor .cord.lit,
+.opaque-graph-editor .cord.selected,
+.opaque-graph-editor .cord-hit:hover + .cord,
+.opaque-graph-editor g.box:hover .group .cord {
+	opacity: 1;
+}
+
+/* A type-only cord is not drawn, nor clickable, until its box is hovered or selected. */
+.opaque-graph-editor .cord.type-only:not(.lit, .selected),
+.opaque-graph-editor .cord-hit.type-only:not(.lit),
+.opaque-graph-editor .cord-count.type-only:not(.lit) {
+	display: none;
 }
 
 .opaque-graph-editor .cord.up {

@@ -63,8 +63,8 @@ function curriedOuter(fn: TreeSitter.Node, table: LanguageTable): TreeSitter.Nod
 	return parent && isFunction(parent, table) && curriedInner(parent, table)?.id === fn.id ? parent : undefined;
 }
 
-/** Builds the graph of one function: box 0 holds its parameters and captured variables, then its statements. */
-function buildFunctionGraph(fn: TreeSitter.Node, table: LanguageTable, captured: string[]): Graph {
+/** A function's inputs in order (a receiver first, then its parameters), where they are written, and its statements. */
+export function readSignature(fn: TreeSitter.Node, table: LanguageTable) {
 	const body = functionBody(fn, table);
 	const parameterList = findParameterList(fn, body, table);
 	const parameter = parameterList ? undefined : fn.childForFieldName('parameter');
@@ -87,6 +87,12 @@ function buildFunctionGraph(fn: TreeSitter.Node, table: LanguageTable, captured:
 	const outlets = receiver && receiver.id !== parameterList?.id && table.parameterLists.includes(receiver.type)
 		? collectParameterNames(receiver, table).concat(parameters)
 		: parameters.slice();
+	return { inputs: outlets, statements, parameterList, parameter };
+}
+
+/** Builds the graph of one function: box 0 holds its parameters and captured variables, then its statements. */
+function buildFunctionGraph(fn: TreeSitter.Node, table: LanguageTable, captured: string[]): Graph {
+	const { inputs: outlets, statements, parameterList, parameter } = readSignature(fn, table);
 	captured.forEach(name => pushUnique(outlets, name));
 
 	const boxes: Box[] = [{

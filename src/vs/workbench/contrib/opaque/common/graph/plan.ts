@@ -167,7 +167,7 @@ export function addCord(cords: Cord[], cord: Cord): void {
 export function addPorts(boxes: Box[], cords: Cord[]): void {
 	for (const box of boxes) {
 		const outlets = new Set(cords.filter(cord => cord.from === box.id).map(cord => cord.name));
-		const inlets = new Set(cords.filter(cord => cord.to === box.id).map(cord => cord.name));
+		const inlets = new Set(cords.filter(cord => cord.to === box.id).map(cord => cord.toPort ?? cord.name));
 		box.outlets = [...outlets];
 		box.inlets = [...inlets];
 	}

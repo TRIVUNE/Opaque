@@ -51,7 +51,30 @@ suite('Opaque - Graph file', () => {
 
 	test('Go: functions and a call cord, with an import', async () => {
 		const source = `package main\nimport "fmt"\nfunc a() { b() }\nfunc b() { fmt.Println() }`;
-		assert.deepStrictEqual(await fileOf('go', source), { boxes: ['function a', 'function b', 'import fmt'], cords: ['a>b'] });
+		assert.deepStrictEqual(await fileOf('go', source), { boxes: ['function a', 'function b', 'import fmt'], cords: ['a>b', 'fmt>b'] });
+	});
+
+	test('a function has its parameters as inlets and its calls as outlets, an import box its local names with a cord to each user', async () => {
+		const source = `import { add as plus, sub } from './math';\nfunction run(a: number, b: number) { help(); help(); run(a, b); return plus(a, b); }\nfunction help() { }\nclass C { m(x: number) { return plus(x, 1); } }`;
+		const language = await loadLanguage(wasmDirs, grammarFor('typescript'));
+		const graph = withTree(source, language, root => fileGraph(root, tableFor('typescript', language), 'file'))!;
+		assert.deepStrictEqual({
+			ports: graph.boxes.map(box => [box.label, box.inlets, box.outlets]),
+			cords: graph.cords.map(cord => [cord.from, cord.to, cord.name]),
+		}, {
+			ports: [['run', ['a', 'b'], ['help', 'run']], ['help', [], []], ['C', [], []], ['./math', [], ['plus', 'sub']]],
+			cords: [[1, 2, 'help'], [1, 1, 'run'], [4, 1, 'plus'], [4, 3, 'plus']],
+		});
+	});
+
+	test('marks the cord of an import used only as a type, and keeps its ports', async () => {
+		const source = `import { T, v } from './m';\nfunction f(a: T) { v(); }`;
+		const language = await loadLanguage(wasmDirs, grammarFor('typescript'));
+		const graph = withTree(source, language, root => fileGraph(root, tableFor('typescript', language), 'file'))!;
+		assert.deepStrictEqual({ cords: graph.cords, outlets: graph.boxes[1].outlets }, {
+			cords: [{ from: 2, to: 1, name: 'T', typeOnly: true }, { from: 2, to: 1, name: 'v' }],
+			outlets: ['T', 'v'],
+		});
 	});
 
 	test('a file with no functions has only import boxes, an empty file has no boxes', async () => {

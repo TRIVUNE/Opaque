@@ -103,6 +103,56 @@ suite('Opaque - Graph render', () => {
 		}, { throughLane: true, count: [String(lane.x + 8), String(lane.y)] });
 	});
 
+	test('labels up to 8 ports on a side, and draws more as small tabs named on hover in a wider box', () => {
+		const names = Array.from({ length: 9 }, (_, index) => `p${index}`);
+		const shown = (count: number) => {
+			const graph: Graph = { name: 'f', boxes: [{ id: 0, label: 'in', start: 0, end: 0, inlets: [], outlets: names.slice(0, count) }], cords: [] };
+			const layout = layoutGraph(graph);
+			const svg = renderGraph(graph, layout);
+			return {
+				width: layout.places.get(0)?.width,
+				ports: svg.match(/data-side="out"/g)?.length,
+				labels: svg.match(/class="port"/g)?.length ?? 0,
+				titles: [...svg.matchAll(/<title>(p\d)<\/title>/g)].length,
+			};
+		};
+		assert.deepStrictEqual([shown(8), shown(9)], [
+			{ width: 208, ports: 8, labels: 8, titles: 0 },
+			{ width: 90, ports: 9, labels: 0, titles: 9 },
+		]);
+	});
+
+	test('draws a cord into its toPort inlet, and into the top centre when no inlet matches', () => {
+		const graph: Graph = {
+			name: 'f',
+			boxes: [
+				{ id: 1, label: 'math.ts', start: 0, end: 0, inlets: [], outlets: ['add'] },
+				{ id: 2, label: 'main.ts', start: 0, end: 0, inlets: ['other.ts', 'math.ts'], outlets: [] },
+			],
+			cords: [{ from: 1, to: 2, name: 'add', toPort: 'math.ts' }, { from: 1, to: 2, name: 'missing' }],
+		};
+		const layout = layoutGraph(graph);
+		const place = layout.places.get(2)!;
+		const ends = [...renderGraph(graph, layout).matchAll(/class="cord" [^>]* d="[^"]* (\S+) (\S+)"/g)].map(match => [Number(match[1]), Number(match[2])]);
+		assert.deepStrictEqual(ends, [[place.x + place.width * 3 / 4, place.y], [place.x + place.width / 2, place.y]]);
+	});
+
+	test('marks a type-only cord, its hit area and its count to hide, and gives it no lane', () => {
+		const fileBox = (id: number, label: string) => ({ id, label, file: label, start: 0, end: 0, inlets: [], outlets: [] });
+		const chain: Graph = {
+			name: 'chain',
+			boxes: [fileBox(1, 'a'), fileBox(2, 'b'), fileBox(3, 'c')],
+			cords: [{ from: 1, to: 2, name: '' }, { from: 2, to: 3, name: '' }, { from: 1, to: 3, name: '', count: 2, typeOnly: true }],
+		};
+		const layout = layoutGraph(chain);
+		const svg = renderGraph(chain, layout);
+		assert.deepStrictEqual({
+			lanes: layout.routes.size,
+			marked: [...svg.matchAll(/class="(cord[^"]*type-only)" data-from="1" data-to="3"/g)].map(match => match[1]),
+			boxOrder: [1, 2, 3].map(id => layout.places.get(id)!.y),
+		}, { lanes: 0, marked: ['cord-hit type-only', 'cord type-only', 'cord-count type-only'], boxOrder: [20, 130, 240] });
+	});
+
 	test('writes every element, attribute and text in a fixed order', () => {
 		const controlBox: Graph = {
 			name: 'f',

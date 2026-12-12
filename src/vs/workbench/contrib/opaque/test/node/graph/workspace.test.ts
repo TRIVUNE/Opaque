@@ -6,7 +6,7 @@ import assert from 'assert';
 import * as path from '../../../../../../base/common/path.js';
 import type { Graph } from '../../../common/graph/graph.js';
 import { languages, type ModulePaths } from '../../../common/graph/languages.js';
-import { readImports } from '../../../common/graph/imports.js';
+import { readImports, type ImportRef } from '../../../common/graph/imports.js';
 import { layoutGraph } from '../../../common/graph/layout.js';
 import { renderGraph } from '../../../common/graph/render.js';
 import { resolveImport, workspaceGraph } from '../../../common/graph/workspace.js';
@@ -17,12 +17,17 @@ const vsCodeWasmDir = path.join(process.cwd(), 'node_modules/@vscode/tree-sitter
 const grammarsDir = path.join(process.cwd(), 'extensions/opaque-graph/grammars');
 const wasmDirs = [vsCodeWasmDir, grammarsDir];
 
-/** The module texts of the imports in `source`, read with the table of `languageId`. */
-async function importsOf(languageId: string, source: string): Promise<string[]> {
+/** The imports in `source`, read with the table of `languageId`. */
+async function importsOf(languageId: string, source: string): Promise<ImportRef[]> {
 	const language = await loadLanguage(wasmDirs, grammarFor(languageId));
-	const modules = withTree(source, language, root => readImports(root, tableFor(languageId, language)).map(item => item.module));
-	assert.ok(modules);
-	return modules;
+	const imports = withTree(source, language, root => readImports(root, tableFor(languageId, language)));
+	assert.ok(imports);
+	return imports;
+}
+
+/** An import of one name, without its place in the source. */
+function imported(module: string, name: string): Pick<ImportRef, 'module' | 'names'> {
+	return { module, names: [{ name, local: name }] };
 }
 
 /** The module rules of a language, which the sample languages all have. */
@@ -35,7 +40,7 @@ function rulesOf(languageId: string): ModulePaths {
 /** A graph as the snapshot shows it: each box's id, label, file, kind, ports and inner graphs, then the cords. */
 interface GraphShape {
 	boxes: { id: number; label: string; file: string | null; kind: string | null; purpose: string | null; inlets: string[]; outlets: string[]; inner: GraphShape[] | null }[];
-	cords: { from: number; to: number; name: string; count?: number }[];
+	cords: { from: number; to: number; name: string; toPort?: string; count?: number }[];
 }
 
 function shapeOf(graph: Graph): GraphShape {
@@ -104,18 +109,18 @@ suite('Opaque - Graph workspace', () => {
 				inner: [{
 					boxes: [
 						{
-							id: 1, label: 'util', file: null, kind: 'folder', purpose: null, inlets: [], outlets: [''],
+							id: 1, label: 'util', file: null, kind: 'folder', purpose: null, inlets: [], outlets: ['add', 'show'],
 							inner: [{
 								boxes: [
-									{ id: 1, label: 'format.ts', file: 'src/util/format.ts', kind: null, purpose: null, inlets: [''], outlets: [], inner: null },
-									{ id: 2, label: 'math.ts', file: 'src/util/math.ts', kind: null, purpose: null, inlets: [], outlets: [''], inner: null },
+									{ id: 1, label: 'format.ts', file: 'src/util/format.ts', kind: null, purpose: null, inlets: ['math.ts'], outlets: [], inner: null },
+									{ id: 2, label: 'math.ts', file: 'src/util/math.ts', kind: null, purpose: null, inlets: [], outlets: ['add'], inner: null },
 								],
-								cords: [{ from: 2, to: 1, name: '' }],
+								cords: [{ from: 2, to: 1, name: 'add', toPort: 'math.ts' }],
 							}],
 						},
-						{ id: 2, label: 'main.ts', file: 'src/main.ts', kind: null, purpose: null, inlets: [''], outlets: [], inner: null },
+						{ id: 2, label: 'main.ts', file: 'src/main.ts', kind: null, purpose: null, inlets: ['util'], outlets: [], inner: null },
 					],
-					cords: [{ from: 1, to: 2, name: '', count: 2 }],
+					cords: [{ from: 1, to: 2, name: 'add', toPort: 'util' }, { from: 1, to: 2, name: 'show', toPort: 'util' }],
 				}],
 			}],
 			cords: [],
@@ -134,21 +139,41 @@ suite('Opaque - Graph workspace', () => {
 				id: 1, label: 'app', file: null, kind: 'folder', purpose: null, inlets: [], outlets: [],
 				inner: [{
 					boxes: [
-						{ id: 1, label: 'db.py', file: 'app/db.py', kind: null, purpose: null, inlets: [], outlets: [''], inner: null },
-						{ id: 2, label: 'main.py', file: 'app/main.py', kind: null, purpose: null, inlets: [''], outlets: [], inner: null },
-						{ id: 3, label: 'models.py', file: 'app/models.py', kind: null, purpose: null, inlets: [''], outlets: [''], inner: null },
+						{ id: 1, label: 'db.py', file: 'app/db.py', kind: null, purpose: null, inlets: [], outlets: ['db', 'connect'], inner: null },
+						{ id: 2, label: 'main.py', file: 'app/main.py', kind: null, purpose: null, inlets: ['models.py', 'db.py'], outlets: [], inner: null },
+						{ id: 3, label: 'models.py', file: 'app/models.py', kind: null, purpose: null, inlets: ['db.py'], outlets: ['User'], inner: null },
 					],
-					cords: [{ from: 3, to: 2, name: '' }, { from: 1, to: 2, name: '' }, { from: 1, to: 3, name: '' }],
+					cords: [{ from: 3, to: 2, name: 'User', toPort: 'models.py' }, { from: 1, to: 2, name: 'db', toPort: 'db.py' }, { from: 1, to: 3, name: 'connect', toPort: 'db.py' }],
 				}],
 			}],
 			cords: [],
 		});
 	});
 
-	test('nests folders and counts the imports between two boxes as one cord at their lowest common folder', () => {
+	test('draws one cord per imported name, and the same name twice from one file once', () => {
 		const files = [
-			{ path: 'a/x.ts', imports: ['../c/z', './b/y'] },
-			{ path: 'a/b/y.ts', imports: ['../../c/z'] },
+			{ path: 'main.ts', imports: [imported('./math', 'add'), imported('./math', 'add'), imported('./math', 'sub')] },
+			{ path: 'math.ts', imports: [] },
+		];
+		const graph = workspaceGraph(files, () => rulesOf('typescript'), 'workspace');
+		assert.deepStrictEqual(graph.cords, [{ from: 2, to: 1, name: 'add', toPort: 'math.ts' }, { from: 2, to: 1, name: 'sub', toPort: 'math.ts' }]);
+	});
+
+	test('keeps a merged cord type-only only when every import it stands for is', () => {
+		const typed = (module: string, ...names: string[]) => ({ module, names: names.map(name => ({ name, local: name, typeOnly: true as const })) });
+		const files = [
+			{ path: 'a/x.ts', imports: [typed('../c/z', 'T', 'U')] },
+			{ path: 'a/y.ts', imports: [typed('../c/z', 'T'), imported('../c/z', 'U')] },
+			{ path: 'c/z.ts', imports: [] },
+		];
+		const graph = workspaceGraph(files, () => rulesOf('typescript'), 'workspace');
+		assert.deepStrictEqual(graph.cords, [{ from: 2, to: 1, name: 'T', toPort: 'c', typeOnly: true, count: 2 }, { from: 2, to: 1, name: 'U', toPort: 'c', count: 2 }]);
+	});
+
+	test('nests folders and counts one name imported by several files as one cord at their lowest common folder', () => {
+		const files = [
+			{ path: 'a/x.ts', imports: [imported('../c/z', 'z'), imported('./b/y', 'y')] },
+			{ path: 'a/b/y.ts', imports: [imported('../../c/z', 'z')] },
 			{ path: 'c/z.ts', imports: [] },
 		];
 		const graph = workspaceGraph(files, () => rulesOf('typescript'), 'workspace');
@@ -160,9 +185,9 @@ suite('Opaque - Graph workspace', () => {
 			insideACords: folderA?.cords,
 		}, {
 			root: [[1, 'a', 'folder'], [2, 'c', 'folder']],
-			rootCords: [{ from: 2, to: 1, name: '', count: 2 }],
+			rootCords: [{ from: 2, to: 1, name: 'z', toPort: 'c', count: 2 }],
 			insideA: [[1, 'b', 'folder'], [2, 'x.ts', null]],
-			insideACords: [{ from: 1, to: 2, name: '' }],
+			insideACords: [{ from: 1, to: 2, name: 'y', toPort: 'b' }],
 		});
 	});
 
