@@ -1,4 +1,4 @@
-/*---------------------------------------------------------------------------------------------
+﻿/*---------------------------------------------------------------------------------------------
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
@@ -264,7 +264,7 @@ export class GraphEditor extends EditorPane {
 		const graph = this._graph = append(root, $('.graph'));
 
 		this._register(addDisposableListener(title, EventType.CLICK, event => {
-			const crumb = event.target instanceof Element ? event.target.closest('[data-depth]') : null;
+			const crumb = event.target instanceof Element ? event.target.closest('[data-depth], [data-folder], [data-file]') : null;
 			if (!crumb) {
 				return;
 			}
@@ -356,8 +356,8 @@ export class GraphEditor extends EditorPane {
 		return drawing && isSVGElement(drawing) ? drawing : undefined;
 	}
 
-	/** Zooms so the whole drawing shows in the visible area (never above 100 %), and scrolls to its top-left. */
-	private _fit(): void {
+	/** Zooms so the whole drawing shows in the visible area (never above 100 %, nor below `minZoom`), and scrolls to its top-left. */
+	private _fit(minZoom = 0): void {
 		const root = this._root;
 		const graph = this._graph;
 		const size = this._drawingSize;
@@ -365,7 +365,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const graphTop = graph.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
-		this._zoomTo(Math.min(1, root.clientWidth / size.width, (root.clientHeight - graphTop) / size.height));
+		this._zoomTo(Math.max(minZoom, Math.min(1, root.clientWidth / size.width, (root.clientHeight - graphTop) / size.height)));
 		root.scrollLeft = 0;
 		root.scrollTop = 0;
 	}
@@ -533,7 +533,7 @@ export class GraphEditor extends EditorPane {
 			this._state = { top: graph, version: this._version(), path: folderBoxIds(graph, this._pendingFolder ?? '') };
 			this._pendingFolder = undefined;
 			this._draw();
-			this._fit();
+			this._fit(FIT_ZOOM);
 		} catch (error) {
 			if (!isCancellationError(error) && read === this._reads && this.input === input) {
 				this._state = undefined;
@@ -589,8 +589,8 @@ export class GraphEditor extends EditorPane {
 		this._state = { top: graph, version, path: this._state?.path ?? [] };
 		this._keepNewBoxPlace(model);
 		this._draw();
-		if (isFirstDraw && input.level === 'file') {
-			this._fit(); // the first view of a file graph shows every box
+		if (isFirstDraw) {
+			this._fit(FIT_ZOOM); // the first view shows every box, unless that makes the labels too small to read
 		}
 	}
 
@@ -698,6 +698,10 @@ export class GraphEditor extends EditorPane {
 				crumbs.push(' \u203a ');
 			}
 			crumbs.push(depth < shown.names.length - 1 ? $('span.crumb', { 'data-depth': String(depth) }, name) : name);
+		}
+		// An empty graph keeps its breadcrumb, so the levels above stay one click away.
+		if (shown.graph.boxes.length === 0) {
+			crumbs.push(' — ', localize('opaqueGraph.emptyGraph', "nothing to draw"));
 		}
 		reset(this._title, ...crumbs);
 		if (this._newBox.value) {
@@ -858,7 +862,8 @@ export class GraphEditor extends EditorPane {
 			return { ...cached };
 		}
 		const all = this._readAllPositions();
-		const positions = all[graphKey] ?? {};
+		// Keys saved before levels existed have no 'level::' prefix.
+		const positions = all[graphKey] ?? all[graphKey.slice(graphKey.indexOf('::') + 2)] ?? {};
 		this._positionsByGraph.set(graphKey, { ...positions });
 		return { ...positions };
 	}

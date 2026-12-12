@@ -11,7 +11,7 @@ import { graphName } from './reader/names.js';
 import { forEachNode, isFunction, namedChildren } from './reader/tree.js';
 
 /** Node types of a holder of functions (a class, an impl, a namespace...), matched on their type name so every grammar is read the same way. */
-const HOLDER_TYPES = /class|struct|interface|trait|impl|module|namespace|object|enum/;
+const HOLDER_TYPES = /class|struct|interface|trait|impl|mod|namespace|object|enum|record|instance|protocol|extension/;
 
 /** Level 2: the file's functions as boxes, call cords between them, its imports as boxes after them. */
 export function fileGraph(root: TreeSitter.Node, table: LanguageTable, name: string): Graph {
