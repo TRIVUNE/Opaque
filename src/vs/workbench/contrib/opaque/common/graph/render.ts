@@ -90,7 +90,13 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[]
 		const d = `M ${start.x} ${start.y} C ${start.x} ${start.y + bend} ${end.x} ${end.y - bend} ${end.x} ${end.y}`;
 		// A wide transparent copy under the cord makes it easy to click.
 		children.push({ tag: 'path', attributes: { class: 'cord-hit', ...cordData, d } });
-		children.push({ tag: 'path', attributes: { class: 'cord', ...cordData, d } });
+		// A cord that does not end below its start runs up: it is a cycle's returning cord.
+		children.push({ tag: 'path', attributes: { class: end.y <= start.y ? 'cord up' : 'cord', ...cordData, d } });
+		if (cord.count !== undefined && cord.count > 1) {
+			// The middle of the curve is the middle between its two ends.
+			const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+			children.push({ tag: 'text', attributes: { class: 'cord-count', x: String(middle.x), y: String(middle.y), 'text-anchor': 'middle' }, text: String(cord.count) });
+		}
 	}
 
 	for (const box of graph.boxes) {

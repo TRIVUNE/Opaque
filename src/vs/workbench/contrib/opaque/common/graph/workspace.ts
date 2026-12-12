@@ -3,21 +3,15 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { posix } from '../../../../../base/common/path.js';
-import type { Box, Cord, Graph } from './graph.js';
+import type { Box, Graph } from './graph.js';
 import type { ModulePaths } from './languages.js';
-import { addCord, addPorts } from './plan.js';
+import { addPorts } from './plan.js';
 
 /** How many last parts of a module are dropped at most when the whole module names no file (Rust's crate::graph::layout). */
 const MAX_DROPPED_PARTS = 2;
 
 /** The base names of a folder's README file, whose purpose becomes the folder box's purpose. */
 export const README_NAME = /^readme(\.|$)/i;
-
-/** Where a workspace file sits: its folder, and its box id inside that folder's graph. */
-interface Placement {
-	folder: string;
-	id: number;
-}
 
 /**
  * The workspace file an import names, or undefined when it names none (a package, a system header).
@@ -78,8 +72,11 @@ function firstFile(bases: string[], files: ReadonlySet<string>, rules: ModulePat
 		if (path === '..' || path.startsWith('../')) {
 			continue;
 		}
+		// TypeScript writes the compiled ending: './a.js' names the file 'a.ts'.
+		const withoutScriptEnding = path.replace(/\.(?:mjs|cjs|jsx?)$/, '');
 		const candidates = [
 			...rules.endings.map(ending => path + ending),
+			...(withoutScriptEnding === path ? [] : rules.endings.map(ending => withoutScriptEnding + ending)),
 			...rules.indexNames.flatMap(index => rules.endings.map(ending => posix.join(path, index + ending))),
 		];
 		const found = candidates.find(candidate => files.has(candidate));
@@ -90,79 +87,123 @@ function firstFile(bases: string[], files: ReadonlySet<string>, rules: ModulePat
 	return undefined;
 }
 
+/** One workspace folder while its graph is built: what it holds, the box ids they get and the graph made from them. */
+interface FolderNode {
+	folders: Map<string, FolderNode>;
+	files: { name: string; path: string; purpose?: string }[];
+	readmePurpose?: string;
+	ids: Map<string, number>;
+	graph: Graph;
+}
+
+/** An empty folder node whose graph is named `name`. */
+function newFolderNode(name: string): FolderNode {
+	return { folders: new Map(), files: [], ids: new Map(), graph: { name, boxes: [], cords: [] } };
+}
+
+/** Fills the node's graph: one box per sub-folder (opening into its own graph), then one per file, each in name order. */
+function fillGraph(node: FolderNode): void {
+	const folderNames = [...node.folders.keys()].sort((a, b) => a.localeCompare(b));
+	for (const name of folderNames) {
+		const child = node.folders.get(name)!;
+		fillGraph(child);
+		const id = node.graph.boxes.length + 1;
+		const box: Box = { id, label: name, start: 0, end: 0, inlets: [], outlets: [], kind: 'folder', branches: [{ name: '', graph: child.graph }] };
+		if (child.readmePurpose !== undefined) {
+			box.purpose = child.readmePurpose;
+		}
+		node.graph.boxes.push(box);
+		node.ids.set(name, id);
+	}
+	for (const file of [...node.files].sort((a, b) => a.name.localeCompare(b.name))) {
+		const id = node.graph.boxes.length + 1;
+		const box: Box = { id, label: file.name, file: file.path, start: 0, end: 0, inlets: [], outlets: [] };
+		if (file.purpose !== undefined) {
+			box.purpose = file.purpose;
+		}
+		node.graph.boxes.push(box);
+		node.ids.set(file.name, id);
+	}
+}
+
 /**
- * The graph of a workspace: each folder with files is a group box, each file a box inside it, and each import that names
- * another workspace file a cord from that file to the importer. A cord between files of two folders joins their folder boxes.
- * `rulesFor` gives a file's module rules; a file without rules draws no cords. `name` labels the files at the root.
+ * Counts one import: the cord goes from the child of the lowest common folder that holds the imported file
+ * to the child that holds the importer. Two files in the same child are counted deeper, so they give no cord here.
+ */
+function countImport(root: FolderNode, importedPath: string, importerPath: string): void {
+	const imported = importedPath.split('/');
+	const importer = importerPath.split('/');
+	let common = 0;
+	while (common < imported.length - 1 && common < importer.length - 1 && imported[common] === importer[common]) {
+		common++;
+	}
+	let node = root;
+	for (const folder of imported.slice(0, common)) {
+		node = node.folders.get(folder)!;
+	}
+	const from = node.ids.get(imported[common]);
+	const to = node.ids.get(importer[common]);
+	if (from === undefined || to === undefined || from === to) {
+		return;
+	}
+	const existing = node.graph.cords.find(cord => cord.from === from && cord.to === to);
+	if (existing) {
+		existing.count = (existing.count ?? 1) + 1;
+	} else {
+		node.graph.cords.push({ from, to, name: '' });
+	}
+}
+
+/** Gives every box of the node's graph, and of the graphs inside it, its port names. */
+function addAllPorts(node: FolderNode): void {
+	addPorts(node.graph.boxes, node.graph.cords);
+	for (const child of node.folders.values()) {
+		addAllPorts(child);
+	}
+}
+
+/**
+ * The graph of a workspace's root folder: one box per sub-folder and per file, folders first, each in name order.
+ * A folder box opens into the graph of that folder. Each import that names another workspace file counts once as a cord
+ * from the imported box to the importer's box, in the lowest folder that holds them both; several imports make one cord with a count.
+ * `rulesFor` gives a file's module rules; a file without rules draws no cords. `name` labels the root graph.
  * A file with a purpose gives its box that purpose, and a folder takes the purpose of its README file.
  */
 export function workspaceGraph(files: { path: string; imports: string[]; purpose?: string }[], rulesFor: (path: string) => ModulePaths | undefined, name: string): Graph {
-	const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
-	const paths = new Set(sorted.map(file => file.path));
-	const folders = new Map<string, Graph>();
-	const placements = new Map<string, Placement>();
-	const readmePurposes = new Map<string, string>();
-	for (const file of sorted) {
-		const folder = posix.dirname(file.path);
-		const graph = folderGraph(folders, folder, name);
-		const id = graph.boxes.length + 1;
-		const box: Box = { id, label: posix.basename(file.path), file: file.path, start: 0, end: 0, inlets: [], outlets: [] };
-		if (file.purpose !== undefined) {
-			box.purpose = file.purpose;
-			if (README_NAME.test(posix.basename(file.path))) {
-				readmePurposes.set(folder, file.purpose);
+	const paths = new Set(files.map(file => file.path));
+	const root = newFolderNode(name);
+	for (const file of files) {
+		const parts = file.path.split('/');
+		let node = root;
+		for (const folder of parts.slice(0, -1)) {
+			let child = node.folders.get(folder);
+			if (!child) {
+				child = newFolderNode(folder);
+				node.folders.set(folder, child);
 			}
+			node = child;
 		}
-		graph.boxes.push(box);
-		placements.set(file.path, { folder, id });
+		const fileName = parts[parts.length - 1];
+		node.files.push({ name: fileName, path: file.path, purpose: file.purpose });
+		if (file.purpose !== undefined && README_NAME.test(fileName)) {
+			node.readmePurpose = file.purpose;
+		}
 	}
+	fillGraph(root);
 
-	const folderEntries = [...folders].sort(([a], [b]) => a.localeCompare(b));
-	const folderIds = new Map(folderEntries.map(([folder], index) => [folder, index + 1]));
-	const folderId = (folder: string): number => folderIds.get(folder)!;
-	const topCords: Cord[] = [];
-	for (const file of sorted) {
+	for (const file of files) {
 		const rules = rulesFor(file.path);
 		if (!rules) {
 			continue;
 		}
-		for (const module of file.imports) {
-			const target = resolveImport(module, file.path, paths, rules);
-			const from = target === undefined || target === file.path ? undefined : placements.get(target);
-			const to = placements.get(file.path);
-			if (from === undefined || to === undefined) {
-				continue;
-			}
-			if (from.folder === to.folder) {
-				addCord(folderGraph(folders, to.folder, name).cords, { from: from.id, to: to.id, name: '' });
-			} else {
-				addCord(topCords, { from: folderId(from.folder), to: folderId(to.folder), name: '' });
+		// A file that imports the same file twice counts once.
+		const targets = new Set(file.imports.map(module => resolveImport(module, file.path, paths, rules)));
+		for (const target of targets) {
+			if (target !== undefined && target !== file.path) {
+				countImport(root, target, file.path);
 			}
 		}
 	}
-
-	const folderBoxes = folderEntries.map(([folder, graph], index): Box => {
-		const box: Box = { id: index + 1, label: graph.name, start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: [{ name: '', graph }] };
-		const purpose = readmePurposes.get(folder);
-		if (purpose !== undefined) {
-			box.purpose = purpose;
-		}
-		return box;
-	});
-	for (const [, graph] of folderEntries) {
-		addPorts(graph.boxes, graph.cords);
-	}
-	addPorts(folderBoxes, topCords);
-	return { name, boxes: folderBoxes, cords: topCords };
-}
-
-/** The graph of one workspace folder, made with its label on first use: the root folder is labelled with the workspace name. */
-function folderGraph(folders: Map<string, Graph>, folder: string, name: string): Graph {
-	const existing = folders.get(folder);
-	if (existing) {
-		return existing;
-	}
-	const graph: Graph = { name: folder === '.' ? name : folder, boxes: [], cords: [] };
-	folders.set(folder, graph);
-	return graph;
+	addAllPorts(root);
+	return root.graph;
 }

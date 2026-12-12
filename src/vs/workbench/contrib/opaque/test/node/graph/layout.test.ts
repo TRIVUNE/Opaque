@@ -4,7 +4,7 @@
 
 import assert from 'assert';
 import type { Graph } from '../../../common/graph/graph.js';
-import { layoutGraph } from '../../../common/graph/layout.js';
+import { layoutGraph, MAX_ROW_WIDTH } from '../../../common/graph/layout.js';
 import { renderGraph } from '../../../common/graph/render.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 
@@ -168,6 +168,51 @@ suite('Opaque - Graph layout', () => {
 		const second = first?.branches?.[0].layout.places.get(1);
 		const third = second?.branches?.[0].layout.places.get(1);
 		assert.deepStrictEqual([first?.branches?.length, second?.branches?.length, third?.branches, third?.height], [1, 1, undefined, 50]);
+	});
+
+	test('puts a box below the boxes it imports, whatever the order of the ids', () => {
+		const fileBox = (id: number, label: string) => ({ id, label, file: label, start: 0, end: 0, inlets: [], outlets: [] });
+		const repository: Graph = {
+			name: 'repository',
+			boxes: [fileBox(1, 'a'), fileBox(2, 'b'), fileBox(3, 'c')],
+			cords: [{ from: 3, to: 1, name: '' }, { from: 3, to: 2, name: '' }, { from: 2, to: 1, name: '' }],
+		};
+		const layout = layoutGraph(repository);
+		assert.deepStrictEqual(repository.boxes.map(box => [box.id, layout.places.get(box.id)?.y]), [[1, 240], [2, 130], [3, 20]]);
+	});
+
+	test('breaks a cycle at the cord into the box that is imported most, which runs up', () => {
+		const fileBox = (id: number, label: string) => ({ id, label, file: label, start: 0, end: 0, inlets: [], outlets: [] });
+		const cycle: Graph = {
+			name: 'cycle',
+			boxes: [fileBox(1, 'a'), fileBox(2, 'b')],
+			cords: [{ from: 1, to: 2, name: '' }, { from: 2, to: 1, name: '' }],
+		};
+		const layout = layoutGraph(cycle);
+		assert.deepStrictEqual(cycle.boxes.map(box => [box.id, layout.places.get(box.id)?.y]), [[1, 20], [2, 130]]);
+		assert.strictEqual(renderGraph(cycle, layout).match(/class="cord up"/g)?.length, 1);
+	});
+
+	test('wraps a wide layer into rows and puts boxes without cords last, by label', () => {
+		const fileBox = (id: number, label: string) => ({ id, label, file: label, start: 0, end: 0, inlets: [], outlets: [] });
+		const importers = Array.from({ length: 40 }, (_, index) => fileBox(index + 2, `file${String(index).padStart(2, '0')}`));
+		const wide: Graph = {
+			name: 'wide',
+			boxes: [fileBox(1, 'root'), ...importers, fileBox(42, 'zeta'), fileBox(43, 'alpha')],
+			cords: importers.map(box => ({ from: 1, to: box.id, name: '' })),
+		};
+		const layout = layoutGraph(wide);
+		const rows = new Map<number, number[]>();
+		for (const box of wide.boxes) {
+			const y = layout.places.get(box.id)?.y ?? 0;
+			rows.set(y, [...(rows.get(y) ?? []), box.id]);
+		}
+		const lines = [...rows.entries()].sort(([a], [b]) => a - b).map(([, ids]) => ids);
+		const widths = lines.map(ids => {
+			const places = ids.map(id => layout.places.get(id)!);
+			return Math.max(...places.map(place => place.x + place.width)) - Math.min(...places.map(place => place.x));
+		});
+		assert.deepStrictEqual({ sizes: lines.map(ids => ids.length), fits: widths.every(width => width <= MAX_ROW_WIDTH), last: [...lines[lines.length - 1]].sort((a, b) => (layout.places.get(a)?.x ?? 0) - (layout.places.get(b)?.x ?? 0)) }, { sizes: [1, 14, 14, 12, 2], fits: true, last: [43, 42] });
 	});
 
 	test('renders one group per box and one path per cord', () => {

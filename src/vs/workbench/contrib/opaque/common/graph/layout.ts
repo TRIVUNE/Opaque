@@ -2,7 +2,7 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Box, Graph } from './graph.js';
+import type { Box, Cord, Graph } from './graph.js';
 
 /** Smallest box width in pixels, so short labels still get a usable box. */
 const MIN_WIDTH = 80;
@@ -22,6 +22,8 @@ const MARGIN = 20;
 const LAYER_GAP = 60;
 /** Space between two boxes side by side in the same layer. */
 const BOX_GAP = 20;
+/** The widest a row of boxes may be, in pixels; a wider row continues in a new row below it. */
+export const MAX_ROW_WIDTH = 1400;
 
 /** Height of the band that holds a branch's name inside a group box. */
 const BRANCH_CAPTION = 14;
@@ -150,29 +152,103 @@ function sizeBox(box: Box, level: number): BoxSize {
 	return { width: groupWidth, height: BOX_HEIGHT + BRANCH_CAPTION + tallest + PADDING, branches };
 }
 
+/** The ids of the boxes that lie on a cycle of the cords (or between two cycles), found by removing boxes with no way in or no way out. */
+function boxesInCycles(ids: number[], cords: Cord[]): Set<number> {
+	const remaining = new Set(ids);
+	let changed = true;
+	while (changed) {
+		changed = false;
+		for (const id of [...remaining]) {
+			const hasWayIn = cords.some(cord => cord.to === id && remaining.has(cord.from));
+			const hasWayOut = cords.some(cord => cord.from === id && remaining.has(cord.to));
+			if (!hasWayIn || !hasWayOut) {
+				remaining.delete(id);
+				changed = true;
+			}
+		}
+	}
+	return remaining;
+}
+
+/**
+ * The cords that decide the layers: no cord from a box to itself, and one cord less for every cycle.
+ * A cycle is broken at the cord that points into the box with most outgoing cords (tie: lower id), so that box ends up on top
+ * and the cord runs up.
+ */
+function layeringCords(ids: number[], cords: Cord[]): Cord[] {
+	const known = new Set(ids);
+	const kept = cords.filter(cord => cord.from !== cord.to && known.has(cord.from) && known.has(cord.to));
+	const outgoing = (id: number): number => kept.filter(cord => cord.from === id).length;
+	for (let cyclic = boxesInCycles(ids, kept); cyclic.size > 0; cyclic = boxesInCycles(ids, kept)) {
+		const [importedMost] = [...cyclic].sort((a, b) => outgoing(b) - outgoing(a) || a - b);
+		const [cut] = kept.filter(cord => cord.to === importedMost && cyclic.has(cord.from)).sort((a, b) => a.from - b.from);
+		kept.splice(kept.indexOf(cut), 1);
+	}
+	return kept;
+}
+
+/**
+ * The layer of every box: the longest path from the top over the cords, so a box always sits below the boxes that send to it.
+ * Box 0 (the parameters) is layer 0 and every other box starts at layer 1.
+ */
+function assignLayers(boxes: Box[], cords: Cord[]): Map<number, number> {
+	const kept = layeringCords(boxes.map(box => box.id), cords);
+	const layers = new Map(boxes.map((box): [number, number] => [box.id, box.id === 0 ? 0 : 1]));
+	const waiting = new Map(boxes.map((box): [number, number] => [box.id, kept.filter(cord => cord.to === box.id).length]));
+	const ready = boxes.filter(box => waiting.get(box.id) === 0).map(box => box.id);
+	for (const id of ready) {
+		for (const cord of kept.filter(entry => entry.from === id)) {
+			layers.set(cord.to, Math.max(layers.get(cord.to) ?? 0, (layers.get(id) ?? 0) + 1));
+			waiting.set(cord.to, (waiting.get(cord.to) ?? 0) - 1);
+			if (waiting.get(cord.to) === 0) {
+				ready.push(cord.to);
+			}
+		}
+	}
+	return layers;
+}
+
+/** Splits a row into lines no wider than `maxWidth`, keeping its order; a single box wider than that has its own line. */
+function wrapRow(row: Box[], widthOf: (box: Box) => number, maxWidth: number): Box[][] {
+	const lines: Box[][] = [];
+	let line: Box[] = [];
+	let lineWidth = 0;
+	for (const box of row) {
+		const needed = line.length === 0 ? widthOf(box) : lineWidth + BOX_GAP + widthOf(box);
+		if (line.length > 0 && needed > maxWidth) {
+			lines.push(line);
+			line = [];
+			lineWidth = 0;
+		}
+		lineWidth = line.length === 0 ? widthOf(box) : lineWidth + BOX_GAP + widthOf(box);
+		line.push(box);
+	}
+	if (line.length > 0) {
+		lines.push(line);
+	}
+	return lines;
+}
+
 /**
  * Places every box of the graph top to bottom by data flow, and inside a row in the order that crosses fewest cords.
  * `level` is how deep the graph sits: 1 for a function, 2 for a branch of its control boxes, and so on.
+ * A row wider than `maxRowWidth` continues in a new row below it. File and folder boxes with no cord at all come last, by label.
  */
-export function layoutGraph(graph: Graph, level = 1): Layout {
+export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH): Layout {
 	const boxes = [...graph.boxes].sort((a, b) => a.id - b.id);
 
-	// Cords go from a lower id to a higher id, so senders always have a layer by now.
-	const layers = new Map<number, number>();
-	for (const box of boxes) {
-		let layer = box.id === 0 ? 0 : 1;
-		for (const cord of graph.cords) {
-			if (cord.to === box.id) {
-				layer = Math.max(layer, (layers.get(cord.from) ?? 0) + 1);
-			}
-		}
-		layers.set(box.id, layer);
-	}
+	const hasCords = (box: Box): boolean => graph.cords.some(cord => cord.from === box.id || cord.to === box.id);
+	const isLoose = (box: Box): boolean => box.id !== 0 && (box.file !== undefined || box.kind === 'folder') && !hasCords(box);
+	const loose = boxes.filter(isLoose).sort((a, b) => a.label.localeCompare(b.label) || a.id - b.id);
+	const layers = assignLayers(boxes.filter(box => !isLoose(box)), graph.cords);
 
 	// A branch has no parameters box, so its first layer is 1: start the rows at the first layer that is used.
 	const firstLayer = Math.min(...layers.values());
 	const rows: Box[][] = [];
 	for (const box of boxes) {
+		if (!layers.has(box.id)) {
+			continue;
+		}
 		const layer = (layers.get(box.id) ?? 0) - firstLayer;
 		const row = rows[layer] ?? [];
 		row.push(box);
@@ -183,13 +259,17 @@ export function layoutGraph(graph: Graph, level = 1): Layout {
 	const sizes = new Map<number, BoxSize>(boxes.map(box => [box.id, sizeBox(box, level)]));
 	const sizeOf = (box: Box): BoxSize => sizes.get(box.id) ?? { width: boxWidth(box), height: BOX_HEIGHT };
 
+	// A long layer continues in a new row; the boxes without cords follow in their own rows.
+	const widthOf = (box: Box): number => sizeOf(box).width;
+	const lines = [...rows.flatMap(row => wrapRow(row, widthOf, maxRowWidth)), ...wrapRow(loose, widthOf, maxRowWidth)];
+
 	// Centre every row on the widest one, so the drawing hangs from a middle axis.
-	const widths = rows.map(row => row.reduce((sum, box) => sum + sizeOf(box).width, 0) + Math.max(0, row.length - 1) * BOX_GAP);
+	const widths = lines.map(row => row.reduce((sum, box) => sum + sizeOf(box).width, 0) + Math.max(0, row.length - 1) * BOX_GAP);
 	const widest = Math.max(0, ...widths);
 
 	const places = new Map<number, Place>();
 	let top = MARGIN;
-	for (const [layer, row] of rows.entries()) {
+	for (const [layer, row] of lines.entries()) {
 		let left = MARGIN + (widest - widths[layer]) / 2;
 		let rowHeight = 0;
 		for (const box of row) {
@@ -202,6 +282,6 @@ export function layoutGraph(graph: Graph, level = 1): Layout {
 	}
 
 	// `top` is the bottom of the last row plus a layer gap, which the drawing does not keep.
-	const bottom = rows.length > 0 ? top - LAYER_GAP : MARGIN;
+	const bottom = lines.length > 0 ? top - LAYER_GAP : MARGIN;
 	return { places, width: widest + 2 * MARGIN, height: bottom + MARGIN };
 }

@@ -35,7 +35,7 @@ function rulesOf(languageId: string): ModulePaths {
 /** A graph as the snapshot shows it: each box's id, label, file, kind, ports and inner graphs, then the cords. */
 interface GraphShape {
 	boxes: { id: number; label: string; file: string | null; kind: string | null; purpose: string | null; inlets: string[]; outlets: string[]; inner: GraphShape[] | null }[];
-	cords: { from: number; to: number; name: string }[];
+	cords: { from: number; to: number; name: string; count?: number }[];
 }
 
 function shapeOf(graph: Graph): GraphShape {
@@ -72,6 +72,7 @@ suite('Opaque - Graph workspace', () => {
 			['util/a.h', 'src/a.cpp', 'cpp'],
 			['util/a.h', 'include/x.cpp', 'cpp'],
 			['com.x.Y', 'com/z/Z.java', 'java'],
+			['./a.js', 'src/c.ts', 'typescript'],
 		];
 		assert.deepStrictEqual(cases.map(([module, fromFile, languageId]) => resolveImport(module, fromFile, files, rulesOf(languageId))), [
 			'src/util/index.ts',
@@ -86,6 +87,7 @@ suite('Opaque - Graph workspace', () => {
 			undefined,
 			'include/util/a.h',
 			'com/x/Y.java',
+			'src/a.ts',
 		]);
 	});
 
@@ -97,23 +99,26 @@ suite('Opaque - Graph workspace', () => {
 		];
 		const graph = workspaceGraph(files, () => rulesOf('typescript'), 'workspace');
 		assert.deepStrictEqual(shapeOf(graph), {
-			boxes: [
-				{
-					id: 1, label: 'src', file: null, kind: 'control', purpose: null, inlets: [''], outlets: [],
-					inner: [{ boxes: [{ id: 1, label: 'main.ts', file: 'src/main.ts', kind: null, purpose: null, inlets: [], outlets: [], inner: null }], cords: [] }],
-				},
-				{
-					id: 2, label: 'src/util', file: null, kind: 'control', purpose: null, inlets: [], outlets: [''],
-					inner: [{
-						boxes: [
-							{ id: 1, label: 'format.ts', file: 'src/util/format.ts', kind: null, purpose: null, inlets: [''], outlets: [], inner: null },
-							{ id: 2, label: 'math.ts', file: 'src/util/math.ts', kind: null, purpose: null, inlets: [], outlets: [''], inner: null },
-						],
-						cords: [{ from: 2, to: 1, name: '' }],
-					}],
-				},
-			],
-			cords: [{ from: 2, to: 1, name: '' }],
+			boxes: [{
+				id: 1, label: 'src', file: null, kind: 'folder', purpose: null, inlets: [], outlets: [],
+				inner: [{
+					boxes: [
+						{
+							id: 1, label: 'util', file: null, kind: 'folder', purpose: null, inlets: [], outlets: [''],
+							inner: [{
+								boxes: [
+									{ id: 1, label: 'format.ts', file: 'src/util/format.ts', kind: null, purpose: null, inlets: [''], outlets: [], inner: null },
+									{ id: 2, label: 'math.ts', file: 'src/util/math.ts', kind: null, purpose: null, inlets: [], outlets: [''], inner: null },
+								],
+								cords: [{ from: 2, to: 1, name: '' }],
+							}],
+						},
+						{ id: 2, label: 'main.ts', file: 'src/main.ts', kind: null, purpose: null, inlets: [''], outlets: [], inner: null },
+					],
+					cords: [{ from: 1, to: 2, name: '', count: 2 }],
+				}],
+			}],
+			cords: [],
 		});
 	});
 
@@ -126,7 +131,7 @@ suite('Opaque - Graph workspace', () => {
 		const graph = workspaceGraph(files, () => rulesOf('python'), 'workspace');
 		assert.deepStrictEqual(shapeOf(graph), {
 			boxes: [{
-				id: 1, label: 'app', file: null, kind: 'control', purpose: null, inlets: [], outlets: [],
+				id: 1, label: 'app', file: null, kind: 'folder', purpose: null, inlets: [], outlets: [],
 				inner: [{
 					boxes: [
 						{ id: 1, label: 'db.py', file: 'app/db.py', kind: null, purpose: null, inlets: [], outlets: [''], inner: null },
@@ -137,6 +142,27 @@ suite('Opaque - Graph workspace', () => {
 				}],
 			}],
 			cords: [],
+		});
+	});
+
+	test('nests folders and counts the imports between two boxes as one cord at their lowest common folder', () => {
+		const files = [
+			{ path: 'a/x.ts', imports: ['../c/z', './b/y'] },
+			{ path: 'a/b/y.ts', imports: ['../../c/z'] },
+			{ path: 'c/z.ts', imports: [] },
+		];
+		const graph = workspaceGraph(files, () => rulesOf('typescript'), 'workspace');
+		const folderA = graph.boxes[0].branches?.[0].graph;
+		assert.deepStrictEqual({
+			root: graph.boxes.map(box => [box.id, box.label, box.kind ?? null]),
+			rootCords: graph.cords,
+			insideA: folderA?.boxes.map(box => [box.id, box.label, box.kind ?? null]),
+			insideACords: folderA?.cords,
+		}, {
+			root: [[1, 'a', 'folder'], [2, 'c', 'folder']],
+			rootCords: [{ from: 2, to: 1, name: '', count: 2 }],
+			insideA: [[1, 'b', 'folder'], [2, 'x.ts', null]],
+			insideACords: [{ from: 1, to: 2, name: '' }],
 		});
 	});
 
@@ -159,7 +185,7 @@ suite('Opaque - Graph workspace', () => {
 	});
 
 	test('draws a purpose as the tooltip of its box', () => {
-		const graph = workspaceGraph([{ path: 'src/main.ts', imports: [], purpose: 'Starts the app' }], () => undefined, 'workspace');
+		const graph = workspaceGraph([{ path: 'main.ts', imports: [], purpose: 'Starts the app' }], () => undefined, 'workspace');
 		assert.ok(renderGraph(graph, layoutGraph(graph)).includes('<title>Starts the app</title>'));
 	});
 });

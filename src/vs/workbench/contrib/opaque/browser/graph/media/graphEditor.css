@@ -134,7 +134,7 @@
 	cursor: grab;
 }
 
-.opaque-graph-editor g.box:hover .box-rect:where(:not(.control, .function)) {
+.opaque-graph-editor g.box:hover .box-rect:where(:not(.control, .function, .folder)) {
 	stroke: color-mix(in srgb, var(--opx-patch-box-border) 70%, var(--opx-patch-text));
 }
 
@@ -146,11 +146,13 @@
 
 /* A group box is a subpatcher frame: no fill of its own, a muted border and the label as its title. */
 .opaque-graph-editor .box-rect.control,
+.opaque-graph-editor .box-rect.folder,
 .opaque-graph-editor .box-rect.function {
 	fill: color-mix(in srgb, var(--vscode-editor-foreground) 4%, transparent);
 }
 
-.opaque-graph-editor .box-rect.control {
+.opaque-graph-editor .box-rect.control,
+.opaque-graph-editor .box-rect.folder {
 	stroke: color-mix(in srgb, var(--vscode-charts-purple) 45%, transparent);
 }
 
@@ -163,6 +165,16 @@
 	stroke: var(--opx-patch-cord);
 	stroke-width: 1.5;
 	cursor: pointer;
+}
+
+.opaque-graph-editor .cord.up {
+	stroke-dasharray: 6 4;
+}
+
+.opaque-graph-editor .cord-count {
+	fill: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);
+	font-size: 10px;
+	pointer-events: none;
 }
 
 .opaque-graph-editor .cord-hit:hover + .cord:not(.selected) {

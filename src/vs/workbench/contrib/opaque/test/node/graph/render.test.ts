@@ -70,6 +70,21 @@ suite('Opaque - Graph render', () => {
 		}, { groups: 2, names: ['then', 'else'], labels: [true, true], innerBoxes: 2, innerData: undefined });
 	});
 
+	test('draws a cord that runs up as dashed and a counted cord with its count', () => {
+		const fileBox = (id: number, label: string) => ({ id, label, file: label, start: 0, end: 0, inlets: [], outlets: [] });
+		const cycle: Graph = {
+			name: 'cycle',
+			boxes: [fileBox(1, 'a'), fileBox(2, 'b')],
+			cords: [{ from: 1, to: 2, name: '', count: 3 }, { from: 2, to: 1, name: '' }],
+		};
+		const svg = renderGraph(cycle, layoutGraph(cycle));
+		assert.deepStrictEqual({
+			up: svg.match(/class="cord up"/g)?.length,
+			down: svg.match(/class="cord"/g)?.length,
+			counts: [...svg.matchAll(/class="cord-count"[^>]*>(\d+)</g)].map(match => match[1]),
+		}, { up: 1, down: 1, counts: ['3'] });
+	});
+
 	test('writes every element, attribute and text in a fixed order', () => {
 		const controlBox: Graph = {
 			name: 'f',

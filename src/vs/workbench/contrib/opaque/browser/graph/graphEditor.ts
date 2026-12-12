@@ -140,6 +140,10 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2;
 /** One step of a zoom button or key, and of one wheel notch (a deltaY of 100): the zoom grows or shrinks by this factor. */
 const ZOOM_STEP = 1.1;
+/** The smallest zoom at which the first view of a level should still fit the pane. */
+const FIT_ZOOM = 0.75;
+/** The narrowest a row of boxes is wrapped to, in pixels, however narrow the pane is. */
+const MIN_ROW_WIDTH = 500;
 const WHEEL_NOTCH = 100;
 
 /** A pointer position at a time, kept to measure the speed of a pan. */
@@ -498,6 +502,7 @@ export class GraphEditor extends EditorPane {
 			}
 			this._state = { top: graph, version: this._version(), path: [] };
 			this._draw();
+			this._fit();
 		} catch (error) {
 			if (!isCancellationError(error) && read === this._reads && this.input === input) {
 				this._state = undefined;
@@ -698,10 +703,12 @@ export class GraphEditor extends EditorPane {
 
 	private _layoutShownGraph(graph: Graph, names: readonly string[]): Layout {
 		const input = this.input;
+		// A row wider than the pane at 75 % zoom continues below, so the first view of a level stays readable.
+		const maxRowWidth = this._root ? Math.max(MIN_ROW_WIDTH, this._root.clientWidth / FIT_ZOOM) : undefined;
 		if (!(input instanceof GraphEditorInput)) {
-			return layoutGraph(graph);
+			return layoutGraph(graph, 1, maxRowWidth);
 		}
-		return placeBoxes(layoutGraph(graph), graph, this._readPositions(this._graphKey(input, names)));
+		return placeBoxes(layoutGraph(graph, 1, maxRowWidth), graph, this._readPositions(this._graphKey(input, names)));
 	}
 
 	private _onPointerDown(event: PointerEvent): void {
