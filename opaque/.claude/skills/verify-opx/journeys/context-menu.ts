@@ -51,11 +51,12 @@ await runJourney('context-menu', async (page, result) => {
 	await page.locator('.monaco-editor .view-line').nth(1).click();
 	await toggleGraph(page, 'graph');
 	const before = readWorkspaceFile('demo.ts');
-	const boxesBefore = (await readBoxes(page)).length;
 	result.steps.push('opened the graph of mix() in demo.ts');
 
 	// A point on empty canvas just under the box ABOVE and to its right, clear of every cord.
 	const above = await boxBounds(page, ABOVE);
+	// Counted once a box is drawn: the graph fills a moment after its pane shows.
+	const boxesBefore = (await readBoxes(page)).length;
 	const point = { x: Math.round(above.x + above.width + 60), y: Math.round(above.y + above.height + 12) };
 	const canvasMenu = await menuAt(page, point.x, point.y);
 	result.seen.canvasMenu = canvasMenu;

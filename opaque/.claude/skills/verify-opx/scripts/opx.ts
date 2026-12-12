@@ -57,7 +57,8 @@ export async function openFile(page: Page, name: string): Promise<void> {
 	await page.keyboard.press('Control+p');
 	await page.locator('.quick-input-widget').waitFor({ state: 'visible' });
 	await page.keyboard.type(name, { delay: 40 });
-	await page.locator('.quick-input-list .monaco-list-row', { hasText: name }).first().waitFor();
+	// Enter opens the focused row: before the list has filtered, that is another file.
+	await page.locator('.quick-input-list .monaco-list-row.focused', { hasText: name }).waitFor();
 	await page.keyboard.press('Enter');
 	await page.locator(`.tab[data-resource-name="${name}"]`).waitFor();
 }
@@ -110,7 +111,7 @@ export async function runCommand(page: Page, title: string): Promise<void> {
 	await page.keyboard.press('F1');
 	await page.locator('.quick-input-widget').waitFor({ state: 'visible' });
 	await page.keyboard.type(title, { delay: 40 });
-	await page.locator('.quick-input-list .monaco-list-row', { hasText: title }).first().waitFor();
+	await page.locator('.quick-input-list .monaco-list-row.focused', { hasText: title }).waitFor();
 	await page.keyboard.press('Enter');
 }
 
