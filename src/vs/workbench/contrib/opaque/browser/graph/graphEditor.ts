@@ -13,8 +13,9 @@ import { isCancellationError } from '../../../../../base/common/errors.js';
 import { DisposableMap, DisposableStore, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { ResourceMap } from '../../../../../base/common/map.js';
 import { clamp } from '../../../../../base/common/numbers.js';
-import { basename, isEqual, joinPath } from '../../../../../base/common/resources.js';
+import { basename, dirname, extUri, isEqual, joinPath } from '../../../../../base/common/resources.js';
 import { ThemeIcon } from '../../../../../base/common/themables.js';
+import { URI } from '../../../../../base/common/uri.js';
 import { ICodeEditor } from '../../../../../editor/browser/editorBrowser.js';
 import { ICodeEditorService } from '../../../../../editor/browser/services/codeEditorService.js';
 import { CodeEditorWidget } from '../../../../../editor/browser/widget/codeEditor/codeEditorWidget.js';
@@ -32,6 +33,7 @@ import { ICommandService } from '../../../../../platform/commands/common/command
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { IContextMenuService } from '../../../../../platform/contextview/browser/contextView.js';
 import { IEditorOptions, ITextEditorOptions, ITextEditorSelection } from '../../../../../platform/editor/common/editor.js';
+import { IFileService } from '../../../../../platform/files/common/files.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
@@ -39,6 +41,7 @@ import { IQuickInputService } from '../../../../../platform/quickinput/common/qu
 import { IStorageService, StorageScope, StorageTarget } from '../../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { IThemeService } from '../../../../../platform/theme/common/themeService.js';
+import { IWorkspaceContextService } from '../../../../../platform/workspace/common/workspace.js';
 import { EditorPane } from '../../../../browser/parts/editor/editorPane.js';
 import { DEFAULT_EDITOR_ASSOCIATION, IEditorOpenContext } from '../../../../common/editor.js';
 import { IEditorGroup } from '../../../../services/editor/common/editorGroupsService.js';
@@ -46,14 +49,17 @@ import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/e
 import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
 import { assignmentForm, freeValueName } from '../../common/graph/assignments.js';
 import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
+import { fileGraph } from '../../common/graph/fileGraph.js';
 import { Box, Graph } from '../../common/graph/graph.js';
-import { LanguageTable } from '../../common/graph/languages.js';
+import { LanguageTable, ModulePaths } from '../../common/graph/languages.js';
 import { layoutGraph, Layout, Place } from '../../common/graph/layout.js';
+import { folderBoxIds, GraphLevel, upStep } from '../../common/graph/levels.js';
 import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
 import { readPlan } from '../../common/graph/plan.js';
 import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
 import { collectIdentifiers } from '../../common/graph/reader/tree.js';
 import { renderTree } from '../../common/graph/render.js';
+import { resolveImport } from '../../common/graph/workspace.js';
 import { GraphEditorInput } from './graphEditorInput.js';
 import { WorkspaceGraphReader } from './workspaceGraphReader.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
@@ -61,6 +67,14 @@ import { svgElement } from './svgElement.js';
 
 /** Wait after a change of the text or the cursor before the graph is read again. */
 const READ_DELAY = 150;
+
+/** What a graph input opens with. */
+export interface IGraphEditorOptions extends ITextEditorOptions {
+	/** Repository level: the folder box to open, as a path from the workspace folder with '/'. */
+	readonly folder?: string;
+	/** The level of the input an untyped open makes; 'function' when missing. */
+	readonly level?: GraphLevel;
+}
 
 /** The graph read from one model version, and the boxes opened in it. */
 interface GraphState {
@@ -211,6 +225,8 @@ export class GraphEditor extends EditorPane {
 	private readonly _workspaceReader: WorkspaceGraphReader;
 	/** The read of a workspace graph in progress: a later read or clearing the input cancels it. */
 	private readonly _workspaceRead = this._register(new MutableDisposable<CancellationTokenSource>());
+	/** The folder the repository graph opens at, until its read has used it. */
+	private _pendingFolder: string | undefined;
 
 	constructor(
 		group: IEditorGroup,
@@ -230,6 +246,8 @@ export class GraphEditor extends EditorPane {
 		@IHoverService private readonly _hoverService: IHoverService,
 		@IContextMenuService private readonly _contextMenuService: IContextMenuService,
 		@ICommandService private readonly _commandService: ICommandService,
+		@IWorkspaceContextService private readonly _workspaceContextService: IWorkspaceContextService,
+		@IFileService private readonly _fileService: IFileService,
 	) {
 		super(GraphEditor.ID, group, telemetryService, themeService, _storageService);
 		this._workspaceReader = this._register(_instantiationService.createInstance(WorkspaceGraphReader));
@@ -247,13 +265,16 @@ export class GraphEditor extends EditorPane {
 
 		this._register(addDisposableListener(title, EventType.CLICK, event => {
 			const crumb = event.target instanceof Element ? event.target.closest('[data-depth]') : null;
-			if (crumb && this._state) {
-				const depth = Number(crumb.getAttribute('data-depth'));
-				const closedId = this._state.path[depth];
-				this._state.path = this._state.path.slice(0, depth);
-				const place = closedId === undefined ? undefined : this._placeOfBox(closedId);
-				this._draw();
-				this._animateDrawing('opx-graph-close', place);
+			if (!crumb) {
+				return;
+			}
+			const folder = crumb.getAttribute('data-folder');
+			if (folder !== null) {
+				this._goToFolder(folder);
+			} else if (crumb.hasAttribute('data-file')) {
+				void this._replaceWithFile();
+			} else {
+				this._closeTo(Number(crumb.getAttribute('data-depth')));
 			}
 		}));
 		// Any new press or wheel turn stops the momentum of a pan.
@@ -373,7 +394,8 @@ export class GraphEditor extends EditorPane {
 		this._selection = undefined;
 		this._zoom = 1;
 		this._applyZoom();
-		if (input.isWorkspace) {
+		if (input.level === 'repository') {
+			this._pendingFolder = (options as IGraphEditorOptions | undefined)?.folder;
 			await this._read();
 			return;
 		}
@@ -390,25 +412,33 @@ export class GraphEditor extends EditorPane {
 
 		this._inputDisposables.add(model.onDidChangeContent(() => this._readScheduler.schedule()));
 
-		// The graph follows the cursor of any text editor showing the same file.
-		const cursorListeners = this._inputDisposables.add(new DisposableMap<ICodeEditor>());
-		const followCursor = (editor: ICodeEditor) => cursorListeners.set(editor, editor.onDidChangeCursorPosition(event => {
-			if (isEqual(editor.getModel()?.uri, input.resource)) {
-				this._offsets.set(model.uri, model.getOffsetAt(event.position));
-				this._readScheduler.schedule();
-			}
-		}));
-		this._codeEditorService.listCodeEditors().forEach(followCursor);
-		this._inputDisposables.add(this._codeEditorService.onCodeEditorAdd(followCursor));
-		this._inputDisposables.add(this._codeEditorService.onCodeEditorRemove(editor => cursorListeners.deleteAndDispose(editor)));
+		// The function graph follows the cursor of any text editor showing the same file; the file graph shows the whole file.
+		if (input.level === 'function') {
+			const cursorListeners = this._inputDisposables.add(new DisposableMap<ICodeEditor>());
+			const followCursor = (editor: ICodeEditor) => cursorListeners.set(editor, editor.onDidChangeCursorPosition(event => {
+				if (isEqual(editor.getModel()?.uri, input.resource)) {
+					this._offsets.set(model.uri, model.getOffsetAt(event.position));
+					this._readScheduler.schedule();
+				}
+			}));
+			this._codeEditorService.listCodeEditors().forEach(followCursor);
+			this._inputDisposables.add(this._codeEditorService.onCodeEditorAdd(followCursor));
+			this._inputDisposables.add(this._codeEditorService.onCodeEditorRemove(editor => cursorListeners.deleteAndDispose(editor)));
+		}
 
 		await this._read();
 	}
 
 	override setOptions(options: IEditorOptions | undefined): void {
 		super.setOptions(options);
+		const folder = (options as IGraphEditorOptions | undefined)?.folder;
+		if (this._state && folder !== undefined && this.input instanceof GraphEditorInput && this.input.level === 'repository') {
+			this._state.path = folderBoxIds(this._state.top, folder);
+			this._draw();
+			return;
+		}
 		const model = this._textModel?.textEditorModel;
-		if (model && this._rememberSelection(model, options)) {
+		if (model && this.input instanceof GraphEditorInput && this.input.level === 'function' && this._rememberSelection(model, options)) {
 			// Opened again at another place, such as a callee in this file: show that function from its top.
 			if (this._state) {
 				this._state.path = [];
@@ -473,9 +503,9 @@ export class GraphEditor extends EditorPane {
 		return true;
 	}
 
-	/** Whether the graph is read-only: a Markdown plan, or a workspace graph. Every action that would change the text does nothing. */
+	/** Whether the graph is read-only: a Markdown plan, or a repository or file graph. Every action that would change the text does nothing. */
 	private _isReadOnlyGraph(): boolean {
-		return (this.input instanceof GraphEditorInput && this.input.isWorkspace) || this._textModel?.textEditorModel.getLanguageId() === 'markdown';
+		return (this.input instanceof GraphEditorInput && this.input.level !== 'function') || this._textModel?.textEditorModel.getLanguageId() === 'markdown';
 	}
 
 	/** The model version the shown graph is read from; 0 for a workspace graph, which has no text model. */
@@ -500,7 +530,8 @@ export class GraphEditor extends EditorPane {
 			if (read !== this._reads || this.input !== input) {
 				return;
 			}
-			this._state = { top: graph, version: this._version(), path: [] };
+			this._state = { top: graph, version: this._version(), path: folderBoxIds(graph, this._pendingFolder ?? '') };
+			this._pendingFolder = undefined;
 			this._draw();
 			this._fit();
 		} catch (error) {
@@ -517,7 +548,7 @@ export class GraphEditor extends EditorPane {
 		if (!(input instanceof GraphEditorInput)) {
 			return;
 		}
-		if (input.isWorkspace) {
+		if (input.level === 'repository') {
 			await this._readWorkspace(input);
 			return;
 		}
@@ -530,9 +561,13 @@ export class GraphEditor extends EditorPane {
 		const version = this._version();
 		let graph: Graph | undefined;
 		try {
-			graph = model.getLanguageId() === 'markdown'
-				? readPlan(model.getValue(), basename(input.resource))
-				: await this._graphLanguageService.readGraph(model.getValue(), model.getLanguageId(), basename(input.resource), this._offsets.get(model.uri) ?? 0);
+			if (model.getLanguageId() === 'markdown') {
+				graph = readPlan(model.getValue(), basename(input.resource));
+			} else if (input.level === 'file') {
+				graph = await this._readFileGraph(input, model);
+			} else {
+				graph = await this._graphLanguageService.readGraph(model.getValue(), model.getLanguageId(), basename(input.resource), this._offsets.get(model.uri) ?? 0);
+			}
 		} catch {
 			if (read === this._reads && this.input === input) {
 				this._state = undefined;
@@ -545,12 +580,60 @@ export class GraphEditor extends EditorPane {
 		}
 		if (!graph) {
 			this._state = undefined;
-			this._showMessage(localize('opaqueGraph.noFunction', "No function at the cursor."));
+			this._showMessage(input.level === 'file'
+				? localize('opaqueGraph.noFileGraph', "Could not read the functions of this file.")
+				: localize('opaqueGraph.noFunction', "No function at the cursor."));
 			return;
 		}
+		const isFirstDraw = !this._state;
 		this._state = { top: graph, version, path: this._state?.path ?? [] };
 		this._keepNewBoxPlace(model);
 		this._draw();
+		if (isFirstDraw && input.level === 'file') {
+			this._fit(); // the first view of a file graph shows every box
+		}
+	}
+
+	/** Reads the file's functions, classes and imports as one graph, and sets `file` on each import that names a file next to it. */
+	private async _readFileGraph(input: GraphEditorInput, model: ITextModel): Promise<Graph | undefined> {
+		const name = basename(input.resource);
+		const parsed = await this._graphLanguageService.withTree(model.getValue(), model.getLanguageId(), name, (root, table) => ({
+			graph: fileGraph(root, table, name),
+			rules: table.modulePaths,
+		}));
+		if (!parsed) {
+			return undefined;
+		}
+		await this._linkImports(input, parsed.graph, parsed.rules);
+		return parsed.graph;
+	}
+
+	/** Sets `file` (a path from the workspace folder) on each import box of `graph` whose module names a file near the input's file. */
+	private async _linkImports(input: GraphEditorInput, graph: Graph, rules: ModulePaths | undefined): Promise<void> {
+		const workspaceFolder = this._workspaceContextService.getWorkspaceFolder(input.resource);
+		const fromFile = workspaceFolder && extUri.relativePath(workspaceFolder.uri, input.resource);
+		if (!workspaceFolder || !fromFile || !rules) {
+			return;
+		}
+		const files = new Set<string>();
+		// shortcut: only the file's folder and its parent are searched, upgrade with the repository file list
+		for (const folder of [dirname(input.resource), dirname(dirname(input.resource))]) {
+			const stat = await this._fileService.resolve(folder).catch(() => undefined);
+			for (const child of stat?.children ?? []) {
+				const path = child.isFile ? extUri.relativePath(workspaceFolder.uri, child.resource) : undefined;
+				// The parent of a file in the workspace root lies outside the workspace folder.
+				if (path !== undefined && !path.startsWith('..')) {
+					files.add(path);
+				}
+			}
+		}
+		// An import box is a box without a kind: the functions and holders have one.
+		for (const box of graph.boxes.filter(entry => entry.kind === undefined)) {
+			const file = resolveImport(box.label, fromFile, files, rules);
+			if (file !== undefined) {
+				box.file = file;
+			}
+		}
 	}
 
 	/** Keeps the box that a new box made at a point started, at that point, once the graph shows the text of its line. */
@@ -591,7 +674,8 @@ export class GraphEditor extends EditorPane {
 		}
 		const layout = this._layoutShownGraph(shown.graph, shown.names);
 		const tree = renderTree(shown.graph, layout);
-		const drawn = JSON.stringify([shown.names, tree]);
+		const input = this.input instanceof GraphEditorInput ? this.input : undefined;
+		const drawn = JSON.stringify([input?.level, shown.names, tree]);
 		if (drawn === this._drawn) {
 			return;
 		}
@@ -601,10 +685,16 @@ export class GraphEditor extends EditorPane {
 			this._cancelDrag();
 		}
 
-		// Every name but the last is a breadcrumb back to its graph.
+		// Every crumb but the last goes back to its graph: the levels above first, then the opened boxes.
 		const crumbs: Array<HTMLElement | string> = [];
+		for (const crumb of input ? this._levelCrumbs(input) : []) {
+			if (crumbs.length > 0) {
+				crumbs.push(' › ');
+			}
+			crumbs.push(crumb);
+		}
 		for (const [depth, name] of shown.names.entries()) {
-			if (depth > 0) {
+			if (crumbs.length > 0) {
 				crumbs.push(' \u203a ');
 			}
 			crumbs.push(depth < shown.names.length - 1 ? $('span.crumb', { 'data-depth': String(depth) }, name) : name);
@@ -660,7 +750,90 @@ export class GraphEditor extends EditorPane {
 	}
 
 	private _graphKey(input: GraphEditorInput, names: readonly string[]): string {
-		return `${input.resource.toString()}::${names.join(' › ')}`;
+		return `${input.level}::${input.resource.toString()}::${names.join(' › ')}`;
+	}
+
+	/**
+	 * The crumbs of the levels above the graph's own name: the workspace folder and the folders down to the file, then the file for a function graph.
+	 * A repository graph of the workspace folder itself has none: its own name is the workspace folder.
+	 */
+	private _levelCrumbs(input: GraphEditorInput): HTMLElement[] {
+		const crumbs: HTMLElement[] = [];
+		const workspaceFolder = this._workspaceContextService.getWorkspaceFolder(input.resource);
+		if (workspaceFolder && !(input.level === 'repository' && isEqual(input.resource, workspaceFolder.uri))) {
+			crumbs.push($('span.crumb', { 'data-folder': '' }, workspaceFolder.name));
+			const folders = extUri.relativePath(workspaceFolder.uri, dirname(input.resource))?.split('/').filter(part => part !== '') ?? [];
+			folders.forEach((segment, index) => crumbs.push($('span.crumb', { 'data-folder': folders.slice(0, index + 1).join('/') }, segment)));
+		}
+		if (input.level === 'function') {
+			crumbs.push($('span.crumb', { 'data-file': '' }, basename(input.resource)));
+		}
+		return crumbs;
+	}
+
+	/** Replaces this graph's input with the one of another level, in the same tab. Dirty text is kept: the file's model survives while it stays open. */
+	private async _replaceInput(level: GraphLevel, resource: URI, options?: IGraphEditorOptions): Promise<void> {
+		const current = this.input;
+		if (!(current instanceof GraphEditorInput)) {
+			return;
+		}
+		// The level travels in the options: the resolver makes the input of the right level from them.
+		const replacementOptions: IGraphEditorOptions = { ...options, override: GraphEditorInput.EDITOR_ID, level };
+		await this._editorService.replaceEditors([{
+			editor: current,
+			replacement: { resource, options: replacementOptions },
+			forceReplaceDirty: isEqual(current.resource, resource),
+		}], this.group);
+	}
+
+	/** Shows the repository graph of the file's workspace folder, with the folder `folder` (from it, with '/') opened. */
+	private _goToFolder(folder: string): void {
+		const input = this.input;
+		const workspaceFolder = input instanceof GraphEditorInput ? this._workspaceContextService.getWorkspaceFolder(input.resource) : undefined;
+		if (workspaceFolder) {
+			void this._replaceInput('repository', workspaceFolder.uri, { folder });
+		}
+	}
+
+	/** Shows the file graph of the current file. */
+	private async _replaceWithFile(): Promise<void> {
+		if (this.input instanceof GraphEditorInput) {
+			await this._replaceInput('file', this.input.resource);
+		}
+	}
+
+	/** Closes the opened boxes from `depth` on, so the graph at that depth shows again. */
+	private _closeTo(depth: number): void {
+		if (!this._state) {
+			return;
+		}
+		const closedId = this._state.path[depth];
+		this._state.path = this._state.path.slice(0, depth);
+		const place = closedId === undefined ? undefined : this._placeOfBox(closedId);
+		this._draw();
+		this._animateDrawing('opx-graph-close', place);
+	}
+
+	/** Goes one step up: closes the last opened box, else shows the parent level (function, file, repository). */
+	up(): void {
+		const input = this.input;
+		const openedCount = this._state?.path.length ?? 0;
+		if (!(input instanceof GraphEditorInput)) {
+			return;
+		}
+		const step = upStep(input.level, openedCount);
+		if (step === 'pop') {
+			this._closeTo(openedCount - 1);
+		} else if (step === 'file') {
+			void this._replaceInput('file', input.resource);
+		} else if (step === 'repository') {
+			const workspaceFolder = this._workspaceContextService.getWorkspaceFolder(input.resource);
+			// A file outside every workspace folder has no repository above it.
+			const folder = workspaceFolder ? extUri.relativePath(workspaceFolder.uri, dirname(input.resource)) : undefined;
+			if (workspaceFolder && folder !== undefined) {
+				void this._replaceInput('repository', workspaceFolder.uri, { folder });
+			}
+		}
 	}
 
 	private _readAllPositions(): Record<string, Positions> {
@@ -1107,6 +1280,11 @@ export class GraphEditor extends EditorPane {
 			void this._open(this._selection.id, event.altKey);
 			return;
 		}
+		if (event.key === 'ArrowDown' && event.altKey && !event.ctrlKey && !event.metaKey && isRootFocused && this._selection?.kind === 'box') {
+			event.preventDefault();
+			void this._open(this._selection.id, false);
+			return;
+		}
 		if (isPlainKey && (key === '=' || key === '+')) {
 			event.preventDefault();
 			this._zoomTo(this._zoom * ZOOM_STEP);
@@ -1500,16 +1678,16 @@ export class GraphEditor extends EditorPane {
 		applyTextEdits(model, [{ start: lineStart - breakLength, end: lineStart + insertedLine.length, text: '' }]);
 	}
 
-	/** Opens the box: an if or loop shows its inner graph, a call its callee's graph, anything else its code. With `reveal`, always its code. */
+	/**
+	 * Opens the box. A box with branches opens in place. Otherwise by level: a repository file box shows that file's graph;
+	 * a file graph's function box shows the function, its import box the imported file; a function graph's call shows its callee's graph, anything else its code.
+	 * With `reveal`, the code (the text editor for a repository file box).
+	 */
 	private async _open(id: number, reveal: boolean): Promise<void> {
 		const box = this._shownBox(id);
 		const input = this.input;
-		if (box?.file && input instanceof GraphEditorInput) {
-			await this._editorService.openEditor({ resource: joinPath(input.resource, box.file) });
-			return;
-		}
 		const state = this._state;
-		if (!box || !state) {
+		if (!box || !state || !(input instanceof GraphEditorInput)) {
 			return;
 		}
 		if (!reveal && box.branches?.length) {
@@ -1519,12 +1697,40 @@ export class GraphEditor extends EditorPane {
 			this._animateDrawing('opx-graph-open', place);
 			return;
 		}
+		if (input.level === 'repository') {
+			if (box.file && reveal) {
+				await this._editorService.openEditor({ resource: joinPath(input.resource, box.file) });
+			} else if (box.file) {
+				await this._replaceInput('file', joinPath(input.resource, box.file));
+			}
+			return;
+		}
 		const model = this._textModel?.textEditorModel;
 		if (!model) {
 			return;
 		}
+		if (input.level === 'file') {
+			await this._openFromFileGraph(input, model, box, reveal);
+			return;
+		}
 		if (reveal || !await this._openCallee(model, box)) {
 			await this._showCode(model, box);
+		}
+	}
+
+	/** Opens a box of a file graph: a function box shows the function's graph, an import box the imported file's graph. */
+	private async _openFromFileGraph(input: GraphEditorInput, model: ITextModel, box: Box, reveal: boolean): Promise<void> {
+		if (reveal) {
+			await this._showCode(model, box);
+		} else if (box.kind === 'function') {
+			// The function graph reads the selection's start as the offset of the function to show.
+			const start = model.getPositionAt(box.start);
+			await this._replaceInput('function', input.resource, { selection: Range.fromPositions(start) });
+		} else if (box.file) {
+			const workspaceFolder = this._workspaceContextService.getWorkspaceFolder(input.resource);
+			if (workspaceFolder) {
+				await this._replaceInput('file', joinPath(workspaceFolder.uri, box.file));
+			}
 		}
 	}
 

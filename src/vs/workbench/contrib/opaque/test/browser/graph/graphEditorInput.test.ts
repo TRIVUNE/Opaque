@@ -18,9 +18,9 @@ suite('Opaque - GraphEditorInput', () => {
 		const instantiationService = workbenchInstantiationService(undefined, disposables);
 		const resource = URI.file('/src/main.ts');
 
-		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource, false));
-		const sameResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/main.ts'), false));
-		const otherResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/other.ts'), false));
+		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource, 'function'));
+		const sameResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/main.ts'), 'function'));
+		const otherResource = disposables.add(instantiationService.createInstance(GraphEditorInput, URI.file('/src/other.ts'), 'function'));
 
 		const serializer = new GraphEditorInputSerializer();
 		const serialized = serializer.serialize(input);
@@ -49,13 +49,34 @@ suite('Opaque - GraphEditorInput', () => {
 		});
 	});
 
+	test('level decides matches, name and the reading of old saved data', () => {
+		const disposables = store.add(new DisposableStore());
+		const instantiationService = workbenchInstantiationService(undefined, disposables);
+		const resource = URI.file('/src/main.ts');
+		const functionInput = disposables.add(instantiationService.createInstance(GraphEditorInput, resource, 'function'));
+		const fileInput = disposables.add(instantiationService.createInstance(GraphEditorInput, resource, 'file'));
+		const serializer = new GraphEditorInputSerializer();
+		const oldWorkspace = disposables.add(serializer.deserialize(instantiationService, JSON.stringify({ resource: resource.toJSON(), isWorkspace: true })));
+		const oldFile = disposables.add(serializer.deserialize(instantiationService, JSON.stringify({ resource: resource.toJSON() })));
+		const restoredFile = disposables.add(serializer.deserialize(instantiationService, serializer.serialize(fileInput)!));
+
+		assert.deepStrictEqual({
+			sameLevelMatches: functionInput.matches(disposables.add(instantiationService.createInstance(GraphEditorInput, resource, 'function'))),
+			otherLevelMatches: functionInput.matches(fileInput),
+			fileName: fileInput.getName(),
+			oldWorkspace: oldWorkspace.level,
+			oldFile: oldFile.level,
+			restoredFile: restoredFile.level,
+		}, { sameLevelMatches: true, otherLevelMatches: false, fileName: 'main.ts (File Graph)', oldWorkspace: 'repository', oldFile: 'function', restoredFile: 'file' });
+	});
+
 	test('is unsaved while its file is, and saves the file', async () => {
 		const disposables = store.add(new DisposableStore());
 		const instantiationService = workbenchInstantiationService(undefined, disposables);
 		const accessor = instantiationService.createInstance(TestServiceAccessor);
 		disposables.add(toDisposable(() => (accessor.textFileService.files as TextFileEditorModelManager).dispose()));
 		const resource = URI.file('/src/main.ts');
-		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource, false));
+		const input = disposables.add(instantiationService.createInstance(GraphEditorInput, resource, 'function'));
 		let dirtyEvents = 0;
 		disposables.add(input.onDidChangeDirty(() => dirtyEvents++));
 

@@ -28,7 +28,7 @@ import { ExplorerFolderContext, VIEW_ID as EXPLORER_VIEW_ID } from '../../../fil
 import { DEFAULT_EDITOR_ASSOCIATION, EditorExtensions, IEditorFactoryRegistry } from '../../../../common/editor.js';
 import { IEditorResolverService, RegisteredEditorPriority } from '../../../../services/editor/common/editorResolverService.js';
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
-import { GraphEditor } from './graphEditor.js';
+import { GraphEditor, IGraphEditorOptions } from './graphEditor.js';
 import { GraphEditorInput, GraphEditorInputSerializer } from './graphEditorInput.js';
 
 Registry.as<IEditorPaneRegistry>(EditorExtensions.EditorPane).registerEditorPane(
@@ -66,7 +66,8 @@ class GraphEditorResolverContribution extends Disposable implements IWorkbenchCo
 			},
 			{},
 			{
-				createEditorInput: ({ resource }) => ({ editor: instantiationService.createInstance(GraphEditorInput, resource, false) }),
+				// An untyped open names the level in its options (the graph's own level changes do); any other open is a function graph.
+				createEditorInput: ({ resource, options }) => ({ editor: instantiationService.createInstance(GraphEditorInput, resource, (options as IGraphEditorOptions | undefined)?.level ?? 'function') }),
 			}
 		));
 	}
@@ -106,7 +107,7 @@ class ToggleGraphViewAction extends Action2 {
 		const commandService = accessor.get(ICommandService);
 		// Reopening carries the text editor's selection in the options; the graph shows the function at its start.
 		if (editorService.activeEditor instanceof GraphEditorInput) {
-			if (editorService.activeEditor.isWorkspace) {
+			if (editorService.activeEditor.level === 'repository') {
 				return; // a folder has no text to swap to
 			}
 			await commandService.executeCommand(REOPEN_ACTIVE_EDITOR_WITH_COMMAND_ID, DEFAULT_EDITOR_ASSOCIATION.id);
@@ -137,6 +138,34 @@ class OpenGraphViewToSideAction extends Action2 {
 			return;
 		}
 		await editorService.openEditor({ resource: control.getModel().uri, options: { override: GraphEditorInput.EDITOR_ID, selection: control.getSelection() } }, SIDE_GROUP);
+	}
+}
+
+/**
+ * Goes one step up in the active graph: closes the last opened box, else shows the parent level (function, file, repository).
+ */
+class GraphUpAction extends Action2 {
+
+	constructor() {
+		super({
+			id: 'opaqueGraph.up',
+			title: localize2('opaqueGraph.up', "Graph: Up One Level"),
+			category,
+			f1: true,
+			keybinding: {
+				weight: KeybindingWeight.WorkbenchContrib,
+				primary: KeyMod.Alt | KeyCode.UpArrow,
+				// Not inside a code box's text editor: there Alt+Up moves lines.
+				when: ContextKeyExpr.and(ActiveEditorContext.isEqualTo(GraphEditor.ID), EditorAreaFocusContext, EditorContextKeys.editorTextFocus.toNegated()),
+			},
+		});
+	}
+
+	run(accessor: ServicesAccessor): void {
+		const pane = accessor.get(IEditorService).activeEditorPane;
+		if (pane instanceof GraphEditor) {
+			pane.up();
+		}
 	}
 }
 
@@ -238,7 +267,7 @@ class ShowWorkspaceGraphAction extends Action2 {
 		if (!folderUri) {
 			return;
 		}
-		const input = accessor.get(IInstantiationService).createInstance(GraphEditorInput, folderUri, true);
+		const input = accessor.get(IInstantiationService).createInstance(GraphEditorInput, folderUri, 'repository');
 		await accessor.get(IEditorService).openEditor(input);
 	}
 }
@@ -246,6 +275,7 @@ class ShowWorkspaceGraphAction extends Action2 {
 registerAction2(ToggleGraphViewAction);
 registerAction2(ShowWorkspaceGraphAction);
 registerAction2(OpenGraphViewToSideAction);
+registerAction2(GraphUpAction);
 registerAction2(AddCodeBoxAction);
 registerAction2(SetPortsAction);
 registerAction2(TidyGraphAction);

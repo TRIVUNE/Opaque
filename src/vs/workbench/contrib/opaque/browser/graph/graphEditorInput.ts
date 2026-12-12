@@ -10,6 +10,9 @@ import { IInstantiationService } from '../../../../../platform/instantiation/com
 import { GroupIdentifier, IEditorSerializer, IRevertOptions, IUntypedEditorInput } from '../../../../common/editor.js';
 import { EditorInput } from '../../../../common/editor/editorInput.js';
 import { ITextFileSaveOptions, ITextFileService } from '../../../../services/textfile/common/textfiles.js';
+import type { GraphLevel } from '../../common/graph/levels.js';
+
+export type { GraphLevel };
 
 /**
  * Editor input that shows one file as a graph. Its unsaved state, save and revert are those of the file.
@@ -21,9 +24,9 @@ export class GraphEditorInput extends EditorInput {
 	static readonly EDITOR_ID = 'opaque.graph';
 
 	constructor(
+		/** A workspace folder for the repository level, else the file. */
 		readonly resource: URI,
-		/** Whether the input draws the workspace graph of a folder instead of the graph of a file. */
-		readonly isWorkspace = false,
+		readonly level: GraphLevel = 'function',
 		@ITextFileService private readonly _textFileService: ITextFileService,
 	) {
 		super();
@@ -43,14 +46,17 @@ export class GraphEditorInput extends EditorInput {
 	}
 
 	override getName(): string {
-		if (this.isWorkspace) {
+		if (this.level === 'repository') {
 			return localize('opaqueGraph.workspaceInputName', "{0} (Workspace Graph)", basename(this.resource));
+		}
+		if (this.level === 'file') {
+			return localize('opaqueGraph.fileInputName', "{0} (File Graph)", basename(this.resource));
 		}
 		return localize('opaqueGraph.inputName', "{0} (Graph)", basename(this.resource));
 	}
 
 	override isDirty(): boolean {
-		return !this.isWorkspace && this._textFileService.isDirty(this.resource);
+		return this.level !== 'repository' && this._textFileService.isDirty(this.resource);
 	}
 
 	override async save(group: GroupIdentifier, options?: ITextFileSaveOptions): Promise<EditorInput | undefined> {
@@ -63,7 +69,7 @@ export class GraphEditorInput extends EditorInput {
 	}
 
 	override matches(otherInput: EditorInput | IUntypedEditorInput): boolean {
-		return super.matches(otherInput) || (otherInput instanceof GraphEditorInput && isEqual(this.resource, otherInput.resource) && this.isWorkspace === otherInput.isWorkspace);
+		return super.matches(otherInput) || (otherInput instanceof GraphEditorInput && isEqual(this.resource, otherInput.resource) && this.level === otherInput.level);
 	}
 
 	override toUntyped(): IResourceEditorInput {
@@ -73,7 +79,9 @@ export class GraphEditorInput extends EditorInput {
 
 interface ISerializedGraphEditorInput {
 	readonly resource: UriComponents;
-	/** Missing in data saved before workspace graphs existed. */
+	/** Missing in data saved before levels existed. */
+	readonly level?: GraphLevel;
+	/** Only in data saved before levels existed: true is the repository level. */
 	readonly isWorkspace?: boolean;
 }
 
@@ -90,11 +98,12 @@ export class GraphEditorInputSerializer implements IEditorSerializer {
 		if (!(editor instanceof GraphEditorInput)) {
 			return undefined;
 		}
-		return JSON.stringify({ resource: editor.resource.toJSON(), isWorkspace: editor.isWorkspace } satisfies ISerializedGraphEditorInput);
+		return JSON.stringify({ resource: editor.resource.toJSON(), level: editor.level } satisfies ISerializedGraphEditorInput);
 	}
 
 	deserialize(instantiationService: IInstantiationService, serializedEditor: string): GraphEditorInput {
 		const data: ISerializedGraphEditorInput = JSON.parse(serializedEditor);
-		return instantiationService.createInstance(GraphEditorInput, URI.revive(data.resource), data.isWorkspace ?? false);
+		const level = data.level ?? (data.isWorkspace ? 'repository' : 'function');
+		return instantiationService.createInstance(GraphEditorInput, URI.revive(data.resource), level);
 	}
 }
