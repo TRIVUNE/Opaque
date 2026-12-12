@@ -132,3 +132,9 @@ Readability and precision come first: the graph must make the code clearer, neve
 3. The toolbar rows. Check: a screenshot of each level.
 4. The activity bar icon, its badge and the Graph view. Check: the badge follows the level; a click on a line opens it.
 5. A faster repository read (it reads up to 5,000 files before it draws). Check: time to first drawing on this repo, before and after.
+6. Large graphs: a level that does not fit at 75% gets fewer and shorter cords, in this order, stopping when it passes check 4 and 5:
+   1. A long cord, or an outlet with many users, is drawn as a short named stub at both ends; hovering or selecting the box draws the whole cord. The idea is Max's `send` and `receive` by name (`research/MAX_GEN.md`, section 5).
+   2. Boxes that use mostly each other fold into one group box, opened in place like a folder (the idea of Max's Encapsulate).
+   3. In a long function, a finished block stays one text box until opened, as Gen keeps involved code in a codebox (`research/MAX_GEN.md`, section 4).
+
+   Check: screenshots of `common/graph` and of `layoutGraph`, before and after. Max's program is not decompiled: its shipped docs and examples answer these questions, and nothing of its code is taken.
