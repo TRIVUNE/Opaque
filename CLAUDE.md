@@ -63,6 +63,25 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 
 Single-context: `opaque/GLOSSARY.md` and `opaque/docs/adr/`. See `opaque/docs/agents/domain.md`.
 
+## Pstack is the default (user, 2026-12-12)
+- Run every feature, bug, refactor and speed task as `/pstack:poteto-mode`: read
+  `~/.claude/plugins/cache/cursor-plugins/pstack/*/skills/poteto-mode/SKILL.md` and follow its playbook.
+  A change of a few lines stays in the session, with no agents.
+- Before any Pstack agent starts, send one line per agent: role, task, model, effort, why. Mark your suggestion.
+  Start only after the user says yes or names other models. A yes covers that task only.
+- Suggested models (start from these, change one when the task needs it, and say why):
+
+| Role | Model, effort |
+| --- | --- |
+| Code: feature, refactor, bug fix, speed | Sonnet, medium |
+| Measured loop (hillclimb) | Sonnet, low |
+| Judgment and prose | Sonnet, medium |
+| Reading and wide search (swarm) | Haiku, low |
+| Competing designs (arena), and their judge | Sonnet, low |
+| Review (interrogate): routine change | Sonnet, medium |
+| Review: security, data loss, bug across layers | Opus, medium |
+| Driving the app to verify | Sonnet, low |
+
 ## Workers (OpenCode)
 - Workers write the code; Claude plans, writes the task, reviews the diff and runs the "done when" check.
 - Every task names its exact files and says "read only these files": VS Code is too large to explore.
