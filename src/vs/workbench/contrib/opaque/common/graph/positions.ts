@@ -3,7 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { Box, Graph } from './graph.js';
-import type { Layout, Place } from './layout.js';
+import { LANE_WIDTH, type Layout, type Place } from './layout.js';
 
 /** A kept position for one box, keyed by box key. */
 export type Positions = Record<string, { x: number; y: number }>;
@@ -28,6 +28,7 @@ export function placeBoxes(layout: Layout, graph: Graph, positions: Positions): 
 		places.set(id, { ...place });
 	}
 
+	const moved = new Set<number>();
 	for (const box of graph.boxes) {
 		const key = boxKey(box, graph.boxes);
 		const kept = positions[key];
@@ -35,6 +36,7 @@ export function placeBoxes(layout: Layout, graph: Graph, positions: Positions): 
 		if (!kept || !place) {
 			continue;
 		}
+		moved.add(box.id);
 		places.set(box.id, { ...place, x: kept.x, y: kept.y });
 	}
 
@@ -45,5 +47,18 @@ export function placeBoxes(layout: Layout, graph: Graph, positions: Positions): 
 		height = Math.max(height, place.y + place.height + 20);
 	}
 
-	return { places, width, height };
+	// A lane no longer fits once one of its cord's boxes moved or a moved box covers it: that cord is drawn direct.
+	const routes = new Map<string, { x: number; y: number }[]>();
+	for (const [key, waypoints] of layout.routes) {
+		const ends = key.split('>').map(Number);
+		const coversLane = (id: number): boolean => waypoints.some(point => {
+			const place = places.get(id);
+			return place !== undefined && point.x + LANE_WIDTH / 2 > place.x && point.x - LANE_WIDTH / 2 < place.x + place.width && point.y >= place.y && point.y <= place.y + place.height;
+		});
+		if (!ends.some(id => moved.has(id)) && ![...moved].some(coversLane)) {
+			routes.set(key, waypoints);
+		}
+	}
+
+	return { places, routes, width, height };
 }

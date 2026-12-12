@@ -23,6 +23,9 @@ const ORDER_INSET = 4;
 /** Distance from the top edge of a branch's drawing up to the baseline of its name. */
 const BRANCH_NAME_BASELINE = 4;
 
+/** Distance from a cord to the left edge of its count. */
+const COUNT_OFFSET = 8;
+
 /** XML entities for the five characters that must not appear raw in text. */
 const XML_ENTITIES: Record<string, string> = {
 	'&': '&amp;',
@@ -67,6 +70,33 @@ export function renderTree(graph: Graph, layout: Layout): SvgNode {
 	return { tag: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: String(layout.width), height: String(layout.height) }, children: renderContents(graph, layout, false) };
 }
 
+type Point = { x: number; y: number };
+
+/** The path of a cord with no lane: one curve from the outlet down to the inlet. */
+function directPath(start: Point, end: Point): string {
+	const bend = Math.max(CURVE_MIN, (end.y - start.y) / 2);
+	return `M ${start.x} ${start.y} C ${start.x} ${start.y + bend} ${end.x} ${end.y - bend} ${end.x} ${end.y}`;
+}
+
+/**
+ * The path of a cord that passes lanes: one curve from each point to the next. The cord leaves its outlet and enters its inlet
+ * heading down, and passes every lane heading the way the cord travels (down, or up for a cord that runs up).
+ */
+function routedPath(start: Point, waypoints: Point[], end: Point): string {
+	const direction = waypoints[waypoints.length - 1].y >= waypoints[0].y ? 1 : -1;
+	const points = [start, ...waypoints, end];
+	let d = `M ${start.x} ${start.y}`;
+	for (let index = 1; index < points.length; index++) {
+		const from = points[index - 1];
+		const to = points[index];
+		const bend = Math.max(CURVE_MIN, Math.abs(to.y - from.y) / 2);
+		const leave = index === 1 ? 1 : direction;
+		const arrive = index === points.length - 1 ? -1 : -direction;
+		d += ` C ${from.x} ${from.y + leave * bend} ${to.x} ${to.y + arrive * bend} ${to.x} ${to.y}`;
+	}
+	return d;
+}
+
 /**
  * The cords and boxes of one graph. `inner` is true for a graph drawn inside a group box: its boxes get the class `inner`
  * and nothing carries a `data-*` attribute, so the pane cannot find or select them.
@@ -85,17 +115,17 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean): SvgNode[]
 		}
 		const start = outletPoint(from, Math.max(0, sender.outlets.indexOf(cord.name)), sender.outlets.length);
 		const end = inletPoint(to, Math.max(0, receiver.inlets.indexOf(cord.name)), receiver.inlets.length);
-		const bend = Math.max(CURVE_MIN, (end.y - start.y) / 2);
+		const waypoints = layout.routes.get(`${cord.from}>${cord.to}`) ?? [];
 		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name });
-		const d = `M ${start.x} ${start.y} C ${start.x} ${start.y + bend} ${end.x} ${end.y - bend} ${end.x} ${end.y}`;
+		const d = waypoints.length > 0 ? routedPath(start, waypoints, end) : directPath(start, end);
 		// A wide transparent copy under the cord makes it easy to click.
 		children.push({ tag: 'path', attributes: { class: 'cord-hit', ...cordData, d } });
 		// A cord that does not end below its start runs up: it is a cycle's returning cord.
 		children.push({ tag: 'path', attributes: { class: end.y <= start.y ? 'cord up' : 'cord', ...cordData, d } });
 		if (cord.count !== undefined && cord.count > 1) {
-			// The middle of the curve is the middle between its two ends.
-			const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-			children.push({ tag: 'text', attributes: { class: 'cord-count', x: String(middle.x), y: String(middle.y), 'text-anchor': 'middle' }, text: String(cord.count) });
+			// The label sits beside the cord: at its first lane, or right of the middle between its two ends.
+			const anchor = waypoints[0] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+			children.push({ tag: 'text', attributes: { class: 'cord-count', x: String(anchor.x + COUNT_OFFSET), y: String(anchor.y), 'text-anchor': 'start' }, text: String(cord.count) });
 		}
 	}
 

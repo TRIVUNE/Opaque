@@ -4,7 +4,7 @@
 
 import assert from 'assert';
 import type { Graph } from '../../../common/graph/graph.js';
-import { layoutGraph, MAX_ROW_WIDTH } from '../../../common/graph/layout.js';
+import { LANE_WIDTH, layoutGraph, MAX_ROW_WIDTH } from '../../../common/graph/layout.js';
 import { renderGraph } from '../../../common/graph/render.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 
@@ -179,6 +179,27 @@ suite('Opaque - Graph layout', () => {
 		};
 		const layout = layoutGraph(repository);
 		assert.deepStrictEqual(repository.boxes.map(box => [box.id, layout.places.get(box.id)?.y]), [[1, 240], [2, 130], [3, 20]]);
+	});
+
+	test('gives a cord that skips rows a lane beside the boxes of each row it passes', () => {
+		const fileBox = (id: number, label: string) => ({ id, label, file: label, start: 0, end: 0, inlets: [], outlets: [] });
+		const chain: Graph = {
+			name: 'chain',
+			boxes: [fileBox(1, 'base'), fileBox(2, 'platform'), fileBox(3, 'editor'), fileBox(4, 'workbench')],
+			cords: [[1, 2], [1, 3], [1, 4], [2, 3], [3, 4]].map(([from, to]) => ({ from, to, name: '' })),
+		};
+		const layout = layoutGraph(chain);
+		const overlapping = [...layout.routes.values()].flat().filter(point => [...layout.places.values()].some(place =>
+			point.y >= place.y && point.y <= place.y + place.height && point.x + LANE_WIDTH / 2 > place.x && point.x - LANE_WIDTH / 2 < place.x + place.width));
+		assert.deepStrictEqual({
+			keys: [...layout.routes.keys()],
+			waypoints: [...layout.routes.values()].map(points => points.length),
+			overlapping,
+		}, { keys: ['1>3', '1>4'], waypoints: [1, 2], overlapping: [] });
+	});
+
+	test('keeps no route in a graph without cords that skip rows', () => {
+		assert.strictEqual(layoutGraph(diamond).routes.size, 0);
 	});
 
 	test('breaks a cycle at the cord into the box that is imported most, which runs up', () => {

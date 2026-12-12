@@ -22,6 +22,8 @@ const MARGIN = 20;
 const LAYER_GAP = 60;
 /** Space between two boxes side by side in the same layer. */
 const BOX_GAP = 20;
+/** Width of the free slot a long cord gets in each row it passes, in pixels. */
+export const LANE_WIDTH = 44;
 /** The widest a row of boxes may be, in pixels; a wider row continues in a new row below it. */
 export const MAX_ROW_WIDTH = 1400;
 
@@ -49,9 +51,11 @@ export interface Place {
 	branches?: BranchPlace[];
 }
 
-/** One place per box id, plus the size of the whole drawing. */
+/** One place per box id, plus the size of the whole drawing and the lanes of cords that skip rows. */
 export interface Layout {
 	places: Map<number, Place>;
+	/** Waypoints of a cord that passes other rows, in travel order, keyed `${from}>${to}`; cords without lanes have no entry. */
+	routes: Map<string, { x: number; y: number }[]>;
 	width: number;
 	height: number;
 }
@@ -229,6 +233,106 @@ function wrapRow(row: Box[], widthOf: (box: Box) => number, maxWidth: number): B
 	return lines;
 }
 
+/** A cord whose two ends are more than one row apart; `first` and `last` are the rows of its sender and receiver. */
+interface LongCord {
+	key: string;
+	from: number;
+	to: number;
+	first: number;
+	last: number;
+}
+
+/** What fills a row: a box, or the lane of the cord with `laneKey`. */
+interface Slot {
+	box?: Box;
+	laneKey?: string;
+}
+
+/** The key of a cord in `Layout.routes`. */
+function routeKey(cord: Cord): string {
+	return `${cord.from}>${cord.to}`;
+}
+
+/** The cords whose ends are more than one row apart, one per sender and receiver. */
+function findLongCords(cords: Cord[], rowOf: ReadonlyMap<number, number>): LongCord[] {
+	const found = new Map<string, LongCord>();
+	for (const cord of cords) {
+		const first = rowOf.get(cord.from);
+		const last = rowOf.get(cord.to);
+		if (first === undefined || last === undefined || Math.abs(last - first) < 2) {
+			continue;
+		}
+		found.set(routeKey(cord), { key: routeKey(cord), from: cord.from, to: cord.to, first, last });
+	}
+	return [...found.values()];
+}
+
+/** Whether the cord passes the row: the row lies strictly between its two ends. */
+function passesRow(cord: LongCord, row: number): boolean {
+	return row > Math.min(cord.first, cord.last) && row < Math.max(cord.first, cord.last);
+}
+
+/** The width of a row of slots, with the gaps between them. */
+function lineWidth(slots: Slot[], widthOf: (slot: Slot) => number): number {
+	return slots.reduce((sum, slot) => sum + widthOf(slot), 0) + Math.max(0, slots.length - 1) * BOX_GAP;
+}
+
+/** The left edge of every slot of a row that starts at `start`. */
+function slotLefts(slots: Slot[], widthOf: (slot: Slot) => number, start: number): number[] {
+	let left = start;
+	return slots.map(slot => {
+		const slotLeft = left;
+		left += widthOf(slot) + BOX_GAP;
+		return slotLeft;
+	});
+}
+
+/** Adds the lane of every long cord to each line of the layers it passes, next to where the straight line between its ends crosses the row. */
+function addLanes(lines: Box[][], lineLayers: number[], longCords: LongCord[], widthOfBox: (box: Box) => number): Slot[][] {
+	const boxSlots = lines.map(line => line.map((box): Slot => ({ box })));
+	const widthOf = (slot: Slot): number => slot.box ? widthOfBox(slot.box) : LANE_WIDTH;
+	if (longCords.length === 0) {
+		return boxSlots;
+	}
+
+	// Where each box would sit without lanes: the straight line between a cord's ends is read from these.
+	const widths = boxSlots.map(slots => lineWidth(slots, widthOf));
+	const widest = Math.max(0, ...widths);
+	const centres = new Map<number, number>();
+	for (const [line, slots] of boxSlots.entries()) {
+		const lefts = slotLefts(slots, widthOf, (widest - widths[line]) / 2);
+		slots.forEach((slot, index) => centres.set(slot.box?.id ?? -1, lefts[index] + widthOf(slot) / 2));
+	}
+
+	return boxSlots.map((slots, line) => {
+		const lanes = longCords
+			.filter(cord => passesRow(cord, lineLayers[line]))
+			.map(cord => {
+				const startX = centres.get(cord.from) ?? 0;
+				const endX = centres.get(cord.to) ?? 0;
+				const target = startX + (endX - startX) * (lineLayers[line] - cord.first) / (cord.last - cord.first);
+				return { key: cord.key, target, startX, endX };
+			})
+			.sort((a, b) => a.startX - b.startX || a.endX - b.endX || a.key.localeCompare(b.key));
+
+		// Lanes keep their order; each goes before the first box whose centre lies right of its target.
+		const merged: Slot[] = [];
+		let next = 0;
+		for (const slot of slots) {
+			const centre = centres.get(slot.box?.id ?? -1) ?? 0;
+			while (next < lanes.length && lanes[next].target < centre) {
+				merged.push({ laneKey: lanes[next].key });
+				next++;
+			}
+			merged.push(slot);
+		}
+		for (; next < lanes.length; next++) {
+			merged.push({ laneKey: lanes[next].key });
+		}
+		return merged;
+	});
+}
+
 /**
  * Places every box of the graph top to bottom by data flow, and inside a row in the order that crosses fewest cords.
  * `level` is how deep the graph sits: 1 for a function, 2 for a branch of its control boxes, and so on.
@@ -260,28 +364,55 @@ export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH
 	const sizeOf = (box: Box): BoxSize => sizes.get(box.id) ?? { width: boxWidth(box), height: BOX_HEIGHT };
 
 	// A long layer continues in a new row; the boxes without cords follow in their own rows.
+	// A row that long cords pass keeps room for their lanes.
 	const widthOf = (box: Box): number => sizeOf(box).width;
-	const lines = [...rows.flatMap(row => wrapRow(row, widthOf, maxRowWidth)), ...wrapRow(loose, widthOf, maxRowWidth)];
+	const layerOf = new Map<number, number>();
+	for (const box of boxes) {
+		if (layers.has(box.id)) {
+			layerOf.set(box.id, (layers.get(box.id) ?? 0) - firstLayer);
+		}
+	}
+	const passingLayers = findLongCords(graph.cords, layerOf);
+	const roomForLanes = (layer: number): number => passingLayers.filter(cord => passesRow(cord, layer)).length * (LANE_WIDTH + BOX_GAP);
+	const layerLines = rows.map((row, layer) => wrapRow(row, widthOf, maxRowWidth - roomForLanes(layer)));
+	const looseLines = wrapRow(loose, widthOf, maxRowWidth);
+	const lines = [...layerLines.flat(), ...looseLines];
+	const lineLayers = [...layerLines.flatMap((rowLines, layer) => rowLines.map(() => layer)), ...looseLines.map(() => -1)];
+
+	// A cord that skips a layer gets a lane in every line of each layer it passes, so it runs beside the boxes.
+	const longCords = passingLayers;
+	const slotLines = addLanes(lines, lineLayers, longCords, widthOf);
+	const slotWidth = (slot: Slot): number => slot.box ? widthOf(slot.box) : LANE_WIDTH;
 
 	// Centre every row on the widest one, so the drawing hangs from a middle axis.
-	const widths = lines.map(row => row.reduce((sum, box) => sum + sizeOf(box).width, 0) + Math.max(0, row.length - 1) * BOX_GAP);
+	const widths = slotLines.map(slots => lineWidth(slots, slotWidth));
 	const widest = Math.max(0, ...widths);
 
 	const places = new Map<number, Place>();
+	const lanePoints = new Map<string, { x: number; y: number }>();
 	let top = MARGIN;
-	for (const [layer, row] of lines.entries()) {
-		let left = MARGIN + (widest - widths[layer]) / 2;
-		let rowHeight = 0;
-		for (const box of row) {
-			const { width, height, branches } = sizeOf(box);
-			places.set(box.id, branches ? { x: left, y: top, width, height, branches } : { x: left, y: top, width, height });
-			left += width + BOX_GAP;
-			rowHeight = Math.max(rowHeight, height);
+	for (const [line, slots] of slotLines.entries()) {
+		const lefts = slotLefts(slots, slotWidth, MARGIN + (widest - widths[line]) / 2);
+		const rowHeight = Math.max(0, ...slots.map(slot => slot.box ? sizeOf(slot.box).height : 0));
+		for (const [index, slot] of slots.entries()) {
+			if (!slot.box) {
+				lanePoints.set(`${line}:${slot.laneKey}`, { x: lefts[index] + LANE_WIDTH / 2, y: top + rowHeight / 2 });
+				continue;
+			}
+			const { width, height, branches } = sizeOf(slot.box);
+			places.set(slot.box.id, branches ? { x: lefts[index], y: top, width, height, branches } : { x: lefts[index], y: top, width, height });
 		}
 		top += rowHeight + LAYER_GAP;
 	}
 
+	// The waypoints of a cord are the lanes it passes, in the order the cord travels.
+	const routes = new Map<string, { x: number; y: number }[]>();
+	for (const cord of longCords) {
+		const waypoints = lines.flatMap((_, line) => lanePoints.get(`${line}:${cord.key}`) ?? []);
+		routes.set(cord.key, cord.last > cord.first ? waypoints : waypoints.reverse());
+	}
+
 	// `top` is the bottom of the last row plus a layer gap, which the drawing does not keep.
 	const bottom = lines.length > 0 ? top - LAYER_GAP : MARGIN;
-	return { places, width: widest + 2 * MARGIN, height: bottom + MARGIN };
+	return { places, routes, width: widest + 2 * MARGIN, height: bottom + MARGIN };
 }

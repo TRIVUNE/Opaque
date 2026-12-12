@@ -85,6 +85,24 @@ suite('Opaque - Graph render', () => {
 		}, { up: 1, down: 1, counts: ['3'] });
 	});
 
+	test('draws a routed cord through its lane and puts its count beside the lane', () => {
+		const fileBox = (id: number, label: string) => ({ id, label, file: label, start: 0, end: 0, inlets: [], outlets: [] });
+		const chain: Graph = {
+			name: 'chain',
+			boxes: [fileBox(1, 'a'), fileBox(2, 'b'), fileBox(3, 'c')],
+			cords: [{ from: 1, to: 2, name: '' }, { from: 2, to: 3, name: '' }, { from: 1, to: 3, name: '', count: 12 }],
+		};
+		const layout = layoutGraph(chain);
+		const lane = layout.routes.get('1>3')?.[0];
+		assert.ok(lane);
+		const svg = renderGraph(chain, layout);
+		const routed = svg.match(/class="cord" data-from="1" data-to="3"[^>]* d="([^"]*)"/)?.[1] ?? '';
+		assert.deepStrictEqual({
+			throughLane: routed.includes(` ${lane.x} ${lane.y}`),
+			count: svg.match(/class="cord-count" x="([^"]*)" y="([^"]*)" text-anchor="start">12</)?.slice(1),
+		}, { throughLane: true, count: [String(lane.x + 8), String(lane.y)] });
+	});
+
 	test('writes every element, attribute and text in a fixed order', () => {
 		const controlBox: Graph = {
 			name: 'f',
