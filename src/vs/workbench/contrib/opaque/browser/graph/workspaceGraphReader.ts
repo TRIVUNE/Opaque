@@ -96,9 +96,13 @@ export class WorkspaceGraphReader extends Disposable {
 				throw new CancellationError();
 			}
 			await this._waitForIdle(token);
-			for (const file of readable.slice(start, start + BATCH_SIZE)) {
+			// The files of a batch are read together, since most of the time goes to waiting for the disk.
+			const batch = await Promise.all(readable.slice(start, start + BATCH_SIZE).map(async file => {
 				// A file deleted or unreadable while the folder is read is a box without imports.
 				const entry = await this._entry(file.uri, file.languageId).catch((): FileEntry => ({ mtime: -1, imports: [] }));
+				return { file, entry };
+			}));
+			for (const { file, entry } of batch) {
 				files.push({ path: file.path, imports: entry.imports, purpose: entry.purpose });
 				if (entry.rules) {
 					rulesByPath.set(file.path, entry.rules);

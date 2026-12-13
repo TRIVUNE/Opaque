@@ -165,10 +165,14 @@ export function addCord(cords: Cord[], cord: Cord): void {
 
 /** Gives each box the names of the cords that leave and enter it, in first-seen order, no duplicates. */
 export function addPorts(boxes: Box[], cords: Cord[]): void {
+	// One pass over the cords: a workspace graph has thousands of boxes and cords.
+	const ports = new Map(boxes.map(box => [box.id, { inlets: new Set<string>(), outlets: new Set<string>() }]));
+	for (const cord of cords) {
+		ports.get(cord.from)?.outlets.add(cord.name);
+		ports.get(cord.to)?.inlets.add(cord.toPort ?? cord.name);
+	}
 	for (const box of boxes) {
-		const outlets = new Set(cords.filter(cord => cord.from === box.id).map(cord => cord.name));
-		const inlets = new Set(cords.filter(cord => cord.to === box.id).map(cord => cord.toPort ?? cord.name));
-		box.outlets = [...outlets];
-		box.inlets = [...inlets];
+		box.outlets = [...ports.get(box.id)!.outlets];
+		box.inlets = [...ports.get(box.id)!.inlets];
 	}
 }

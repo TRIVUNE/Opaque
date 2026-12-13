@@ -3,7 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { posix } from '../../../../../base/common/path.js';
-import type { Box, Graph } from './graph.js';
+import type { Box, Cord, Graph } from './graph.js';
 import type { ImportRef } from './imports.js';
 import type { ModulePaths } from './languages.js';
 import { addPorts } from './plan.js';
@@ -94,12 +94,13 @@ interface FolderNode {
 	files: { name: string; path: string; purpose?: string }[];
 	readmePurpose?: string;
 	ids: Map<string, number>;
+	cords: Map<string, Cord>; // the graph's cords by their ends and name
 	graph: Graph;
 }
 
 /** An empty folder node whose graph is named `name`. */
 function newFolderNode(name: string): FolderNode {
-	return { folders: new Map(), files: [], ids: new Map(), graph: { name, boxes: [], cords: [] } };
+	return { folders: new Map(), files: [], ids: new Map(), cords: new Map(), graph: { name, boxes: [], cords: [] } };
 }
 
 /** Fills the node's graph: one box per sub-folder (opening into its own graph), then one per file, each in name order. */
@@ -148,15 +149,18 @@ function countImport(root: FolderNode, importedPath: string, importerPath: strin
 	if (from === undefined || to === undefined || from === to) {
 		return;
 	}
-	const existing = node.graph.cords.find(cord => cord.from === from && cord.to === to && cord.name === name);
+	const key = `${from} ${to} ${name}`;
+	const existing = node.cords.get(key);
 	if (existing) {
 		existing.count = (existing.count ?? 1) + 1;
 		if (!typeOnly) {
 			delete existing.typeOnly;
 		}
 	} else {
-		const sender = node.graph.boxes.find(box => box.id === from)!;
-		node.graph.cords.push({ from, to, name, toPort: sender.label, ...(typeOnly ? { typeOnly: true as const } : {}) });
+		const sender = node.graph.boxes[from - 1]; // ids count the boxes from 1
+		const cord: Cord = { from, to, name, toPort: sender.label, ...(typeOnly ? { typeOnly: true as const } : {}) };
+		node.graph.cords.push(cord);
+		node.cords.set(key, cord);
 	}
 }
 

@@ -51,8 +51,8 @@ const NAME_LEAVES = /identifier|(^|_)name$|^variable$|^constructor$/;
 const UNBOUND_PARTS = /attribute|modifier|comment|string/;
 
 /**
- * Reads the imports of a parsed file, in source order. The walk does not enter an import, since an outer import holds inner ones.
- * The same walk sees every use of a name outside the imports, which marks the imported names used only as types.
+ * Reads the imports of a parsed file, in source order. Nothing inside an import is read again, since an outer import holds inner ones.
+ * The same pass sees every use of a name outside the imports, which marks the imported names used only as types.
  * Returns none when the table names no import node types.
  */
 export function readImports(root: TreeSitter.Node, table: LanguageTable): ImportRef[] {
@@ -62,23 +62,29 @@ export function readImports(root: TreeSitter.Node, table: LanguageTable): Import
 	const imports: ImportRef[] = [];
 	// Whether every use of a name so far is a type; a name with no use has no entry.
 	const usedOnlyAsType = new Map<string, boolean>();
-	const visit = (node: TreeSitter.Node): void => {
-		const rule = table.imports?.find(entry => entry.type === node.type);
+	// Tree-sitter finds the nodes of these types itself: a walk of the whole tree from here costs as much as the parse.
+	const types = [...new Set([...table.imports.map(entry => entry.type), ...table.identifiers, ...NAME_USES])];
+	let importEnd = 0;
+	for (const node of root.descendantsOfType(types)) {
+		// The nodes come in source order, a parent before its children, so one that starts before the last import ends is inside it.
+		if (!node?.isNamed || node.startIndex < importEnd) {
+			continue;
+		}
+		const rule = table.imports.find(entry => entry.type === node.type);
 		// A node of an import's type that names no module is not an import (TypeScript's `export function`).
 		const modules = rule ? importModules(node, rule.field) : [];
 		if (modules.length === 0) {
 			if (table.identifiers.includes(node.type) || NAME_USES.includes(node.type)) {
 				usedOnlyAsType.set(node.text, node.type === 'type_identifier' && !constructs(node) && (usedOnlyAsType.get(node.text) ?? true));
 			}
-			namedChildren(node).forEach(visit);
-			return;
+			continue;
 		}
+		importEnd = node.endIndex;
 		for (const { module, part } of modules) {
 			const names = importedNames(node, part, module, modules.map(entry => entry.part), table);
 			imports.push({ module, start: node.startIndex, end: node.endIndex, names });
 		}
-	};
-	visit(root);
+	}
 	for (const imported of imports.flatMap(importRef => importRef.names)) {
 		if (usedOnlyAsType.get(imported.local)) {
 			imported.typeOnly = true;
