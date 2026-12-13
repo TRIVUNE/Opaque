@@ -13,6 +13,7 @@ import { EditorContextKeys } from '../../../../../editor/common/editorContextKey
 import { localize, localize2 } from '../../../../../nls.js';
 import { Action2, MenuId, registerAction2 } from '../../../../../platform/actions/common/actions.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
+import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../../platform/configuration/common/configurationRegistry.js';
 import { ContextKeyExpr } from '../../../../../platform/contextkey/common/contextkey.js';
 import { SyncDescriptor } from '../../../../../platform/instantiation/common/descriptors.js';
 import { IInstantiationService, ServicesAccessor } from '../../../../../platform/instantiation/common/instantiation.js';
@@ -271,6 +272,24 @@ class ShowWorkspaceGraphAction extends Action2 {
 		await accessor.get(IEditorService).openEditor(input);
 	}
 }
+
+Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
+	id: 'opaqueGraph',
+	title: localize('opaqueGraph.configurationTitle', "Graph View"),
+	type: 'object',
+	properties: {
+		'opaqueGraph.cordStyle': {
+			type: 'string',
+			enum: ['curved', 'straight'],
+			enumDescriptions: [
+				localize('opaqueGraph.cordStyle.curved', "Cords are curves."),
+				localize('opaqueGraph.cordStyle.straight', "Cords are straight lines from outlet to inlet, as in Max."),
+			],
+			default: 'curved',
+			description: localize('opaqueGraph.cordStyle', "How the graph view draws the cords between boxes."),
+		},
+	},
+});
 
 registerAction2(ToggleGraphViewAction);
 registerAction2(ShowWorkspaceGraphAction);

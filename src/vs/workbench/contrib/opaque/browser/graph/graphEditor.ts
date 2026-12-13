@@ -58,12 +58,15 @@ import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
 import { readPlan } from '../../common/graph/plan.js';
 import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
 import { collectIdentifiers } from '../../common/graph/reader/tree.js';
-import { renderTree } from '../../common/graph/render.js';
+import { renderTree, type CordStyle, type SvgNode } from '../../common/graph/render.js';
 import { resolveImport } from '../../common/graph/workspace.js';
 import { GraphEditorInput } from './graphEditorInput.js';
 import { WorkspaceGraphReader } from './workspaceGraphReader.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
-import { svgElement } from './svgElement.js';
+import { patchSvgElement, svgElement } from './svgElement.js';
+
+/** The setting that picks curved or straight cords. */
+const CORD_STYLE_SETTING = 'opaqueGraph.cordStyle';
 
 /** Wait after a change of the text or the cursor before the graph is read again. */
 const READ_DELAY = 150;
@@ -202,6 +205,8 @@ export class GraphEditor extends EditorPane {
 	private _state: GraphState | undefined;
 	/** What is drawn now, so a read that changes nothing keeps the drawing, the selection and a drag. */
 	private _drawn: string | undefined;
+	/** The tree the drawing was built from, so a drag can change only what moved instead of building the drawing again. */
+	private _drawnTree: SvgNode | undefined;
 	private _reads = 0;
 	private _selection: GraphSelection | undefined;
 	/** The box under the pointer, whose cords light. */
@@ -255,6 +260,11 @@ export class GraphEditor extends EditorPane {
 	) {
 		super(GraphEditor.ID, group, telemetryService, themeService, _storageService);
 		this._workspaceReader = this._register(_instantiationService.createInstance(WorkspaceGraphReader));
+		this._register(_configurationService.onDidChangeConfiguration(event => {
+			if (event.affectsConfiguration(CORD_STYLE_SETTING)) {
+				this._draw();
+			}
+		}));
 	}
 
 	protected createEditor(parent: HTMLElement): void {
@@ -467,6 +477,7 @@ export class GraphEditor extends EditorPane {
 		this._selection = undefined;
 		this._hoveredBox = undefined;
 		this._drawn = undefined;
+		this._drawnTree = undefined;
 		this._drawingSize = undefined;
 		this._zoom = 1;
 		this._applyZoom();
@@ -675,6 +686,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		this._drawn = text;
+		this._drawnTree = undefined;
 		this._cancelDrag();
 		this._title.textContent = text;
 		reset(this._graph);
@@ -689,13 +701,16 @@ export class GraphEditor extends EditorPane {
 		}
 		const layout = this._layoutShownGraph(shown.graph, shown.names);
 		// Routing every cord on each pointer move makes a drag stutter: cords go around boxes again when the box is dropped.
-		const tree = renderTree(shown.graph, layout, !this._boxDrag?.moved);
+		const cordStyle: CordStyle = this._configurationService.getValue(CORD_STYLE_SETTING) === 'straight' ? 'straight' : 'curved';
+		const tree = renderTree(shown.graph, layout, !this._boxDrag?.moved, cordStyle);
 		const input = this.input instanceof GraphEditorInput ? this.input : undefined;
 		const drawn = JSON.stringify([input?.level, shown.names, tree]);
 		if (drawn === this._drawn) {
 			return;
 		}
+		const previousTree = this._drawnTree;
 		this._drawn = drawn;
+		this._drawnTree = tree;
 		this._drawingSize = { width: layout.width, height: layout.height };
 		if (!this._boxDrag) {
 			this._cancelDrag();
@@ -720,7 +735,10 @@ export class GraphEditor extends EditorPane {
 			crumbs.push(' — ', localize('opaqueGraph.emptyGraph', "nothing to draw"));
 		}
 		reset(this._title, ...crumbs);
-		if (this._newBox.value) {
+		const drawing = this._graph.firstElementChild;
+		if (this._boxDrag && previousTree && drawing && patchSvgElement(drawing, previousTree, tree)) {
+			// A box drag changes positions only: the same elements stay, with new coordinates.
+		} else if (this._newBox.value) {
 			// Replace only the drawing: taking the code box out of the page would blur it, which closes it.
 			this._graph.firstElementChild?.replaceWith(svgElement(tree));
 		} else {

@@ -86,9 +86,12 @@ function serialize(node: SvgNode): string {
 	return `<${node.tag}${attributes}/>`;
 }
 
+/** How a cord is drawn: as a curve, or as one straight line from outlet to inlet, as in Max. */
+export type CordStyle = 'curved' | 'straight';
+
 /** Turns the graph and its layout into the tree of one standalone SVG element. With `route` false every cord keeps its curve, which is quick enough to redraw while a box is dragged. */
-export function renderTree(graph: Graph, layout: Layout, route = true): SvgNode {
-	return { tag: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: String(layout.width), height: String(layout.height) }, children: renderContents(graph, layout, false, route) };
+export function renderTree(graph: Graph, layout: Layout, route = true, style: CordStyle = 'curved'): SvgNode {
+	return { tag: 'svg', attributes: { xmlns: 'http://www.w3.org/2000/svg', width: String(layout.width), height: String(layout.height) }, children: renderContents(graph, layout, false, route, style) };
 }
 
 /** The curve of a cord with no lane: from the outlet down to the inlet. */
@@ -161,7 +164,7 @@ interface DrawnCord {
 }
 
 /** Draws every cord between two placed boxes; a cord whose curve would pass behind a box goes around the boxes instead. */
-function drawCords(graph: Graph, layout: Layout, route: boolean): DrawnCord[] {
+function drawCords(graph: Graph, layout: Layout, route: boolean, style: CordStyle): DrawnCord[] {
 	const boxes = [...layout.places.values()].map(place => ({ ...place, x: place.x - NUMBER_ROOM, width: place.width + NUMBER_ROOM }));
 	const crossing: DrawnCord[] = [];
 	const drawn = graph.cords.flatMap(cord => {
@@ -179,10 +182,12 @@ function drawCords(graph: Graph, layout: Layout, route: boolean): DrawnCord[] {
 		const stubbed = layout.stubs.has(cord);
 		// Another cord between the same two boxes may have lanes; a stub cord never takes them.
 		const waypoints = (stubbed ? undefined : layout.routes.get(`${cord.from}>${cord.to}`)) ?? [];
+		// A straight cord is one line, like a Max patch cord: it takes no lanes and does not go around boxes.
+		const straight = style === 'straight';
 		const curves = waypoints.length > 0 ? laneCurves(start, waypoints, end) : [directCurve(start, end)];
 		// The count sits at the cord's first lane, or at the middle between its two ends.
-		const entry: DrawnCord = { cord, start, end, d: curvedPath(curves), countAnchor: waypoints[0] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }, stubbed };
-		if (route && curves.some(curve => boxes.some(box => curveEntersBox(curve, box)))) {
+		const entry: DrawnCord = { cord, start, end, d: straight ? `M ${start.x} ${start.y} L ${end.x} ${end.y}` : curvedPath(curves), countAnchor: (straight ? undefined : waypoints[0]) ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }, stubbed };
+		if (route && !straight && curves.some(curve => boxes.some(box => curveEntersBox(curve, box)))) {
 			crossing.push(entry);
 		}
 		return [entry];
@@ -245,7 +250,7 @@ function stubNodes(stubs: Stub[], layout: Layout, data: (attributes: Record<stri
  * The cords and boxes of one graph. `inner` is true for a graph drawn inside a group box: its boxes get the class `inner`
  * and nothing carries a `data-*` attribute, so the pane cannot find or select them.
  */
-function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boolean): SvgNode[] {
+function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boolean, style: CordStyle): SvgNode[] {
 	const children: SvgNode[] = [];
 	const data = (attributes: Record<string, string>): Record<string, string> => inner ? {} : attributes;
 
@@ -259,7 +264,7 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 		return id;
 	};
 
-	for (const { cord, start, end, d, countAnchor, stubbed } of drawCords(graph, layout, route)) {
+	for (const { cord, start, end, d, countAnchor, stubbed } of drawCords(graph, layout, route, style)) {
 		// A stub cord lists its two stubs, so the pane lights it while one is hovered.
 		const stubData: Record<string, string> = stubbed ? { 'data-stubs': `${addStub('out', cord.from, start, cord.name, cord.to)} ${addStub('in', cord.to, end, cord.name, cord.from)}` } : {};
 		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name, ...stubData });
@@ -329,7 +334,7 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 				attributes: { class: 'group', transform: `translate(${place.x + branch.dx} ${place.y + branch.dy})` },
 				children: [
 					{ tag: 'text', attributes: { class: 'branch-name', x: '0', y: String(-BRANCH_NAME_BASELINE) }, text: branch.name },
-					...renderContents(branchGraph, branch.layout, true, route),
+					...renderContents(branchGraph, branch.layout, true, route, style),
 				],
 			});
 		}

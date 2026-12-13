@@ -254,4 +254,11 @@ suite('Opaque - Graph render', () => {
 			'</svg>',
 		].join('\n'));
 	});
+
+	test('draws a cord as a curve, or as one straight line when the style is straight', () => {
+		const wide: Graph = { ...twoBoxes, boxes: [{ ...twoBoxes.boxes[0], outlets: ['x', 'y'] }, { ...twoBoxes.boxes[1], label: 'a much longer label than before' }] };
+		const layout = layoutGraph(wide);
+		const cordPath = (style: 'curved' | 'straight') => renderTree(wide, layout, true, style).children!.find(node => node.attributes.class === 'cord')!.attributes.d.replace(/[-0-9. ]+/g, ' ').trim();
+		assert.deepStrictEqual({ curved: cordPath('curved'), straight: cordPath('straight') }, { curved: 'M C', straight: 'M L' });
+	});
 });
