@@ -4,7 +4,7 @@
 
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { LanguageTable } from '../languages.js';
-import { firstNamingChild, forEachNode, formArguments, formRole, isFunction, namedChildren, pushUnique } from './tree.js';
+import { firstNamingChild, forEachNode, formArguments, formRole, isFunction, isNameNode, nameChildren, namedChildren, pushUnique } from './tree.js';
 
 // Fields that hold a property name on a write target, not a variable that is written.
 const PROPERTY_FIELDS = ['property', 'attribute', 'field', 'name', 'member'];
@@ -179,10 +179,10 @@ export function collectReadInlets(node: TreeSitter.Node, table: LanguageTable, k
 		if (skip(current)) {
 			return;
 		}
-		if (table.identifiers.includes(current.type) && !written.has(current.id) && known.has(current.text)) {
+		if (isNameNode(current, table) && !written.has(current.id) && known.has(current.text)) {
 			pushUnique(inlets, current.text);
 		}
-		for (const child of namedChildren(current)) {
+		for (const child of nameChildren(current)) {
 			if (isFunction(child, table) && !intoFunctions) {
 				continue;
 			}

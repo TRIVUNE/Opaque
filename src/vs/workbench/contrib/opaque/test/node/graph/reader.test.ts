@@ -269,6 +269,20 @@ function checkout($cartId) {
 		}
 	});
 
+	test('reads C# `this` where it was written before', async () => {
+		const source = `class A {
+	int f(int y) {
+		this.x = y;
+		var z = this.x + 1;
+		return z;
+	}
+}`;
+		const language = await loadLanguage(wasmDirs, grammarFor('csharp'));
+		const graph = readGraph(source, language, tableFor('csharp', language), 0);
+
+		assert.deepStrictEqual(graph?.cords.map(cord => `${cord.from}-${cord.name}->${cord.to}`), ['0-y->1', '1-this->2', '2-z->3']);
+	});
+
 	test('guesses function and call node types from the TypeScript grammar', async () => {
 		const table = guessTable(await loadLanguage(wasmDirs, 'typescript'), 'typescript');
 

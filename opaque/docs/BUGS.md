@@ -12,6 +12,7 @@ Every bug found goes here with a number and a name, then gets fixed (user, 2026-
 - [ ] B8. The graph of the folder `vs` is unreadable.
 - [ ] B9. Dragging a box in a 57-box graph takes 63 ms per move.
 - [x] B10. `loadLanguage` caches a failed grammar load forever. (it was already fixed: `loadCachedLanguage` drops a failed load)
-- [ ] B11. C# `this` and Ruby `@x` are not read.
-- [ ] B12. A C loop variable `i` leaks as an outlet.
+- [x] B11. C# `this` was written but never read, so its cord was missing (fixed 2026-12-13; Ruby `@x` was already read).
+- [x] B12. A C loop variable `i` leaks as an outlet: not reproduced on 2026-12-13, on the coverage sample or a new one.
 - [ ] B13. A folder box with many imported names (`src` at the root) shows a row of unnamed outlet dots, and the cord counts overlap.
+- [ ] B14. A `foreach` box in the Enforce Script sample has an outlet named `foreach`.

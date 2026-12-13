@@ -65,13 +65,28 @@ export function labelText(node: TreeSitter.Node): string {
 
 export function collectIdentifiers(node: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
 	const identifiers: TreeSitter.Node[] = [];
-	if (table.identifiers.includes(node.type)) {
+	if (isNameNode(node, table)) {
 		identifiers.push(node);
 	}
-	for (const child of namedChildren(node)) {
+	for (const child of nameChildren(node)) {
 		identifiers.push(...collectIdentifiers(child, table));
 	}
 	return identifiers;
+}
+
+/** Whether a node holds a variable's name: a node type the table lists, or `this` written as a keyword. */
+export function isNameNode(node: TreeSitter.Node, table: LanguageTable): boolean {
+	return table.identifiers.includes(node.type) || isThisKeyword(node);
+}
+
+/** The children that can hold a name: the named ones, and `this` written as a keyword. */
+export function nameChildren(node: TreeSitter.Node): TreeSitter.Node[] {
+	return node.children.filter((child): child is TreeSitter.Node => child !== null && (child.isNamed || isThisKeyword(child)));
+}
+
+/** C# writes `this` as a keyword, not a named node; in a modifier or `: this(…)` it is not the object. */
+function isThisKeyword(node: TreeSitter.Node): boolean {
+	return node.type === 'this' && !node.isNamed && node.parent?.type !== 'modifier' && node.parent?.type !== 'constructor_initializer';
 }
 
 // Node types that only say what kind of thing a name is: its type, modifiers or keywords.
