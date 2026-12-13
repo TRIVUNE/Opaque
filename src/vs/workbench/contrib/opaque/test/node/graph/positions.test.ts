@@ -24,6 +24,18 @@ suite('Opaque - Graph positions', () => {
 		assert.deepStrictEqual(graph.boxes.map(box => boxKey(box, graph.boxes)), ['#params', 'log#0', 'log#1']);
 	});
 
+	test('keys of a cut label and the label it is cut from differ', () => {
+		const graph: Graph = {
+			name: 'cut',
+			boxes: [
+				{ id: 1, label: 'x'.repeat(40), start: 0, end: 0, inlets: [], outlets: [] },
+				{ id: 2, label: `${'x'.repeat(40)}…`, start: 0, end: 0, inlets: [], outlets: [] },
+			],
+			cords: [],
+		};
+		assert.deepStrictEqual(graph.boxes.map(box => boxKey(box, graph.boxes)), [`${'x'.repeat(40)}#0`, `${'x'.repeat(40)}#1`]);
+	});
+
 	test('placeBoxes moves only the kept box and grows the drawing', () => {
 		const graph: Graph = {
 			name: 'move',

@@ -226,11 +226,26 @@ interface Stub {
 
 /** A short line at each stub's port, with the names of its cords cut to the room up to the box's edges and the neighbouring stubs. */
 function stubNodes(stubs: Stub[], layout: Layout, data: (attributes: Record<string, string>) => Record<string, string>): SvgNode[] {
+	// The gap from each stub to the nearest stub on its side of its box: sorted by x, that is a neighbour in the order.
+	const gaps = new Map<Stub, number>();
+	const sides = new Map<string, Stub[]>();
+	for (const stub of stubs) {
+		const key = `${stub.box} ${stub.side}`;
+		const side = sides.get(key) ?? [];
+		side.push(stub);
+		sides.set(key, side);
+	}
+	for (const side of sides.values()) {
+		side.sort((a, b) => a.point.x - b.point.x);
+		side.forEach((stub, index) => gaps.set(stub, Math.min(
+			index > 0 ? stub.point.x - side[index - 1].point.x : Infinity,
+			index < side.length - 1 ? side[index + 1].point.x - stub.point.x : Infinity,
+		)));
+	}
 	return stubs.map(stub => {
 		const place = layout.places.get(stub.box)!;
 		const { x, y } = stub.point;
-		const neighbours = stubs.filter(other => other !== stub && other.box === stub.box && other.side === stub.side).map(other => Math.abs(other.point.x - x));
-		const fits = Math.floor(Math.min(2 * (x - place.x), 2 * (place.x + place.width - x), ...neighbours) / STUB_CHAR_WIDTH);
+		const fits = Math.floor(Math.min(2 * (x - place.x), 2 * (place.x + place.width - x), gaps.get(stub)!) / STUB_CHAR_WIDTH);
 		const name = [...stub.names].join(', ');
 		const [direction, baseline] = stub.side === 'out' ? [1, y + STUB_NAME_BELOW] : [-1, y - STUB_NAME_ABOVE];
 		const d = `M ${x} ${y + direction * PORT_RADIUS} L ${x} ${y + direction * STUB_END}`;

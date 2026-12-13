@@ -475,7 +475,7 @@ export class GraphEditor extends EditorPane {
 		this._textModel = undefined;
 		this._state = undefined;
 		this._selection = undefined;
-		this._hoveredBox = undefined;
+		this._hoveredBox = this._hoveredStub = undefined;
 		this._drawn = undefined;
 		this._drawnTree = undefined;
 		this._drawingSize = undefined;
@@ -880,7 +880,7 @@ export class GraphEditor extends EditorPane {
 		const closedId = this._state.path[depth];
 		this._state.path = this._state.path.slice(0, depth);
 		const place = closedId === undefined ? undefined : this._placeOfBox(closedId);
-		this._hoveredBox = this._selection = undefined; // the ids of the other graph mean other boxes
+		this._hoveredBox = this._hoveredStub = this._selection = undefined; // the ids of the other graph mean other boxes
 		this._draw();
 		this._fit(FIT_ZOOM);
 		this._animateDrawing('opx-graph-close', place);
@@ -1769,7 +1769,7 @@ export class GraphEditor extends EditorPane {
 		if (!reveal && box.branches?.length) {
 			const place = this._placeOfBox(box.id);
 			state.path = [...state.path, box.id];
-			this._hoveredBox = this._selection = undefined; // the ids of the other graph mean other boxes
+			this._hoveredBox = this._hoveredStub = this._selection = undefined; // the ids of the other graph mean other boxes
 			this._draw();
 			this._fit(FIT_ZOOM);
 			this._animateDrawing('opx-graph-open', place);
