@@ -149,7 +149,10 @@ function countImport(root: FolderNode, importedPath: string, importerPath: strin
 	if (from === undefined || to === undefined || from === to) {
 		return;
 	}
-	const key = `${from} ${to} ${name}`;
+	// A folder box would need an outlet for every name its files export, so its outlet is named after the box it feeds instead.
+	const sender = node.graph.boxes[from - 1]; // ids count the boxes from 1
+	const cordName = sender.kind === 'folder' ? node.graph.boxes[to - 1].label : name;
+	const key = `${from} ${to} ${cordName}`;
 	const existing = node.cords.get(key);
 	if (existing) {
 		existing.count = (existing.count ?? 1) + 1;
@@ -157,8 +160,7 @@ function countImport(root: FolderNode, importedPath: string, importerPath: strin
 			delete existing.typeOnly;
 		}
 	} else {
-		const sender = node.graph.boxes[from - 1]; // ids count the boxes from 1
-		const cord: Cord = { from, to, name, toPort: sender.label, ...(typeOnly ? { typeOnly: true as const } : {}) };
+		const cord: Cord = { from, to, name: cordName, toPort: sender.label, ...(typeOnly ? { typeOnly: true as const } : {}) };
 		node.graph.cords.push(cord);
 		node.cords.set(key, cord);
 	}

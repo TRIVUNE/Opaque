@@ -109,7 +109,7 @@ suite('Opaque - Graph workspace', () => {
 				inner: [{
 					boxes: [
 						{
-							id: 1, label: 'util', file: null, kind: 'folder', purpose: null, inlets: [], outlets: ['add', 'show'],
+							id: 1, label: 'util', file: null, kind: 'folder', purpose: null, inlets: [], outlets: ['main.ts'],
 							inner: [{
 								boxes: [
 									{ id: 1, label: 'format.ts', file: 'src/util/format.ts', kind: null, purpose: null, inlets: ['math.ts'], outlets: [], inner: null },
@@ -120,7 +120,7 @@ suite('Opaque - Graph workspace', () => {
 						},
 						{ id: 2, label: 'main.ts', file: 'src/main.ts', kind: null, purpose: null, inlets: ['util'], outlets: [], inner: null },
 					],
-					cords: [{ from: 1, to: 2, name: 'add', toPort: 'util' }, { from: 1, to: 2, name: 'show', toPort: 'util' }],
+					cords: [{ from: 1, to: 2, name: 'main.ts', toPort: 'util', count: 2 }],
 				}],
 			}],
 			cords: [],
@@ -163,11 +163,12 @@ suite('Opaque - Graph workspace', () => {
 		const typed = (module: string, ...names: string[]) => ({ module, names: names.map(name => ({ name, local: name, typeOnly: true as const })) });
 		const files = [
 			{ path: 'a/x.ts', imports: [typed('../c/z', 'T', 'U')] },
-			{ path: 'a/y.ts', imports: [typed('../c/z', 'T'), imported('../c/z', 'U')] },
+			{ path: 'b/y.ts', imports: [typed('../c/z', 'T'), imported('../c/z', 'U')] },
 			{ path: 'c/z.ts', imports: [] },
 		];
 		const graph = workspaceGraph(files, () => rulesOf('typescript'), 'workspace');
-		assert.deepStrictEqual(graph.cords, [{ from: 2, to: 1, name: 'T', toPort: 'c', typeOnly: true, count: 2 }, { from: 2, to: 1, name: 'U', toPort: 'c', count: 2 }]);
+		// The folder c has one outlet per box it feeds: its cord to a is all types, its cord to b has a value in it.
+		assert.deepStrictEqual(graph.cords, [{ from: 3, to: 1, name: 'a', toPort: 'c', typeOnly: true, count: 2 }, { from: 3, to: 2, name: 'b', toPort: 'c', count: 2 }]);
 	});
 
 	test('nests folders and counts one name imported by several files as one cord at their lowest common folder', () => {
@@ -185,9 +186,9 @@ suite('Opaque - Graph workspace', () => {
 			insideACords: folderA?.cords,
 		}, {
 			root: [[1, 'a', 'folder'], [2, 'c', 'folder']],
-			rootCords: [{ from: 2, to: 1, name: 'z', toPort: 'c', count: 2 }],
+			rootCords: [{ from: 2, to: 1, name: 'a', toPort: 'c', count: 2 }],
 			insideA: [[1, 'b', 'folder'], [2, 'x.ts', null]],
-			insideACords: [{ from: 1, to: 2, name: 'y', toPort: 'b' }],
+			insideACords: [{ from: 1, to: 2, name: 'x.ts', toPort: 'b' }],
 		});
 	});
 

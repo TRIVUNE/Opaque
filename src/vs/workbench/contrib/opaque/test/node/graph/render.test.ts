@@ -200,10 +200,10 @@ suite('Opaque - Graph render', () => {
 			counts: svg.match(/class="cord-count stubbed" data-from="1"/g)?.length,
 			outletStubs: svg.match(/data-stub="out:/g)?.length,
 			inletStubs: svg.match(/data-stub="in:/g)?.length,
-			names: svg.match(/class="stub-name"[^>]*>value</g)?.length,
+			names: svg.match(/class="stub-name"/g)?.length ?? 0,
 			linked: svg.match(new RegExp(`data-stubs="out:${place.x + place.width / 2},${place.y + place.height} in:`, 'g'))?.length,
 			orderUnderName: svg.includes(` y="${place.y + place.height + 30}">1</text>`),
-		}, { cords: 5, hits: 5, counts: 5, outletStubs: 1, inletStubs: 5, names: 6, linked: 20, orderUnderName: true });
+		}, { cords: 5, hits: 5, counts: 5, outletStubs: 1, inletStubs: 5, names: 0, linked: 20, orderUnderName: true });
 	});
 
 	test('names a long cord stub after the other box when the cord has no name, and still routes it around boxes', () => {

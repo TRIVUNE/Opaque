@@ -221,6 +221,7 @@ interface Stub {
 	side: 'in' | 'out';
 	point: Point;
 	names: Set<string>; // of its cords; a cord with no name gives the label of the box at its other end
+	repeatsPort: boolean; // its one name is the label already drawn at the port, so the stub does not write it again
 }
 
 /** A short line at each stub's port, with the names of its cords cut to the room up to the box's edges and the neighbouring stubs. */
@@ -239,7 +240,7 @@ function stubNodes(stubs: Stub[], layout: Layout, data: (attributes: Record<stri
 			{ tag: 'path', attributes: { class: 'stub-line', d } },
 		];
 		// With room for less than one letter and the dots, the name is left to the tooltip.
-		if (fits >= 2) {
+		if (fits >= 2 && !stub.repeatsPort) {
 			children.push({ tag: 'text', attributes: { class: 'stub-name', x: String(x), y: String(baseline), 'text-anchor': 'middle' }, text: name.length > fits ? truncate(name, fits - 1) : name });
 		}
 		return { tag: 'g', attributes: { class: 'stub', ...data({ 'data-stub': stub.id }) }, children };
@@ -256,17 +257,20 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 
 	const stubs = new Map<string, Stub>();
 	/** Adds a cord's end to the stub at its port, and returns the stub's id. */
-	const addStub = (side: Stub['side'], box: number, point: Point, name: string, otherBox: number): string => {
+	const addStub = (side: Stub['side'], box: number, point: Point, name: string, otherBox: number, portName: string): string => {
 		const id = `${side}:${point.x},${point.y}`;
-		const stub = stubs.get(id) ?? { id, box, side, point, names: new Set<string>() };
-		stub.names.add(name || (graph.boxes.find(entry => entry.id === otherBox)?.label ?? ''));
+		const stub = stubs.get(id) ?? { id, box, side, point, names: new Set<string>(), repeatsPort: true };
+		const shown = name || (graph.boxes.find(entry => entry.id === otherBox)?.label ?? '');
+		const ports = graph.boxes.find(entry => entry.id === box)?.[side === 'out' ? 'outlets' : 'inlets'] ?? [];
+		stub.repeatsPort &&= shown === portName && ports.includes(portName) && ports.length <= MAX_LABELLED_PORTS;
+		stub.names.add(shown);
 		stubs.set(id, stub);
 		return id;
 	};
 
 	for (const { cord, start, end, d, countAnchor, stubbed } of drawCords(graph, layout, route, style)) {
 		// A stub cord lists its two stubs, so the pane lights it while one is hovered.
-		const stubData: Record<string, string> = stubbed ? { 'data-stubs': `${addStub('out', cord.from, start, cord.name, cord.to)} ${addStub('in', cord.to, end, cord.name, cord.from)}` } : {};
+		const stubData: Record<string, string> = stubbed ? { 'data-stubs': `${addStub('out', cord.from, start, cord.name, cord.to, cord.name)} ${addStub('in', cord.to, end, cord.name, cord.from, cord.toPort ?? cord.name)}` } : {};
 		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name, ...stubData });
 		// The stylesheet hides a type-only or stub cord, its hit area and its count until the pane lights them.
 		const hidden = cord.typeOnly ? ' type-only' : stubbed ? ' stubbed' : '';
