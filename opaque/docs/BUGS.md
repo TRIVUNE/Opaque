@@ -2,8 +2,8 @@
 
 Every bug found goes here with a number and a name, then gets fixed (user, 2026-12-13). Tick a box only when the fix is tested.
 
-- [ ] B1. Repo graph drops whole folders. It reads any 5,000 of the files, so `src/` can be missing and the result changes between runs (`workspaceGraphReader.ts`, `MAX_FILES`).
-- [ ] B2. Repo graph is slow: 109 s for 5,000 files on this repository, with nothing drawn until the end.
+- [x] B1. Repo graph dropped whole folders: it read any 5,000 of the files (fixed 2026-12-13: every file is listed, boxes show first, cords after).
+- [ ] B2. Repo graph is slow: the import cords of this repository appear after 16 minutes.
 - [x] B3. Repo graph read stalled when the window was never idle (fixed 2026-12-13, `38815ee2`).
 - [ ] B4. Escape does not clear a selected box or cord; it only cancels a drag.
 - [ ] B5. A stubbed port shows its name twice: the port label and the stub.
@@ -14,3 +14,4 @@ Every bug found goes here with a number and a name, then gets fixed (user, 2026-
 - [ ] B10. `loadLanguage` caches a failed grammar load forever.
 - [ ] B11. C# `this` and Ruby `@x` are not read.
 - [ ] B12. A C loop variable `i` leaks as an outlet.
+- [ ] B13. A folder box with many imported names (`src` at the root) shows a row of unnamed outlet dots, and the cord counts overlap.

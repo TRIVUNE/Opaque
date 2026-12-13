@@ -532,15 +532,23 @@ export class GraphEditor extends EditorPane {
 		const source = this._workspaceRead.value = new CancellationTokenSource();
 		const read = ++this._reads;
 		this._showMessage(localize('opaqueGraph.workspaceReading', "Reading the workspace…"));
-		try {
-			const graph = await this._workspaceReader.read(input.resource, source.token);
+		let isListed = false;
+		// Drawn twice: the boxes when the files are listed, then the cords. The second drawing keeps the open folder and the zoom.
+		const show = (graph: Graph) => {
 			if (read !== this._reads || this.input !== input) {
 				return;
 			}
-			this._state = { top: graph, version: this._version(), path: folderBoxIds(graph, this._pendingFolder ?? '') };
+			const path = isListed && this._state ? this._state.path : folderBoxIds(graph, this._pendingFolder ?? '');
+			this._state = { top: graph, version: this._version(), path };
 			this._pendingFolder = undefined;
 			this._draw();
-			this._fit(FIT_ZOOM);
+			if (!isListed) {
+				isListed = true;
+				this._fit(FIT_ZOOM);
+			}
+		};
+		try {
+			show(await this._workspaceReader.read(input.resource, source.token, show));
 		} catch (error) {
 			if (!isCancellationError(error) && read === this._reads && this.input === input) {
 				this._state = undefined;

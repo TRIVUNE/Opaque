@@ -21,8 +21,9 @@ import { filePurpose, readmePurpose } from '../../common/graph/purpose.js';
 import { README_NAME, workspaceGraph } from '../../common/graph/workspace.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
 
+// shortcut: a folder with more files than this is drawn in part, upgrade by listing a sub-folder when it is opened
 /** How many files a folder lists at most. */
-const MAX_FILES = 5000;
+const MAX_FILES = 100_000;
 
 /** How many files are read between two idle moments of the window. */
 const BATCH_SIZE = 20;
@@ -62,10 +63,10 @@ export class WorkspaceGraphReader extends Disposable {
 
 	/**
 	 * Reads the graph of `folder`: one box per file, and a cord for each import that names another file of the folder.
+	 * Reading takes minutes on a large folder, so `onListed` first gets the same boxes without any cord.
 	 * Rejects with a `CancellationError` when `token` is cancelled before the graph is ready.
 	 */
-	async read(folder: URI, token: CancellationToken): Promise<Graph> {
-		// shortcut: only the first 5000 files are drawn, upgrade by reading a folder's files when it is shown
+	async read(folder: URI, token: CancellationToken, onListed: (graph: Graph) => void): Promise<Graph> {
 		const uris = await this._listFiles(folder, token);
 
 		// Step 1: sort the files into boxes without imports and files to read.
@@ -85,6 +86,8 @@ export class WorkspaceGraphReader extends Disposable {
 				readable.push({ uri, path, languageId });
 			}
 		}
+
+		onListed(workspaceGraph([...files, ...readable.map(file => ({ path: file.path, imports: [] }))], () => undefined, basename(folder)));
 
 		// Step 2: read the imports of the readable files, a batch at a time, while the window is idle.
 		const rulesByPath = new Map<string, ModulePaths>();
