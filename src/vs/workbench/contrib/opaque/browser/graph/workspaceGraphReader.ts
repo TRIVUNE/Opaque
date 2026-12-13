@@ -152,10 +152,11 @@ export class WorkspaceGraphReader extends Disposable {
 				store.dispose();
 				reject(new CancellationError());
 			}));
+			// The timeout matters: a window that is never idle (hidden, or always drawing) would stall the read.
 			store.add(runWhenWindowIdle(mainWindow, () => {
 				store.dispose();
 				resolve();
-			}));
+			}, 100));
 		});
 	}
 }
