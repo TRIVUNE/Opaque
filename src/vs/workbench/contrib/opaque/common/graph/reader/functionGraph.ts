@@ -10,7 +10,7 @@ import { type BindingParts, bindingForm } from './bindings.js';
 import { callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.js';
 import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, holdsNoValue, isBranchClause } from './control.js';
 import { collectLooseParameters, collectParameterNames, findParameterList, functionName, graphName, isValueDefinition, looseParameterNodes } from './names.js';
-import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, namedChildren, pushUnique } from './tree.js';
+import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, labelText, namedChildren, pushUnique } from './tree.js';
 import { collectOutlets, collectPropertyWriteInlets, collectReadInlets } from './writes.js';
 
 export function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number): Graph | undefined {
@@ -216,7 +216,7 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 			freeFunctionResults.forEach(name => pushUnique(inlets, name));
 			boxes.push({
 				id: boxes.length + 1,
-				label: firstLineText(statement),
+				label: labelText(statement),
 				start: statement.startIndex,
 				end: statement.endIndex,
 				inlets,
@@ -275,7 +275,7 @@ function readBindingBox(id: number, form: TreeSitter.Node, { bindings, outputs }
 	}
 	return {
 		id,
-		label: firstLineText(form),
+		label: labelText(form),
 		start: form.startIndex,
 		end: form.endIndex,
 		inlets: branch.graph.boxes[0].outlets,
@@ -294,7 +294,7 @@ function readControlBox(id: number, control: TreeSitter.Node, table: LanguageTab
 	const exits = collectExits(branches.flatMap(branch => branch.graph.boxes));
 	const box: Box = {
 		id,
-		label: firstLineText(control),
+		label: labelText(control),
 		start: control.startIndex,
 		end: control.endIndex,
 		inlets: collectReadInlets(control, table, known, node => loopVariableIds.has(node.id)),
@@ -353,7 +353,7 @@ function readFunctionBox(id: number, fn: TreeSitter.Node, table: LanguageTable, 
 	const parameterList = findParameterList(fn, body, table);
 	const parameter = parameterList ? undefined : fn.childForFieldName('parameter') ?? undefined;
 	const captured = collectCapturedInlets(fn, table, known, parameterList ?? parameter);
-	const label = firstLineText(fn);
+	const label = labelText(fn);
 	const name = functionName(fn, table);
 	return {
 		id,

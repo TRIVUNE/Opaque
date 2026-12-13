@@ -1326,6 +1326,8 @@ export class GraphEditor extends EditorPane {
 				return;
 			}
 			this._cancelDrag();
+			this._selection = undefined;
+			this._paintSelection();
 			return;
 		}
 		const isRootFocused = getWindow(this._root).document.activeElement === this._root;

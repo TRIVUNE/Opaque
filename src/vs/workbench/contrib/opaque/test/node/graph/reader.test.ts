@@ -505,7 +505,7 @@ func f(items []int) int {
 				{ id: 1, label: 'let y = 0;', inlets: [], outlets: ['y'] },
 				{
 					id: 2,
-					label: 'switch (k) { case 1: y = a(); break; def',
+					label: 'switch (k) { case 1: y = a(); break; def…',
 					inlets: ['k'],
 					outlets: ['y'],
 					kind: 'control',
@@ -603,7 +603,7 @@ func f(items []int) int {
 				{ id: 0, label: 'in', inlets: [], outlets: ['xs'] },
 				{
 					id: 1,
-					label: 'for (const x of xs) { if (x > 1) { retur',
+					label: 'for (const x of xs) { if (x > 1) { retur…',
 					inlets: ['xs'],
 					outlets: [],
 					kind: 'control',
@@ -815,7 +815,7 @@ func f(items []int) int {
 				{ id: 2, label: 'scale', inlets: ['sum', 'self'], outlets: ['self'] },
 				{
 					id: 3,
-					label: 'match input { Some(n) => return n, _ => ',
+					label: 'match input { Some(n) => return n, _ => …',
 					inlets: ['input', 'gain'],
 					outlets: [],
 					kind: 'control',
@@ -959,7 +959,7 @@ func f(items []int) int {
 				{ id: 0, label: 'in', inlets: [], outlets: ['1'] },
 				{
 					id: 1,
-					label: 'if [ "$1" -gt 1 ]; then b=1; else b=3; f',
+					label: 'if [ "$1" -gt 1 ]; then b=1; else b=3; f…',
 					inlets: ['1'],
 					outlets: ['b'],
 					kind: 'control',

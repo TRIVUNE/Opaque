@@ -18,7 +18,8 @@ export function boxKey(box: Box, boxes: readonly Box[]): string {
 	}
 	const sameLabel = boxes.filter(candidate => candidate.label === box.label).sort((a, b) => a.id - b.id);
 	const index = sameLabel.findIndex(candidate => candidate.id === box.id);
-	return `${box.label}#${index < 0 ? 0 : index}`;
+	// Without the '…' of a cut label, so places kept before labels had it are still found.
+	return `${box.label.replace(/…$/, '')}#${index < 0 ? 0 : index}`;
 }
 
 /** Returns a copy of `layout` with kept positions applied and the drawing grown to hold every box. */

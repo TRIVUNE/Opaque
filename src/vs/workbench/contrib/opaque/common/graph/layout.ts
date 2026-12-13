@@ -74,7 +74,10 @@ export interface Layout {
 function boxWidth(box: Box): number {
 	const longest = (names: string[]) => Math.max(0, ...names.map(name => name.length));
 	const side = (names: string[]) => names.length * (names.length > MAX_LABELLED_PORTS ? TAB_WIDTH : longest(names) * CHAR_WIDTH + PADDING);
-	return Math.max(MIN_WIDTH, box.label.length * CHAR_WIDTH + 2 * PADDING, side(box.inlets), side(box.outlets));
+	// The exit words end the label's line, so the box makes room for both.
+	const exits = (box.exits ?? (box.exit ? [box.exit] : [])).join(', ');
+	const line = exits ? box.label.length + 1 + exits.length : box.label.length;
+	return Math.max(MIN_WIDTH, line * CHAR_WIDTH + 2 * PADDING, side(box.inlets), side(box.outlets));
 }
 
 /** Position of the inlet with the given index, on the top edge of the box. */

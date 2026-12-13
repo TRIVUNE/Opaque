@@ -57,6 +57,12 @@ export function firstLineText(node: TreeSitter.Node): string {
 	return node.text.split('\n')[0].slice(0, 40);
 }
 
+/** The first line as a box label: a cut line ends in '…', which `boxKey` leaves out of its key. */
+export function labelText(node: TreeSitter.Node): string {
+	const line = node.text.split('\n')[0];
+	return line.length > 40 ? `${line.slice(0, 40)}…` : line;
+}
+
 export function collectIdentifiers(node: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
 	const identifiers: TreeSitter.Node[] = [];
 	if (table.identifiers.includes(node.type)) {

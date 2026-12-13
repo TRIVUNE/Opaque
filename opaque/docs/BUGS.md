@@ -5,13 +5,13 @@ Every bug found goes here with a number and a name, then gets fixed (user, 2026-
 - [x] B1. Repo graph dropped whole folders: it read any 5,000 of the files (fixed 2026-12-13: every file is listed, boxes show first, cords after).
 - [ ] B2. Repo graph is slow. 2026-12-13: cords appear after 3.6 minutes (was 6.6 to 16), longest freeze 3 s (was 20 s). Left: parsing on the window's own thread, and nothing is kept between sessions.
 - [x] B3. Repo graph read stalled when the window was never idle (fixed 2026-12-13, `38815ee2`).
-- [ ] B4. Escape does not clear a selected box or cord; it only cancels a drag.
+- [x] B4. Escape does not clear a selected box or cord; it only cancels a drag.
 - [ ] B5. A stubbed port shows its name twice: the port label and the stub.
-- [ ] B6. Box labels are cut at 40 characters with no "…".
-- [ ] B7. Exit text overlaps a cut label (seen on `layoutGraph`).
+- [x] B6. Box labels are cut at 40 characters with no "…".
+- [x] B7. Exit text overlaps a cut label (seen on `layoutGraph`).
 - [ ] B8. The graph of the folder `vs` is unreadable.
 - [ ] B9. Dragging a box in a 57-box graph takes 63 ms per move.
-- [ ] B10. `loadLanguage` caches a failed grammar load forever.
+- [x] B10. `loadLanguage` caches a failed grammar load forever. (it was already fixed: `loadCachedLanguage` drops a failed load)
 - [ ] B11. C# `this` and Ruby `@x` are not read.
 - [ ] B12. A C loop variable `i` leaks as an outlet.
 - [ ] B13. A folder box with many imported names (`src` at the root) shows a row of unnamed outlet dots, and the cord counts overlap.
