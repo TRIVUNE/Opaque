@@ -4,7 +4,7 @@
 
 import { posix } from '../../../../../base/common/path.js';
 import type { Box, Cord, Graph } from './graph.js';
-import type { ImportRef } from './imports.js';
+import type { ModuleImport } from './fileCache.js';
 import type { ModulePaths } from './languages.js';
 import { addPorts } from './plan.js';
 
@@ -75,14 +75,20 @@ function firstFile(bases: string[], files: ReadonlySet<string>, rules: ModulePat
 		}
 		// TypeScript writes the compiled ending: './a.js' names the file 'a.ts'.
 		const withoutScriptEnding = path.replace(/\.(?:mjs|cjs|jsx?)$/, '');
-		const candidates = [
-			...rules.endings.map(ending => path + ending),
-			...(withoutScriptEnding === path ? [] : rules.endings.map(ending => withoutScriptEnding + ending)),
-			...rules.indexNames.flatMap(index => rules.endings.map(ending => posix.join(path, index + ending))),
-		];
-		const found = candidates.find(candidate => files.has(candidate));
-		if (found !== undefined) {
-			return found;
+		// The candidates are tried one by one, in this order, so a base that names nothing costs only its lookups.
+		const folderPrefix = path === '.' ? '' : path.endsWith('/') ? path : path + '/';
+		const stems = [path, ...(withoutScriptEnding === path ? [] : [withoutScriptEnding])];
+		for (const stem of stems) {
+			const found = rules.endings.map(ending => stem + ending).find(candidate => files.has(candidate));
+			if (found !== undefined) {
+				return found;
+			}
+		}
+		for (const index of rules.indexNames) {
+			const found = rules.endings.map(ending => folderPrefix + index + ending).find(candidate => files.has(candidate));
+			if (found !== undefined) {
+				return found;
+			}
 		}
 	}
 	return undefined;
@@ -181,7 +187,7 @@ function addAllPorts(node: FolderNode): void {
  * `rulesFor` gives a file's module rules; a file without rules draws no cords. `name` labels the root graph.
  * A file with a purpose gives its box that purpose, and a folder takes the purpose of its README file.
  */
-export function workspaceGraph(files: { path: string; imports: Pick<ImportRef, 'module' | 'names'>[]; purpose?: string }[], rulesFor: (path: string) => ModulePaths | undefined, name: string): Graph {
+export function workspaceGraph(files: { path: string; imports: ModuleImport[]; purpose?: string }[], rulesFor: (path: string) => ModulePaths | undefined, name: string): Graph {
 	const paths = new Set(files.map(file => file.path));
 	const root = newFolderNode(name);
 	for (const file of files) {

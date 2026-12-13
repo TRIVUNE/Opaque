@@ -9,13 +9,17 @@ import { CancellationError } from '../../../../../base/common/errors.js';
 import { Disposable, DisposableStore } from '../../../../../base/common/lifecycle.js';
 import { basename, extUri } from '../../../../../base/common/resources.js';
 import { URI } from '../../../../../base/common/uri.js';
+import { VSBuffer } from '../../../../../base/common/buffer.js';
 import { ILanguageService } from '../../../../../editor/common/languages/language.js';
+import { IEnvironmentService } from '../../../../../platform/environment/common/environment.js';
 import { IFileService } from '../../../../../platform/files/common/files.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
+import { IWorkspaceContextService } from '../../../../../platform/workspace/common/workspace.js';
 import { QueryBuilder } from '../../../../services/search/common/queryBuilder.js';
 import { ISearchService } from '../../../../services/search/common/search.js';
+import { decodeCache, encodeCache, FileEntry, ModuleImport } from '../../common/graph/fileCache.js';
 import { Graph } from '../../common/graph/graph.js';
-import { ImportRef, readImports } from '../../common/graph/imports.js';
+import { readImports } from '../../common/graph/imports.js';
 import { ModulePaths } from '../../common/graph/languages.js';
 import { filePurpose, readmePurpose } from '../../common/graph/purpose.js';
 import { README_NAME, workspaceGraph } from '../../common/graph/workspace.js';
@@ -31,14 +35,6 @@ const BATCH_SIZE = 20;
 /** Files over this many bytes are drawn as boxes without imports. */
 const MAX_FILE_SIZE = 1_000_000;
 
-/** What the reader keeps of one file: its imports, its module rules when its language has them, and its purpose. */
-interface FileEntry {
-	mtime: number;
-	imports: ImportRef[];
-	rules?: ModulePaths;
-	purpose?: string;
-}
-
 // shortcut: the graph does not redraw when files change, upgrade with a file watcher
 /**
  * Reads a workspace folder into a graph: lists its files with the search service, then reads each file's imports
@@ -50,12 +46,20 @@ export class WorkspaceGraphReader extends Disposable {
 
 	private readonly _entries = new Map<string, FileEntry>();
 
+	/** The cache file of this workspace, read once. */
+	private _loading: Promise<void> | undefined;
+
+	/** Whether an entry was added or replaced since the cache file was last written. */
+	private _dirty = false;
+
 	constructor(
 		@ISearchService private readonly _searchService: ISearchService,
 		@IFileService private readonly _fileService: IFileService,
 		@ILanguageService private readonly _languageService: ILanguageService,
 		@IGraphLanguageService private readonly _graphLanguageService: IGraphLanguageService,
 		@IInstantiationService instantiationService: IInstantiationService,
+		@IEnvironmentService private readonly _environmentService: IEnvironmentService,
+		@IWorkspaceContextService private readonly _workspaceContextService: IWorkspaceContextService,
 	) {
 		super();
 		this._queryBuilder = instantiationService.createInstance(QueryBuilder);
@@ -70,7 +74,7 @@ export class WorkspaceGraphReader extends Disposable {
 		const uris = await this._listFiles(folder, token);
 
 		// Step 1: sort the files into boxes without imports and files to read.
-		const files: { path: string; imports: ImportRef[]; purpose?: string }[] = [];
+		const files: { path: string; imports: ModuleImport[]; purpose?: string }[] = [];
 		const readable: { uri: URI; path: string; languageId: string }[] = [];
 		for (const uri of uris) {
 			const path = extUri.relativePath(folder, uri);
@@ -91,23 +95,28 @@ export class WorkspaceGraphReader extends Disposable {
 
 		// Step 2: read the imports of the readable files, a batch at a time, while the window is idle.
 		const rulesByPath = new Map<string, ModulePaths>();
-		for (let start = 0; start < readable.length; start += BATCH_SIZE) {
-			if (token.isCancellationRequested) {
-				throw new CancellationError();
-			}
-			await this._waitForIdle(token);
-			// The files of a batch are read together, since most of the time goes to waiting for the disk.
-			const batch = await Promise.all(readable.slice(start, start + BATCH_SIZE).map(async file => {
-				// A file deleted or unreadable while the folder is read is a box without imports.
-				const entry = await this._entry(file.uri, file.languageId).catch((): FileEntry => ({ mtime: -1, imports: [] }));
-				return { file, entry };
-			}));
-			for (const { file, entry } of batch) {
-				files.push({ path: file.path, imports: entry.imports, purpose: entry.purpose });
-				if (entry.rules) {
-					rulesByPath.set(file.path, entry.rules);
+		await (this._loading ??= this._load());
+		try {
+			for (let start = 0; start < readable.length; start += BATCH_SIZE) {
+				if (token.isCancellationRequested) {
+					throw new CancellationError();
+				}
+				await this._waitForIdle(token);
+				// The files of a batch are read together, since most of the time goes to waiting for the disk.
+				const batch = await Promise.all(readable.slice(start, start + BATCH_SIZE).map(async file => {
+					// A file deleted or unreadable while the folder is read is a box without imports.
+					const entry = await this._entry(file.uri, file.languageId).catch((): FileEntry => ({ mtime: -1, imports: [] }));
+					return { file, entry };
+				}));
+				for (const { file, entry } of batch) {
+					files.push({ path: file.path, imports: entry.imports, purpose: entry.purpose });
+					if (entry.rules) {
+						rulesByPath.set(file.path, entry.rules);
+					}
 				}
 			}
+		} finally {
+			await this._save();
 		}
 
 		return workspaceGraph(files, path => rulesByPath.get(path), basename(folder));
@@ -130,7 +139,38 @@ export class WorkspaceGraphReader extends Disposable {
 		}
 		const entry = stat.size > MAX_FILE_SIZE ? { mtime: stat.mtime, imports: [] } : await this._parse(uri, languageId, stat.mtime);
 		this._entries.set(key, entry);
+		this._dirty = true;
 		return entry;
+	}
+
+	/** Where the entries of this workspace are kept on disk. */
+	private get _cacheFile(): URI {
+		return URI.joinPath(this._environmentService.workspaceStorageHome, this._workspaceContextService.getWorkspace().id, 'opaque-graph-cache.json');
+	}
+
+	/** Fills the entries from the cache file. A missing or unreadable file leaves them empty. */
+	private async _load(): Promise<void> {
+		try {
+			const text = (await this._fileService.readFile(this._cacheFile)).value.toString();
+			for (const [key, entry] of decodeCache(text)) {
+				this._entries.set(key, entry);
+			}
+		} catch {
+			// No cache yet, or an unreadable one: every file is read once.
+		}
+	}
+
+	/** Writes the entries to the cache file when a read changed them. A write that fails costs only the next open a full read. */
+	private async _save(): Promise<void> {
+		if (!this._dirty) {
+			return;
+		}
+		this._dirty = false;
+		try {
+			await this._fileService.writeFile(this._cacheFile, VSBuffer.fromString(encodeCache(this._entries)));
+		} catch {
+			// The cache is only a speed-up.
+		}
 	}
 
 	/** Parses a file with its language's grammar. A file whose grammar fails to load or parse has no imports. */
@@ -141,7 +181,7 @@ export class WorkspaceGraphReader extends Disposable {
 		}
 		try {
 			const parsed = await this._graphLanguageService.withTree(text, languageId, basename(uri), (root, table) => ({
-				imports: readImports(root, table),
+				imports: readImports(root, table).map(({ module, names }): ModuleImport => ({ module, names: names.map(({ name, typeOnly }) => typeOnly ? { name, typeOnly } : { name }) })),
 				rules: table.modulePaths,
 				purpose: filePurpose(root),
 			}));
