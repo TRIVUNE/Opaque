@@ -163,7 +163,7 @@
 .opaque-graph-editor .cord {
 	fill: none;
 	stroke: var(--opx-patch-cord);
-	stroke-width: 1.5;
+	stroke-width: 2.5;
 	cursor: pointer;
 	/* Faint until lit, so many cords stay readable. */
 	opacity: 0.3;
@@ -208,7 +208,7 @@
 
 .opaque-graph-editor .stub-line {
 	stroke: var(--opx-patch-cord);
-	stroke-width: 1.5;
+	stroke-width: 2.5;
 	opacity: 0.6;
 }
 
@@ -267,7 +267,7 @@
 
 .opaque-graph-editor .cord.selected {
 	stroke: var(--opx-patch-selection);
-	stroke-width: 2;
+	stroke-width: 3;
 }
 
 .opaque-graph-editor .cord-hit {
