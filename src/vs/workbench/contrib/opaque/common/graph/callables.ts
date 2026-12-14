@@ -48,7 +48,7 @@ export function callableNames(root: TreeSitter.Node, table: LanguageTable): Call
 	return [...found.values()];
 }
 
-/** A new line that calls `name` with `value`, ending with `;` when the neighbouring statement does (`f(v);` or `f(v)`). */
-export function callLine(name: string, value: string, neighbour: string): string {
-	return `${name}(${value})${neighbour.trimEnd().endsWith(';') ? ';' : ''}`;
+/** A new line that calls `name` with `value`: `(f v)` in a Lisp-like language, else `f(v)`, ending with `;` when the neighbouring statement does. */
+export function callLine(name: string, value: string, neighbour: string, lisp = false): string {
+	return lisp ? `(${name} ${value})` : `${name}(${value})${neighbour.trimEnd().endsWith(';') ? ';' : ''}`;
 }

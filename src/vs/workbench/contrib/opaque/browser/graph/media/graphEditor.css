@@ -252,6 +252,14 @@
 	stroke-dasharray: 6 4;
 }
 
+.opaque-graph-editor .ghost-box {
+	fill: none;
+	stroke: var(--opx-patch-box-border);
+	stroke-dasharray: 4 3;
+	opacity: 0.5;
+	pointer-events: none;
+}
+
 .opaque-graph-editor .cord-count {
 	fill: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);
 	font-size: 10px;

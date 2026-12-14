@@ -39,6 +39,10 @@ def mix(a):
 		assert.deepStrictEqual([callLine('f', 'v', 'const v = 0.5;'), callLine('print', 'v', 'v = 0.5')], ['f(v);', 'print(v)']);
 	});
 
+	test('a call line in a Lisp-like language is a list with no semicolon', () => {
+		assert.deepStrictEqual(callLine('f', 'v', '(define v 1);', true), '(f v)');
+	});
+
 	test('a line that uses a value never goes above the box that makes it', () => {
 		const box = (id: number): Box => ({ id } as Box);
 		const boxes = [box(0), box(1), box(2), box(3)];

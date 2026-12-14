@@ -1701,7 +1701,7 @@ export class GraphEditor extends EditorPane {
 			newLine: { insertedLine, name: insertion.name, at },
 		});
 		if (drop) {
-			await this._chooseForDrop(model, position, insertedLine, labelOf(after), drop.value, form, openBox);
+			await this._chooseForDrop(model, position, insertedLine, labelOf(after), drop.value, form, at, openBox);
 			return;
 		}
 		openBox(position);
@@ -1712,7 +1712,7 @@ export class GraphEditor extends EditorPane {
 	 * or a call of a function with the value. The list opens at once with the names Tree-sitter reads; the language's
 	 * own completion items join it when they arrive. Leaving it removes the empty line again.
 	 */
-	private async _chooseForDrop(model: ITextModel, position: Position, insertedLine: string, afterLabel: string, value: string, form: string | undefined, openBox: (cursor: Position) => void): Promise<void> {
+	private async _chooseForDrop(model: ITextModel, position: Position, insertedLine: string, afterLabel: string, value: string, form: string | undefined, at: { x: number; y: number } | undefined, openBox: (cursor: Position) => void): Promise<void> {
 		const input = this.input;
 		if (!(input instanceof GraphEditorInput)) {
 			return;
@@ -1721,12 +1721,15 @@ export class GraphEditor extends EditorPane {
 		const originalLineCount = model.getLineCount();
 		const codeBox: IQuickPickItem = { label: localize('opaqueGraph.dropCodeBox', "Code Box Here"), description: form ? localize('opaqueGraph.dropCodeBoxInlet', "starts with {0}", assignmentText(form, value, '').text) : localize('opaqueGraph.dropCodeBoxValue', "starts with {0}", value) };
 		const functionItem = (name: string, description: string): IQuickPickItem => ({ label: name, description });
-		const callables = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => callableNames(root, table)) ?? [];
+		const found = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => ({ names: callableNames(root, table), lisp: table.forms?.heads.lambda === 'lambda' && table.calls.includes(table.forms.lists[0]) }));
+		const callables = found?.names ?? [];
+		const lisp = found?.lisp ?? false;
 		const items: IQuickPickItem[] = [codeBox, ...callables.map(callable => functionItem(callable.name, callable.from === 'file' ? localize('opaqueGraph.dropInFile', "in this file") : localize('opaqueGraph.dropImported', "imported")))];
 
 		const picker = this._quickInputService.createQuickPick<IQuickPickItem>();
 		const cancel = new CancellationTokenSource();
 		let accepted = false;
+		let ghost: Element | undefined;
 		picker.title = localize('opaqueGraph.dropTitle', "New line after {0}", afterLabel);
 		picker.placeholder = form ? localize('opaqueGraph.dropPlaceholderInlet', "Code box, or a function that makes {0}", value) : localize('opaqueGraph.dropPlaceholder', "Code box, or a function to call with {0}", value);
 		picker.items = items;
@@ -1739,22 +1742,21 @@ export class GraphEditor extends EditorPane {
 				return;
 			}
 			if (form) {
-				// A line that makes the value of an inlet: `name = ` for a code box, `name = fn()` for a function.
+				// A line that makes the value of an inlet: `name = ` for a code box, `name = fn()` for a function, with the cursor inside the parentheses.
 				const line = assignmentText(form, value, picked === codeBox ? '' : `${picked.label}()`);
 				model.applyEdits([{ range: Range.fromPositions(position), text: line.text }]);
-				if (picked === codeBox) {
-					openBox(new Position(position.lineNumber, position.column + line.valueAt));
-				}
+				openBox(new Position(position.lineNumber, position.column + line.valueAt + (picked === codeBox ? 0 : picked.label.length + 1)));
 			} else if (picked === codeBox) {
 				model.applyEdits([{ range: Range.fromPositions(position), text: value }]);
 				openBox(new Position(position.lineNumber, position.column + value.length));
 			} else {
 				const neighbour = position.lineNumber > 1 ? model.getLineContent(position.lineNumber - 1) : '';
-				model.applyEdits([{ range: Range.fromPositions(position), text: callLine(picked.label, value, neighbour) }]);
+				model.applyEdits([{ range: Range.fromPositions(position), text: callLine(picked.label, value, neighbour, lisp) }]);
 			}
 		});
 		picker.onDidHide(() => {
 			cancel.cancel();
+			ghost?.remove();
 			picker.dispose();
 			if (!accepted) {
 				this._trimEmptyLine(model, position.lineNumber, originalLineCount, insertedLine);
@@ -1762,6 +1764,8 @@ export class GraphEditor extends EditorPane {
 			this._root?.focus();
 		});
 		picker.show();
+		const drawing = this._graph?.firstElementChild;
+		ghost = at && drawing instanceof SVGElement ? drawing.appendChild(svgElement({ tag: 'rect', attributes: { class: 'ghost-box', x: String(at.x), y: String(at.y), width: String(NEW_BOX_WIDTH), height: '22' } })) : undefined;
 
 		const known = new Set(items.map(item => item.label));
 		const completions = await provideSuggestionItems(this._languageFeaturesService.completionProvider, model, position, CompletionOptions.default, { triggerKind: CompletionTriggerKind.Invoke }, cancel.token).catch(() => undefined);
