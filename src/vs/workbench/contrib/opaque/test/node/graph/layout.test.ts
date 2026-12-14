@@ -237,6 +237,20 @@ suite('Opaque - Graph layout', () => {
 		});
 	});
 
+	test('makes every cord of a folder box that feeds or is fed by 5 or more boxes a stub cord', () => {
+		// Folder 1 has one outlet per box it feeds, each named after that box, so the outlet rule never sees its fan-out.
+		const stubbed = (feeds: number) => {
+			const ids = Array.from({ length: feeds + 1 }, (_, index) => index + 1);
+			const graph: Graph = {
+				name: 'folders',
+				boxes: ids.map(id => ({ id, label: String(id), kind: 'folder' as const, start: 0, end: 0, inlets: [], outlets: [] })),
+				cords: ids.slice(1).map(to => ({ from: 1, to, name: String(to) })),
+			};
+			return layoutGraph(graph).stubs.size;
+		};
+		assert.deepStrictEqual({ four: stubbed(4), five: stubbed(5) }, { four: 0, five: 5 });
+	});
+
 	test('keeps no route in a graph without cords that skip rows', () => {
 		assert.strictEqual(layoutGraph(diamond).routes.size, 0);
 	});

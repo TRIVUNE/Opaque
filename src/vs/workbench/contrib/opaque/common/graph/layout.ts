@@ -282,16 +282,31 @@ function findLongCords(cords: Cord[], rowOf: ReadonlyMap<number, number>): LongC
 	return [...found.values()];
 }
 
-/** The cords to draw as stubs: too long, or from an outlet with too many users. A type-only cord is hidden already, so it is neither a stub nor a user. */
-function stubCords(cords: Cord[], rowOf: ReadonlyMap<number, number>): Set<Cord> {
+/**
+ * The cords to draw as stubs: too long, from an outlet with too many users, or touching a busy box.
+ * A folder box has one outlet per box it feeds, so for the cords that have a folder box at one end a box that feeds or is fed by too many boxes is busy as a whole.
+ * A type-only cord is hidden already, so it is neither a stub nor a user.
+ */
+function stubCords(cords: Cord[], rowOf: ReadonlyMap<number, number>, folderIds: ReadonlySet<number>): Set<Cord> {
 	const shown = cords.filter(cord => !cord.typeOnly);
 	const outletKey = (cord: Cord): string => `${cord.from}>${cord.name}`;
+	const folderCord = (cord: Cord): boolean => folderIds.has(cord.from) || folderIds.has(cord.to);
 	const users = new Map<string, Set<number>>();
+	const feeds = new Map<number, Set<number>>();
+	const fedBy = new Map<number, Set<number>>();
+	const add = (map: Map<number, Set<number>>, box: number, other: number): void => {
+		map.set(box, (map.get(box) ?? new Set<number>()).add(other));
+	};
 	for (const cord of shown) {
 		users.set(outletKey(cord), (users.get(outletKey(cord)) ?? new Set<number>()).add(cord.to));
+		if (folderCord(cord)) {
+			add(feeds, cord.from, cord.to);
+			add(fedBy, cord.to, cord.from);
+		}
 	}
+	const isBusy = (box: number): boolean => ((feeds.get(box)?.size ?? 0) >= STUB_FAN_OUT || (fedBy.get(box)?.size ?? 0) >= STUB_FAN_OUT);
 	const isLong = (cord: Cord): boolean => Math.abs((rowOf.get(cord.to) ?? 0) - (rowOf.get(cord.from) ?? 0)) > STUB_ROW_GAP;
-	return new Set(shown.filter(cord => isLong(cord) || (users.get(outletKey(cord))?.size ?? 0) >= STUB_FAN_OUT));
+	return new Set(shown.filter(cord => isLong(cord) || (users.get(outletKey(cord))?.size ?? 0) >= STUB_FAN_OUT || (folderCord(cord) && (isBusy(cord.from) || isBusy(cord.to)))));
 }
 
 /** Whether the cord passes the row: the row lies strictly between its two ends. */
@@ -400,7 +415,7 @@ export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH
 		}
 	}
 	// A type-only cord is hidden until lit and a stub cord shows only its ends, so neither takes a lane.
-	const stubs = stubCords(graph.cords, layerOf);
+	const stubs = stubCords(graph.cords, layerOf, new Set(graph.boxes.filter(box => box.kind === 'folder').map(box => box.id)));
 	const passingLayers = findLongCords(graph.cords.filter(cord => !cord.typeOnly && !stubs.has(cord)), layerOf);
 	const roomForLanes = (layer: number): number => passingLayers.filter(cord => passesRow(cord, layer)).length * (LANE_WIDTH + BOX_GAP);
 	const layerLines = rows.map((row, layer) => wrapRow(row, widthOf, maxRowWidth - roomForLanes(layer)));
