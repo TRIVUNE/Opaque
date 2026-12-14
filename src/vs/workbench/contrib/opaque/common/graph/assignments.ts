@@ -25,6 +25,9 @@ const assignmentForms: Record<string, string> = {
 	lua: 'local {name} = {value}',
 	julia: '{name} = {value}',
 	r: '{name} <- {value}',
+	clojure: '(def {name} {value})',
+	scheme: '(define {name} {value})',
+	racket: '(define {name} {value})',
 };
 
 export function assignmentForm(languageId: string): string | undefined {

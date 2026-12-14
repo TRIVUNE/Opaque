@@ -1748,7 +1748,7 @@ export class GraphEditor extends EditorPane {
 			}
 			if (form) {
 				// A line that makes the value of an inlet: `name = ` for a code box, `name = fn()` for a function, with the cursor inside the parentheses.
-				const line = assignmentText(form, value, picked === codeBox ? '' : `${picked.label}()`);
+				const line = assignmentText(form, value, picked === codeBox ? '' : callLine(picked.label, '', '', style));
 				model.applyEdits([{ range: Range.fromPositions(position), text: line.text }]);
 				openBox(new Position(position.lineNumber, position.column + line.valueAt + (picked === codeBox ? 0 : picked.label.length + 1)));
 			} else if (picked === codeBox) {

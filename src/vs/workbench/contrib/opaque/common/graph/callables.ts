@@ -61,7 +61,7 @@ export function callStyle(table: LanguageTable): CallStyle {
 /** A new line that calls `name` with `value`, in the language's call style; the bracket style ends with `;` when the neighbouring statement does. */
 export function callLine(name: string, value: string, neighbour: string, style: CallStyle = 'brackets'): string {
 	if (style === 'list') {
-		return `(${name} ${value})`;
+		return value ? `(${name} ${value})` : `(${name})`;
 	}
 	return style === 'command' ? `${name} $${value}` : `${name}(${value})${neighbour.trimEnd().endsWith(';') ? ';' : ''}`;
 }

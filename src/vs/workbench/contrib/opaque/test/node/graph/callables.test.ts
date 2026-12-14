@@ -4,7 +4,7 @@
 
 import assert from 'assert';
 import * as path from '../../../../../../base/common/path.js';
-import { assignmentText } from '../../../common/graph/assignments.js';
+import { assignmentForm, assignmentText } from '../../../common/graph/assignments.js';
 import { callableNames, callLine, callStyle } from '../../../common/graph/callables.js';
 import { notAboveSource, notBelowTarget } from '../../../common/graph/edit.js';
 import type { Box } from '../../../common/graph/graph.js';
@@ -71,5 +71,6 @@ def mix(a):
 			[languages.typescript, scheme, languages.shellscript, fish, languages.python].map(table => callStyle(table)),
 			['brackets', 'list', 'command', 'command', 'brackets']);
 		assert.strictEqual(callLine('f', 'v', '', 'command'), 'f ' + D + 'v');
+		assert.deepStrictEqual([callLine('f', '', '', 'list'), callLine('f', '', '', 'brackets'), assignmentText(assignmentForm('scheme') ?? '', 'w', callLine('f', '', '', 'list')).text], ['(f)', 'f()', '(define w (f))']);
 	});
 });
