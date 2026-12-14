@@ -4,8 +4,9 @@
 
 import assert from 'assert';
 import * as path from '../../../../../../base/common/path.js';
+import { assignmentText } from '../../../common/graph/assignments.js';
 import { callableNames, callLine } from '../../../common/graph/callables.js';
-import { notAboveSource } from '../../../common/graph/edit.js';
+import { notAboveSource, notBelowTarget } from '../../../common/graph/edit.js';
 import type { Box } from '../../../common/graph/graph.js';
 import { languages } from '../../../common/graph/languages.js';
 import { loadLanguage, withTree } from './graphLoader.js';
@@ -44,5 +45,17 @@ def mix(a):
 		assert.deepStrictEqual(
 			[notAboveSource(boxes, boxes[1], 2).id, notAboveSource(boxes, boxes[2], 2).id, notAboveSource(boxes, boxes[3], 2).id, notAboveSource(boxes, boxes[0], 0).id],
 			[2, 2, 3, 0]);
+	});
+
+	test('a line that makes the value of an inlet never goes below the box that reads it', () => {
+		const box = (id: number): Box => ({ id } as Box);
+		const boxes = [box(0), box(1), box(2), box(3)];
+		assert.deepStrictEqual(
+			[notBelowTarget(boxes, boxes[1], 2).id, notBelowTarget(boxes, boxes[2], 2).id, notBelowTarget(boxes, boxes[3], 2).id, notBelowTarget(boxes, boxes[0], 0).id],
+			[1, 1, 1, 0]);
+	});
+
+	test('a new variable is written in the form of the language, with the place of its value', () => {
+		assert.deepStrictEqual([assignmentText('const {name} = {value};', 'v', ''), assignmentText('{name} = {value}', 'v', 'f()')], [{ text: 'const v = ;', valueAt: 10 }, { text: 'v = f()', valueAt: 4 }]);
 	});
 });

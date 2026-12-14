@@ -52,8 +52,8 @@ import { DEFAULT_EDITOR_ASSOCIATION, IEditorOpenContext } from '../../../../comm
 import { IEditorGroup } from '../../../../services/editor/common/editorGroupsService.js';
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
 import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
-import { assignmentForm, freeValueName } from '../../common/graph/assignments.js';
-import { addArgument, canHavePortLine, defaultAnchor, deleteBox, insertLine, nameValue, notAboveSource, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
+import { assignmentForm, assignmentText, freeValueName } from '../../common/graph/assignments.js';
+import { addArgument, canHavePortLine, defaultAnchor, deleteBox, insertLine, nameValue, notAboveSource, notBelowTarget, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
 import { callableNames, callLine } from '../../common/graph/callables.js';
 import { fileGraph } from '../../common/graph/fileGraph.js';
 import { Box, Graph } from '../../common/graph/graph.js';
@@ -96,8 +96,9 @@ interface GraphState {
 /** The selected box or cord. */
 type GraphSelection = { kind: 'box'; id: number } | { kind: 'cord'; from: number; to: number; name: string } | { kind: 'port'; box: number; side: 'in' | 'out'; name: string };
 
-/** The cord being dragged from an outlet. */
+/** The cord being dragged from an outlet, or from an inlet (then `from` is the box that reads it and a drop on empty space adds the line that makes its value). */
 interface Draft {
+	inlet: boolean;
 	from: number;
 	name: string;
 	start: { x: number; y: number };
@@ -977,7 +978,7 @@ export class GraphEditor extends EditorPane {
 	private _onPointerDown(event: PointerEvent): void {
 		this._suppressClick = false;
 		const target = event.target instanceof Element ? event.target : null;
-		const outlet = target?.closest('circle[data-side="out"]') ?? null;
+		const outlet = target?.closest('circle[data-side]') ?? null;
 		const boxElement = target?.closest('g.box') ?? null;
 		const svg = this._graph?.querySelector('svg');
 		if (!svg || event.button !== 0) {
@@ -991,6 +992,7 @@ export class GraphEditor extends EditorPane {
 			const path = svgElement({ tag: 'path', attributes: { class: 'draft' } }) as SVGPathElement;
 			svg.appendChild(path);
 			this._draft = {
+				inlet: outlet.getAttribute('data-side') === 'in',
 				from: Number(outlet.getAttribute('data-box')),
 				name: outlet.getAttribute('data-name') ?? '',
 				start: { x: Number(outlet.getAttribute('cx')), y: Number(outlet.getAttribute('cy')) },
@@ -1145,7 +1147,7 @@ export class GraphEditor extends EditorPane {
 		}
 		draft.moved = true;
 		const point = this._svgPoint(draft.svg, event);
-		const bend = Math.max(40, (point.y - draft.start.y) / 2);
+		const bend = draft.inlet ? Math.min(-40, (point.y - draft.start.y) / 2) : Math.max(40, (point.y - draft.start.y) / 2);
 		draft.path.setAttribute('d', `M ${draft.start.x} ${draft.start.y} C ${draft.start.x} ${draft.start.y + bend} ${point.x} ${point.y - bend} ${point.x} ${point.y}`);
 	}
 
@@ -1227,8 +1229,11 @@ export class GraphEditor extends EditorPane {
 		const box = target.closest('g.box');
 		if (!box) {
 			if (draft.name !== '') {
-				void this.addCodeBox(this._svgPoint(draft.svg, event), { box: draft.from, value: draft.name });
+				void this.addCodeBox(this._svgPoint(draft.svg, event), { box: draft.from, value: draft.name, inlet: draft.inlet });
 			}
+			return;
+		}
+		if (draft.inlet) {
 			return;
 		}
 		const to = Number(box.getAttribute('data-id'));
@@ -1646,7 +1651,7 @@ export class GraphEditor extends EditorPane {
 	}
 
 	/** Inserts an empty line and opens a code editor for it inside the graph. With `at`, the new box follows the box above that point and stays there. */
-	async addCodeBox(at?: { x: number; y: number }, drop?: { box: number; value: string }): Promise<void> {
+	async addCodeBox(at?: { x: number; y: number }, drop?: { box: number; value: string; inlet?: boolean }): Promise<void> {
 		const state = this._state;
 		const textModel = this._textModel;
 		const model = textModel?.textEditorModel;
@@ -1666,7 +1671,12 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		// A line that uses a dropped cord's value goes after the box that makes it, never above it.
-		const after = drop ? notAboveSource(shown.boxes, anchor, drop.box) : anchor;
+		const after = !drop ? anchor : drop.inlet ? notBelowTarget(shown.boxes, anchor, drop.box) : notAboveSource(shown.boxes, anchor, drop.box);
+		const form = drop?.inlet ? assignmentForm(model.getLanguageId()) : undefined;
+		if (drop?.inlet && !form) {
+			this._notificationService.info(localize('opaqueGraph.noFormForInlet', "OPX does not know how to write a new value in this language. Write the line in the code."));
+			return;
+		}
 		const source = model.getValue();
 		const insertion = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => insertLine(source, root, table, after, shown.boxes[1], freeValueName(this._identifierNames(root, table))));
 		if (!insertion) {
@@ -1691,7 +1701,7 @@ export class GraphEditor extends EditorPane {
 			newLine: { insertedLine, name: insertion.name, at },
 		});
 		if (drop) {
-			await this._chooseForDrop(model, position, insertedLine, labelOf(after), drop.value, openBox);
+			await this._chooseForDrop(model, position, insertedLine, labelOf(after), drop.value, form, openBox);
 			return;
 		}
 		openBox(position);
@@ -1702,14 +1712,14 @@ export class GraphEditor extends EditorPane {
 	 * or a call of a function with the value. The list opens at once with the names Tree-sitter reads; the language's
 	 * own completion items join it when they arrive. Leaving it removes the empty line again.
 	 */
-	private async _chooseForDrop(model: ITextModel, position: Position, insertedLine: string, afterLabel: string, value: string, openBox: (cursor: Position) => void): Promise<void> {
+	private async _chooseForDrop(model: ITextModel, position: Position, insertedLine: string, afterLabel: string, value: string, form: string | undefined, openBox: (cursor: Position) => void): Promise<void> {
 		const input = this.input;
 		if (!(input instanceof GraphEditorInput)) {
 			return;
 		}
 		const source = model.getValue();
 		const originalLineCount = model.getLineCount();
-		const codeBox: IQuickPickItem = { label: localize('opaqueGraph.dropCodeBox', "Code Box Here"), description: localize('opaqueGraph.dropCodeBoxValue', "starts with {0}", value) };
+		const codeBox: IQuickPickItem = { label: localize('opaqueGraph.dropCodeBox', "Code Box Here"), description: form ? localize('opaqueGraph.dropCodeBoxInlet', "starts with {0}", assignmentText(form, value, '').text) : localize('opaqueGraph.dropCodeBoxValue', "starts with {0}", value) };
 		const functionItem = (name: string, description: string): IQuickPickItem => ({ label: name, description });
 		const callables = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => callableNames(root, table)) ?? [];
 		const items: IQuickPickItem[] = [codeBox, ...callables.map(callable => functionItem(callable.name, callable.from === 'file' ? localize('opaqueGraph.dropInFile', "in this file") : localize('opaqueGraph.dropImported', "imported")))];
@@ -1718,7 +1728,7 @@ export class GraphEditor extends EditorPane {
 		const cancel = new CancellationTokenSource();
 		let accepted = false;
 		picker.title = localize('opaqueGraph.dropTitle', "New line after {0}", afterLabel);
-		picker.placeholder = localize('opaqueGraph.dropPlaceholder', "Code box, or a function to call with {0}", value);
+		picker.placeholder = form ? localize('opaqueGraph.dropPlaceholderInlet', "Code box, or a function that makes {0}", value) : localize('opaqueGraph.dropPlaceholder', "Code box, or a function to call with {0}", value);
 		picker.items = items;
 		picker.busy = true;
 		picker.onDidAccept(() => {
@@ -1728,7 +1738,14 @@ export class GraphEditor extends EditorPane {
 			if (!picked) {
 				return;
 			}
-			if (picked === codeBox) {
+			if (form) {
+				// A line that makes the value of an inlet: `name = ` for a code box, `name = fn()` for a function.
+				const line = assignmentText(form, value, picked === codeBox ? '' : `${picked.label}()`);
+				model.applyEdits([{ range: Range.fromPositions(position), text: line.text }]);
+				if (picked === codeBox) {
+					openBox(new Position(position.lineNumber, position.column + line.valueAt));
+				}
+			} else if (picked === codeBox) {
 				model.applyEdits([{ range: Range.fromPositions(position), text: value }]);
 				openBox(new Position(position.lineNumber, position.column + value.length));
 			} else {

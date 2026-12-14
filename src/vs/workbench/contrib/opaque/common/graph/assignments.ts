@@ -31,6 +31,12 @@ export function assignmentForm(languageId: string): string | undefined {
 	return assignmentForms[languageId];
 }
 
+/** The text of a new variable `name` holding `value`, and where `value` starts in it. */
+export function assignmentText(form: string, name: string, value: string): { text: string; valueAt: number } {
+	const named = form.replace('{name}', name);
+	return { text: named.replace('{value}', value), valueAt: named.indexOf('{value}') };
+}
+
 /** The first unused name `value1`, `value2`, ...: gen's name for an unnamed result. */
 export function freeValueName(used: Iterable<string>): string {
 	const taken = new Set(used);

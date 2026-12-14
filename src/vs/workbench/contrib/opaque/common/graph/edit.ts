@@ -387,6 +387,12 @@ export function notAboveSource(boxes: readonly Box[], anchor: Box, sourceId: num
 	return source && boxes.indexOf(anchor) < boxes.indexOf(source) ? source : anchor;
 }
 
+/** A line that feeds an inlet goes before the box that reads it: if the anchor is that box or below it, take the box above it. */
+export function notBelowTarget(boxes: readonly Box[], anchor: Box, targetId: number): Box {
+	const target = boxes.findIndex(box => box.id === targetId);
+	return target > 0 && boxes.indexOf(anchor) >= target ? boxes[target - 1] : anchor;
+}
+
 /**
  * The edit that names the value of a box with no outlet (D24): `x + 0.5;` becomes `const value1 = x + 0.5;`.
  * `form` is the language's assignment with `{name}` and `{value}`; without one, the form of the first one-line
