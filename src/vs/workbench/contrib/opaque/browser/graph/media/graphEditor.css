@@ -286,6 +286,12 @@
 	cursor: crosshair;
 }
 
+.opaque-graph-editor .inlet.selected,
+.opaque-graph-editor .outlet.selected {
+	stroke: var(--opx-patch-selection);
+	stroke-width: 2;
+}
+
 .opaque-graph-editor .inlet:hover,
 .opaque-graph-editor .outlet:hover {
 	/* A port grows by 1 px under the pointer, as in plugdata. */

@@ -87,13 +87,17 @@ interface GraphState {
 }
 
 /** The selected box or cord. */
-type GraphSelection = { kind: 'box'; id: number } | { kind: 'cord'; from: number; to: number; name: string };
+type GraphSelection = { kind: 'box'; id: number } | { kind: 'cord'; from: number; to: number; name: string } | { kind: 'port'; box: number; side: 'in' | 'out'; name: string };
 
 /** The cord being dragged from an outlet. */
 interface Draft {
 	from: number;
 	name: string;
 	start: { x: number; y: number };
+	/** Where the pointer went down, in client pixels. */
+	origin: { x: number; y: number };
+	/** Whether the pointer has moved far enough for this to be a drag and not a click. */
+	moved: boolean;
 	svg: SVGSVGElement;
 	path: SVGPathElement;
 }
@@ -145,6 +149,8 @@ const NEW_BOX_GAP_BELOW = 20;
 const NEW_BOX_MIN_HEIGHT = 24;
 /** Pointer movement in pixels under which a press on the empty canvas is a click, not a pan. */
 const PAN_THRESHOLD = 3;
+/** How far, in pixels, a press on an outlet moves before it is a drag that draws a cord and not a click that selects the port. */
+const DRAG_THRESHOLD = 3;
 /** The pointer moves of this many milliseconds before the release give the speed the canvas keeps scrolling at. */
 const PAN_VELOCITY_WINDOW = 100;
 /** Share of the speed kept after each frame of this many milliseconds. */
@@ -209,10 +215,6 @@ export class GraphEditor extends EditorPane {
 	private _drawnTree: SvgNode | undefined;
 	private _reads = 0;
 	private _selection: GraphSelection | undefined;
-	/** The box under the pointer, whose cords light. */
-	private _hoveredBox: number | undefined;
-	/** The stub under the pointer, whose cords light. */
-	private _hoveredStub: string | undefined;
 	private _draft: Draft | undefined;
 	private _boxDrag: BoxDrag | undefined;
 	/** A drag ends with a click on the common ancestor; that click must not clear the selection. */
@@ -299,8 +301,12 @@ export class GraphEditor extends EditorPane {
 		}, { passive: false }));
 		this._register(addDisposableListener(graph, EventType.POINTER_DOWN, event => this._onPointerDown(event)));
 		this._register(addDisposableListener(graph, EventType.CLICK, event => this._onClick(event)));
-		this._register(addDisposableListener(graph, 'pointerover', event => this._onHover(event)));
-		this._register(addDisposableListener(graph, EventType.POINTER_LEAVE, event => this._onHover(event)));
+		// The empty canvas around the drawing is the pane itself: a click there clears the selection too.
+		this._register(addDisposableListener(root, EventType.CLICK, event => {
+			if (event.target === root) {
+				this._onClick(event);
+			}
+		}));
 		this._register(addDisposableListener(root, EventType.DBLCLICK, event => this._onDoubleClick(event)));
 		this._register(addDisposableListener(graph, EventType.CONTEXT_MENU, event => this._onContextMenu(event)));
 		this._register(addDisposableListener(root, EventType.KEY_DOWN, event => this._onKeyDown(event)));
@@ -475,7 +481,6 @@ export class GraphEditor extends EditorPane {
 		this._textModel = undefined;
 		this._state = undefined;
 		this._selection = undefined;
-		this._hoveredBox = this._hoveredStub = undefined;
 		this._drawn = undefined;
 		this._drawnTree = undefined;
 		this._drawingSize = undefined;
@@ -756,6 +761,13 @@ export class GraphEditor extends EditorPane {
 		if (selection.kind === 'box') {
 			return this._graph.querySelector(`g.box[data-id="${selection.id}"]`);
 		}
+		if (selection.kind === 'port') {
+			return Array.from(this._graph.querySelectorAll('circle[data-side]')).find(port =>
+				port.getAttribute('data-box') === String(selection.box)
+				&& port.getAttribute('data-side') === selection.side
+				&& port.getAttribute('data-name') === selection.name
+			) ?? null;
+		}
 		return Array.from(this._graph.querySelectorAll('path.cord')).find(cord =>
 			cord.getAttribute('data-from') === String(selection.from)
 			&& cord.getAttribute('data-to') === String(selection.to)
@@ -775,10 +787,10 @@ export class GraphEditor extends EditorPane {
 		this._paintCords();
 	}
 
-	/** Lights the cords from and to the hovered box and the selected box, the cords of the hovered stub, and the selected cord. */
+	/** Lights the cords from and to the selected box, the cords at the selected port, and the selected cord. Pointing at something lights nothing. */
 	private _paintCords(): void {
 		const selection = this._selection;
-		const boxes = [this._hoveredBox, selection?.kind === 'box' ? selection.id : undefined];
+		const selectedBox = selection?.kind === 'box' ? selection.id : undefined;
 		// Cords and their counts are direct children of the drawing; the inner drawings of group boxes light by hover in the stylesheet.
 		for (const cord of this._drawing()?.children ?? []) {
 			if (!cord.hasAttribute('data-from')) {
@@ -786,23 +798,12 @@ export class GraphEditor extends EditorPane {
 			}
 			const from = Number(cord.getAttribute('data-from'));
 			const to = Number(cord.getAttribute('data-to'));
-			const atStub = this._hoveredStub !== undefined && cord.getAttribute('data-stubs')?.split(' ').includes(this._hoveredStub);
+			const atPort = selection?.kind === 'port' && (selection.side === 'out'
+				? from === selection.box && cord.getAttribute('data-name') === selection.name
+				: to === selection.box && cord.getAttribute('data-to-port') === selection.name);
 			// A selected stub cord stays whole: its hit area and count light with it.
 			const selected = selection?.kind === 'cord' && selection.from === from && selection.to === to && selection.name === cord.getAttribute('data-name');
-			cord.classList.toggle('lit', boxes.includes(from) || boxes.includes(to) || atStub || selected);
-		}
-	}
-
-	/** Follows the box or stub under the pointer; leaving the graph, or moving off every one, is none. */
-	private _onHover(event: PointerEvent): void {
-		const target = event.type === 'pointerover' && event.target instanceof Element ? event.target : null;
-		const box = target?.closest('g.box[data-id]');
-		const id = box ? Number(box.getAttribute('data-id')) : undefined;
-		const stub = target?.closest('g.stub[data-stub]')?.getAttribute('data-stub') ?? undefined;
-		if (id !== this._hoveredBox || stub !== this._hoveredStub) {
-			this._hoveredBox = id;
-			this._hoveredStub = stub;
-			this._paintCords();
+			cord.classList.toggle('lit', from === selectedBox || to === selectedBox || atPort || selected);
 		}
 	}
 
@@ -880,7 +881,7 @@ export class GraphEditor extends EditorPane {
 		const closedId = this._state.path[depth];
 		this._state.path = this._state.path.slice(0, depth);
 		const place = closedId === undefined ? undefined : this._placeOfBox(closedId);
-		this._hoveredBox = this._hoveredStub = this._selection = undefined; // the ids of the other graph mean other boxes
+		this._selection = undefined; // the ids of the other graph mean other boxes
 		this._draw();
 		this._fit(FIT_ZOOM);
 		this._animateDrawing('opx-graph-close', place);
@@ -977,6 +978,8 @@ export class GraphEditor extends EditorPane {
 				from: Number(outlet.getAttribute('data-box')),
 				name: outlet.getAttribute('data-name') ?? '',
 				start: { x: Number(outlet.getAttribute('cx')), y: Number(outlet.getAttribute('cy')) },
+				origin: { x: event.clientX, y: event.clientY },
+				moved: false,
 				svg,
 				path,
 			};
@@ -1121,6 +1124,10 @@ export class GraphEditor extends EditorPane {
 		if (!draft) {
 			return;
 		}
+		if (!draft.moved && Math.hypot(event.clientX - draft.origin.x, event.clientY - draft.origin.y) < DRAG_THRESHOLD) {
+			return;
+		}
+		draft.moved = true;
 		const point = this._svgPoint(draft.svg, event);
 		const bend = Math.max(40, (point.y - draft.start.y) / 2);
 		draft.path.setAttribute('d', `M ${draft.start.x} ${draft.start.y} C ${draft.start.x} ${draft.start.y + bend} ${point.x} ${point.y - bend} ${point.x} ${point.y}`);
@@ -1192,6 +1199,10 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		this._cancelDrag();
+		// A press that did not move is a click: the click that follows selects the port.
+		if (!draft.moved) {
+			return;
+		}
 		this._suppressClick = true;
 		const target = getWindow(draft.svg).document.elementFromPoint(event.clientX, event.clientY);
 		if (!target || !this._graph?.contains(target)) {
@@ -1202,13 +1213,41 @@ export class GraphEditor extends EditorPane {
 		if (!box || to === draft.from) {
 			return;
 		}
-		const inlet = target.closest('circle[data-side="in"]')?.getAttribute('data-name') ?? undefined;
-		const fromEmptyOutlet = draft.name === '';
-		if (fromEmptyOutlet) {
-			void this._nameValueAndConnect(draft.from, to, inlet);
+		this._connectOutlet(draft.from, draft.name, to, target.closest('circle[data-side="in"]')?.getAttribute('data-name') ?? undefined);
+	}
+
+	/** Connects the outlet `name` of box `from` to box `to`, or to its inlet `inlet`. An outlet without a name asks for one first. */
+	private _connectOutlet(from: number, name: string, to: number, inlet: string | undefined): void {
+		if (name === '') {
+			void this._nameValueAndConnect(from, to, inlet);
 		} else {
-			this._connect(to, draft.name, inlet);
+			this._connect(to, name, inlet);
 		}
+	}
+
+	/** The port circle at a stub, which is drawn at the port and so has the same place. */
+	private _portOfStub(stub: Element): Element | undefined {
+		const [, side, x, y] = /^(in|out):(.+),(.+)$/.exec(stub.getAttribute('data-stub') ?? '') ?? [];
+		return Array.from(this._graph?.querySelectorAll('circle[data-side]') ?? []).find(port =>
+			port.getAttribute('data-side') === side && Number(port.getAttribute('cx')) === Number(x) && Number(port.getAttribute('cy')) === Number(y)
+		);
+	}
+
+	/** A click on a port selects it and lights its cords; with an outlet selected, a click on another box's inlet connects them. */
+	private _onPortClick(port: Element): void {
+		const box = Number(port.getAttribute('data-box'));
+		const side = port.getAttribute('data-side') === 'in' ? 'in' : 'out';
+		const name = port.getAttribute('data-name') ?? '';
+		const armed = this._selection;
+		if (armed?.kind === 'port' && armed.side === 'out' && side === 'in' && armed.box !== box) {
+			this._connectOutlet(armed.box, armed.name, box, name);
+			this._selection = undefined;
+		} else if (armed?.kind === 'port' && armed.box === box && armed.side === side && armed.name === name) {
+			this._selection = undefined;
+		} else {
+			this._selection = { kind: 'port', box, side, name };
+		}
+		this._paintSelection();
 	}
 
 	private _onClick(event: MouseEvent): void {
@@ -1217,7 +1256,13 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const target = event.target;
-		if (!(target instanceof Element) || target.closest('circle[data-side]')) {
+		if (!(target instanceof Element)) {
+			return;
+		}
+		const stub = target.closest('g.stub[data-stub]');
+		const port = target.closest('circle[data-side]') ?? (stub ? this._portOfStub(stub) : undefined);
+		if (port) {
+			this._onPortClick(port);
 			return;
 		}
 		const cord = target.closest('[data-from]');
@@ -1246,6 +1291,24 @@ export class GraphEditor extends EditorPane {
 		}
 		event.preventDefault();
 		const anchor = { x: event.clientX, y: event.clientY };
+		const cord = target.closest('[data-from]');
+		if (cord && !this._isReadOnlyGraph()) {
+			const to = Number(cord.getAttribute('data-to'));
+			const name = cord.getAttribute('data-name') ?? '';
+			this._selection = { kind: 'cord', from: Number(cord.getAttribute('data-from')), to, name };
+			this._paintSelection();
+			const disconnect = toAction({
+				id: 'opaqueGraph.contextDisconnect',
+				label: localize('opaqueGraph.contextDisconnect', "Disconnect"),
+				run: () => {
+					this._deleteCord(to, name);
+					this._selection = undefined;
+					this._paintSelection();
+				},
+			});
+			this._contextMenuService.showContextMenu({ getAnchor: () => anchor, getActions: () => [disconnect] });
+			return;
+		}
 		const box = target.closest('g.box');
 		if (box) {
 			const id = Number(box.getAttribute('data-id'));
@@ -1388,7 +1451,7 @@ export class GraphEditor extends EditorPane {
 		}
 		const selection = this._selection;
 		// Keys typed in a code box's editor bubble up here: they must not delete the selected box.
-		if ((event.key !== 'Delete' && event.key !== 'Backspace') || !selection || !isRootFocused) {
+		if ((event.key !== 'Delete' && event.key !== 'Backspace') || !selection || selection.kind === 'port' || !isRootFocused) {
 			return;
 		}
 		event.preventDefault();
@@ -1769,7 +1832,7 @@ export class GraphEditor extends EditorPane {
 		if (!reveal && box.branches?.length) {
 			const place = this._placeOfBox(box.id);
 			state.path = [...state.path, box.id];
-			this._hoveredBox = this._hoveredStub = this._selection = undefined; // the ids of the other graph mean other boxes
+			this._selection = undefined; // the ids of the other graph mean other boxes
 			this._draw();
 			this._fit(FIT_ZOOM);
 			this._animateDrawing('opx-graph-open', place);

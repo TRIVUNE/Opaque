@@ -284,9 +284,9 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 	};
 
 	for (const { cord, start, end, d, countAnchor, stubbed } of drawCords(graph, layout, route, style)) {
-		// A stub cord lists its two stubs, so the pane lights it while one is hovered.
+		// A stub cord lists its two stubs, so the pane can tell which cords end at a port.
 		const stubData: Record<string, string> = stubbed ? { 'data-stubs': `${addStub('out', cord.from, start, cord.name, cord.to, cord.name)} ${addStub('in', cord.to, end, cord.name, cord.from, cord.toPort ?? cord.name)}` } : {};
-		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name, ...stubData });
+		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name, 'data-to-port': cord.toPort ?? cord.name, ...stubData });
 		// The stylesheet hides a type-only or stub cord, its hit area and its count until the pane lights them.
 		const hidden = cord.typeOnly ? ' type-only' : stubbed ? ' stubbed' : '';
 		// A wide transparent copy under the cord makes it easy to click.

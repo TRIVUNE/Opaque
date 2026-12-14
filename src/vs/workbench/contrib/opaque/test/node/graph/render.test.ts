@@ -174,7 +174,7 @@ suite('Opaque - Graph render', () => {
 		};
 		const layout = layoutGraph(graph);
 		const place = layout.places.get(1)!;
-		const numbers = [...renderGraph(graph, layout).matchAll(/class="cord-order" data-from="1" data-to="(\d)" data-name="\w" x="([^"]*)" y="([^"]*)">(\d)</g)].map(match => match.slice(1).map(Number));
+		const numbers = [...renderGraph(graph, layout).matchAll(/class="cord-order" data-from="1" data-to="(\d)" data-name="\w" data-to-port="\w" x="([^"]*)" y="([^"]*)">(\d)</g)].map(match => match.slice(1).map(Number));
 		assert.deepStrictEqual(numbers, [
 			[2, place.x + place.width / 4 + 4, place.y + place.height + 16, 1],
 			[3, place.x + place.width * 3 / 4 + 4, place.y + place.height + 16, 2],
@@ -234,8 +234,8 @@ suite('Opaque - Graph render', () => {
 		};
 		assert.strictEqual(renderGraph(controlBox, layoutGraph(controlBox)), [
 			'<svg xmlns="http://www.w3.org/2000/svg" width="141" height="200">',
-			'<path class="cord-hit" data-from="0" data-to="1" data-name="x" d="M 70.5 70 C 70.5 110 70.5 90 70.5 130"/>',
-			'<path class="cord" data-from="0" data-to="1" data-name="x" d="M 70.5 70 C 70.5 110 70.5 90 70.5 130"/>',
+			'<path class="cord-hit" data-from="0" data-to="1" data-name="x" data-to-port="x" d="M 70.5 70 C 70.5 110 70.5 90 70.5 130"/>',
+			'<path class="cord" data-from="0" data-to="1" data-name="x" data-to-port="x" d="M 70.5 70 C 70.5 110 70.5 90 70.5 130"/>',
 			'<g class="box" data-id="0">',
 			'<rect class="box-rect" x="30.5" y="20" width="80" height="50"/>',
 			'<text class="label" x="36.5" y="49">in</text>',
