@@ -7,7 +7,7 @@ import type { Box } from './graph.js';
 import type { LanguageTable } from './languages.js';
 import { formatPortLine, parsePortLine, PortLine } from './ports.js';
 import { bindingForm, type BindingParts } from './reader/bindings.js';
-import { callCallee } from './reader/calls.js';
+import { callArguments, callCallee } from './reader/calls.js';
 import { collectIdentifiers, formRole, namedChildren } from './reader/tree.js';
 import { nodeWriteTargets } from './reader/writes.js';
 
@@ -468,23 +468,6 @@ function argumentList(call: TreeSitter.Node, table: LanguageTable): TreeSitter.N
 	}
 	const callee = callCallee(call, table);
 	return namedChildren(call).filter(child => child.id !== callee?.id).at(-1);
-}
-
-/** The arguments of a call, including those of a curried callee that is itself a call. */
-function callArguments(call: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
-	const argumentsWithoutCallee = (node: TreeSitter.Node): TreeSitter.Node[] => {
-		const list = node.childForFieldName('arguments');
-		if (list) {
-			return namedChildren(list);
-		}
-		const callee = callCallee(node, table);
-		return namedChildren(node).filter(child => child.id !== callee?.id);
-	};
-	const args = argumentsWithoutCallee(call);
-	for (let callee = callCallee(call, table); callee && table.calls.includes(callee.type); callee = callCallee(callee, table)) {
-		args.push(...argumentsWithoutCallee(callee));
-	}
-	return args;
 }
 
 /** The removal of an argument together with one neighbouring separator, so the call stays valid. */

@@ -40,6 +40,7 @@ export interface Cord {
 	count?: number;      // set only when the cord stands for several imports (more than 1)
 	typeOnly?: true;     // set when everything the cord stands for is used only as a type: it is drawn only when lit
 	order?: number;      // set only on a call cord of a caller with 2 or more callees: 1, 2, 3... in the order the calls run
+	expected?: string;   // set only on a cord into a call of a function in the same file, when the variable's written type differs from that parameter's written type: the parameter's type
 }
 
 /** The graph of one function: its boxes and the cords between them. */

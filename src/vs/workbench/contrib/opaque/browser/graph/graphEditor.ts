@@ -1273,7 +1273,14 @@ export class GraphEditor extends EditorPane {
 		const isCallee = isInlet && this._shownBox(Number(port.getAttribute('data-box')))?.callee === name;
 		const types = this._state?.top.types;
 		const type = types && Object.hasOwn(types, name) ? types[name] : undefined;
-		const content = isCallee
+		const boxId = port.getAttribute('data-box') ?? '';
+		const mismatch = isInlet && !isCallee
+			? [...(port.closest('svg')?.querySelectorAll('path.cord[data-expected]') ?? [])].find(cord => cord.getAttribute('data-to') === boxId && cord.getAttribute('data-to-port') === name)
+			: undefined;
+		const callee = mismatch ? this._shownBox(Number(boxId))?.label : undefined;
+		const content = mismatch
+			? localize('opaqueGraph.inletHoverMismatch', "Input: {0}: {1}, but {2} expects {3}", name, type ?? '?', callee ?? '?', mismatch.getAttribute('data-expected') ?? '')
+			: isCallee
 			? localize('opaqueGraph.calleeHover', "Input: {0}, what this box calls. A value dropped here is added as an argument.", name)
 			: isInlet
 			? type ? localize('opaqueGraph.inletHoverTyped', "Input: {0}: {1}", name, type) : localize('opaqueGraph.inletHover', "Input: {0}", name)

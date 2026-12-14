@@ -241,3 +241,20 @@ export function collectExpressionInlets(statement: TreeSitter.Node, table: Langu
 	}
 	return inlets;
 }
+
+/** The arguments of a call, including those of a curried callee that is itself a call. */
+export function callArguments(call: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
+	const argumentsWithoutCallee = (node: TreeSitter.Node): TreeSitter.Node[] => {
+		const list = node.childForFieldName('arguments');
+		if (list) {
+			return namedChildren(list);
+		}
+		const callee = callCallee(node, table);
+		return namedChildren(node).filter(child => child.id !== callee?.id);
+	};
+	const args = argumentsWithoutCallee(call);
+	for (let callee = callCallee(call, table); callee && table.calls.includes(callee.type); callee = callCallee(callee, table)) {
+		args.push(...argumentsWithoutCallee(callee));
+	}
+	return args;
+}

@@ -187,6 +187,12 @@
 	opacity: 1;
 }
 
+/* A cord whose variable has another type than the parameter it enters is dashed in the error colour. */
+.opaque-graph-editor .cord.mismatch {
+	stroke: var(--vscode-editorError-foreground);
+	stroke-dasharray: 4 3;
+}
+
 /* A type-only cord is not drawn, nor clickable, until its box is hovered or selected. */
 .opaque-graph-editor .cord.type-only:not(.lit, .selected),
 .opaque-graph-editor .cord-hit.type-only:not(.lit),

@@ -272,13 +272,13 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 	for (const { cord, start, end, d, countAnchor, stubbed } of drawCords(graph, layout, route, style)) {
 		// A stub cord lists its two stubs, so the pane can tell which cords end at a port.
 		const stubData: Record<string, string> = stubbed ? { 'data-stubs': `${addStub('out', cord.from, start, cord.name, cord.to)} ${addStub('in', cord.to, end, cord.name, cord.from)}` } : {};
-		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name, 'data-to-port': cord.toPort ?? cord.name, ...stubData });
+		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name, 'data-to-port': cord.toPort ?? cord.name, ...(cord.expected !== undefined && { 'data-expected': cord.expected }), ...stubData });
 		// The stylesheet hides a type-only or stub cord, its hit area and its count until the pane lights them.
 		const hidden = cord.typeOnly ? ' type-only' : stubbed ? ' stubbed' : '';
 		// A wide transparent copy under the cord makes it easy to click.
 		children.push({ tag: 'path', attributes: { class: `cord-hit${hidden}`, ...cordData, d } });
 		// A cord that does not end below its start runs up: it is a cycle's returning cord.
-		children.push({ tag: 'path', attributes: { class: `${end.y <= start.y ? 'cord up' : 'cord'}${hidden}`, ...cordData, d } });
+		children.push({ tag: 'path', attributes: { class: `${end.y <= start.y ? 'cord up' : 'cord'}${hidden}${cord.expected !== undefined ? ' mismatch' : ''}`, ...cordData, d } });
 		// The order of a call, shown while its cord is lit; it follows the cord so the stylesheet can show it for a selected one.
 		if (cord.order !== undefined) {
 			children.push({ tag: 'text', attributes: { class: 'cord-order', ...cordData, x: String(start.x + ORDER_NUMBER.x), y: String(start.y + (stubbed ? STUB_ORDER_BELOW : ORDER_NUMBER.y)) }, text: String(cord.order) });

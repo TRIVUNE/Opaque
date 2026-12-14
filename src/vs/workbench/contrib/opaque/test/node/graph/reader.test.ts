@@ -178,6 +178,25 @@ func checkout(cartId int) int {
 		assert.strictEqual(await types('typescript', 'typescript', 'function f(a) { return a; }'), undefined);
 	});
 
+	test('marks a cord whose type differs from the parameter it is passed to', async () => {
+		const marked = async (grammar: string, table: keyof typeof languages, source: string) => {
+			const graph = readGraph(source, await loadLanguage(wasmDirs, grammar), languages[table], source.indexOf('main'));
+			return graph?.cords.filter(cord => cord.expected !== undefined).map(cord => [cord.to, cord.toPort ?? cord.name, cord.expected]);
+		};
+
+		const typescript = 'function f(n: string, m: number) { return n; }\nfunction main(a: number, s: string) { f(a, a); f(s, a); }';
+		const python = 'def f(n: str, m: int):\n    return n\n\ndef main(a: int, s: str):\n    f(a, a)\n    f(s, a)\n';
+		const rust = 'fn f(n: &str, m: i32) {}\nfn main(a: i32, s: &str) { f(a, a); f(s, a); }';
+		assert.deepStrictEqual([
+			await marked('typescript', 'typescript', typescript),
+			await marked('python', 'python', python),
+			await marked('rust', 'rust', rust),
+		], [[[1, 'a', 'string']], [[1, 'a', 'str']], [[1, 'a', '&str']]]);
+		// A callee that is not in the file, and an untyped callee, mark nothing.
+		assert.deepStrictEqual(await marked('typescript', 'typescript', 'function main(a: number) { g(a); }'), []);
+		assert.deepStrictEqual(await marked('typescript', 'typescript', 'function f(n) { return n; }\nfunction main(a: number) { f(a); }'), []);
+	});
+
 	test('reads Go parameters with several names', async () => {
 		const source = 'package main\nfunc f(a, b int) int { return a + b }';
 		const graph = readGraph(source, await loadLanguage(wasmDirs, 'go'), languages.go, 0);
