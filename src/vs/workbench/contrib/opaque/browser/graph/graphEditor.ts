@@ -1271,11 +1271,13 @@ export class GraphEditor extends EditorPane {
 		const isInlet = port.getAttribute('data-side') === 'in';
 		const name = port.getAttribute('data-name') ?? '';
 		const isCallee = isInlet && this._shownBox(Number(port.getAttribute('data-box')))?.callee === name;
+		const types = this._state?.top.types;
+		const type = types && Object.hasOwn(types, name) ? types[name] : undefined;
 		const content = isCallee
 			? localize('opaqueGraph.calleeHover', "Input: {0}, what this box calls. A value dropped here is added as an argument.", name)
 			: isInlet
-			? localize('opaqueGraph.inletHover', "Input: {0}", name)
-			: name ? localize('opaqueGraph.outletHover', "Output: {0}", name) : localize('opaqueGraph.unnamedOutletHover', "Output without a name: patch it to name the value");
+			? type ? localize('opaqueGraph.inletHoverTyped', "Input: {0}: {1}", name, type) : localize('opaqueGraph.inletHover', "Input: {0}", name)
+			: name ? type ? localize('opaqueGraph.outletHoverTyped', "Output: {0}: {1}", name, type) : localize('opaqueGraph.outletHover', "Output: {0}", name) : localize('opaqueGraph.unnamedOutletHover', "Output without a name: patch it to name the value");
 		this._hoverService.showInstantHover({
 			content,
 			// An SVG port is passed as a target list: the hover reads only its bounds and pointer events, which an SVG element has too.

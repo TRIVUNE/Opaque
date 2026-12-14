@@ -11,6 +11,7 @@ import { calleePort, callReceiverRoot, collectCallInlets, collectCalls, collectE
 import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, holdsNoValue, isBranchClause } from './control.js';
 import { collectLooseParameters, collectParameterNames, findParameterList, functionName, graphName, isValueDefinition, looseParameterNodes } from './names.js';
 import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, labelText, namedChildren, pushUnique } from './tree.js';
+import { readDeclaredTypes } from './types.js';
 import { collectOutlets, collectPropertyWriteInlets, collectReadInlets } from './writes.js';
 
 export function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: number): Graph | undefined {
@@ -23,7 +24,8 @@ export function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: 
 	for (let outer = curriedOuter(fn, table); outer; outer = curriedOuter(fn, table)) {
 		fn = outer;
 	}
-	return { ...buildFunctionGraph(fn, table, []), name: graphName(fn, table) };
+	const types = readDeclaredTypes(fn, table);
+	return { ...buildFunctionGraph(fn, table, []), name: graphName(fn, table), ...(Object.keys(types).length > 0 && { types }) };
 }
 
 /** The statements of a function: its body's, else the children after its header. */

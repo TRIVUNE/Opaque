@@ -7,6 +7,7 @@ import * as path from '../../../../../../base/common/path.js';
 import type { Graph } from '../../../common/graph/graph.js';
 import { guessTable } from '../../../common/graph/guess.js';
 import { languages } from '../../../common/graph/languages.js';
+import { normalType } from '../../../common/graph/reader/types.js';
 import { grammarFor, loadLanguage, readGraph, tableFor } from './graphLoader.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 
@@ -150,6 +151,31 @@ func checkout(cartId int) int {
 		const graph = readGraph('const answer = 42;', await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
 		assert.strictEqual(graph, undefined);
+	});
+
+	test('writes a type in one normal form', () => {
+		assert.deepStrictEqual(['  : number | undefined', 'int *', 'unsigned  int', 'Array< number >', '"int"', '-> str'].map(normalType),
+			['number|undefined', 'int*', 'unsigned int', 'Array<number>', 'int', 'str']);
+	});
+
+	test('reads the declared type of each variable, in one form for every language', async () => {
+		const types = async (grammar: string, table: keyof typeof languages, source: string) =>
+			readGraph(source, await loadLanguage(wasmDirs, grammar), languages[table], 0)?.types;
+
+		assert.deepStrictEqual(await types('typescript', 'typescript', 'function f(a: number, b?: string, c: number | undefined) { const x: Array< number > = []; let y = 2; const p = (q: number) => q; }'),
+			{ a: 'number', b: 'string', c: 'number|undefined', x: 'Array<number>' });
+		assert.deepStrictEqual(await types('python', 'python', 'def f(self, a: int, b: "str", c=1):\n    x: list[int] = []\n    return a'),
+			{ a: 'int', b: 'str', x: 'list[int]' });
+		assert.deepStrictEqual(await types('cpp', 'cpp', 'int f(int a, const char *s, int &r) { unsigned int n = 0; int *p = &a; return n; }'),
+			{ a: 'int', s: 'char*', r: 'int&', n: 'unsigned int', p: 'int*' });
+		assert.deepStrictEqual(await types('go', 'go', 'package main\nfunc f(x, y int) int { var z float64 = 1; return x }'),
+			{ x: 'int', y: 'int', z: 'float64' });
+		// A cast or a type argument names a type but declares nothing.
+		assert.deepStrictEqual(await types('typescript', 'typescript', 'function f(v: number) { const w = v as string; const o = new Foo<number>(); g<number>(v); }'), { v: 'number' });
+		assert.deepStrictEqual(await types('rust', 'rust', 'fn f(a: i32, b: &str) -> i32 { let x: Vec<u8> = vec![]; let y = a as u8; a }'), { a: 'i32', b: '&str', x: 'Vec<u8>' });
+		assert.deepStrictEqual(await types('java', 'java', 'class A { int f(int a, String b) { List<Integer> xs = new ArrayList<>(); return a; } }'), { a: 'int', b: 'String', xs: 'List<Integer>' });
+		assert.deepStrictEqual(await types('c', 'c', 'int f(int a) { long x = (long)b; return a; }'), { a: 'int', x: 'long' });
+		assert.strictEqual(await types('typescript', 'typescript', 'function f(a) { return a; }'), undefined);
 	});
 
 	test('reads Go parameters with several names', async () => {

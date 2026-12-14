@@ -47,4 +47,5 @@ export interface Graph {
 	name: string;        // the function's name
 	boxes: Box[];
 	cords: Cord[];
+	types?: Record<string, string>;  // set only on a function graph: the written type of each variable declared in it, in normal form (see types.ts)
 }
