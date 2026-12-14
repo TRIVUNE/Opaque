@@ -93,6 +93,7 @@ const workerEntryPoints = [
 	'vs/workbench/services/search/worker/localFileSearchMain',
 	'vs/workbench/contrib/output/common/outputLinkComputerMain',
 	'vs/workbench/contrib/mediaPreview/browser/imageEncoderWorkerMain',
+	'vs/workbench/contrib/opaque/browser/graph/importWorkerMain',
 	'vs/workbench/services/textMate/browser/backgroundTokenization/worker/textMateTokenizationWorker.workerMain',
 ];
 

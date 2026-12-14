@@ -3,9 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 .opaque-graph-editor {
-	/* The patcher palette, measured from Max 9 dark: the canvas and box colours follow the theme, the port and selection hues are fixed. */
-	--opx-patch-canvas-top: color-mix(in srgb, var(--vscode-editor-background) 80%, var(--vscode-editor-foreground));
-	--opx-patch-canvas-bottom: color-mix(in srgb, var(--vscode-editor-background) 70%, var(--vscode-editor-foreground));
+	/* The patcher palette, measured from Max 9 dark: the box colours follow the theme, the port and selection hues are fixed. The canvas is the editor's own colour. */
 	--opx-patch-box: color-mix(in srgb, var(--vscode-editor-background) 25%, #262626); /* near-black on any theme, so the light text reads */
 	--opx-patch-box-border: color-mix(in srgb, var(--opx-patch-box) 80%, white);
 	--opx-patch-text: #f7f7f7;
@@ -15,7 +13,7 @@
 	--opx-patch-outlet: #d6dd6c;
 	--opx-patch-selection: #4d9fe6;
 
-	background: linear-gradient(var(--opx-patch-canvas-top), var(--opx-patch-canvas-bottom));
+	background: var(--vscode-editor-background);
 	color: var(--vscode-editor-foreground);
 	overflow: auto;
 	/* The layout wraps rows to the pane's width: that width must not change when a scrollbar appears, or boxes jump. */
@@ -123,13 +121,13 @@
 	text-decoration: underline;
 }
 
-/* A box is a dark patcher object; only its selection takes the accent. */
+/* A box is a dark patcher object with square corners, as Max draws its object boxes; only its selection takes the accent. */
 .opaque-graph-editor .box-rect {
 	fill: var(--opx-patch-box);
 	stroke: var(--opx-patch-box-border);
 	stroke-width: 1;
-	rx: 3;
-	ry: 3;
+	rx: 0;
+	ry: 0;
 }
 
 .opaque-graph-editor g.box {

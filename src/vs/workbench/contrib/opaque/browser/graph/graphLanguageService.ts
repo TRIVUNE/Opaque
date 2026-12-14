@@ -17,6 +17,7 @@ import { getModuleLocation } from '../../../../services/treeSitter/browser/treeS
 import { Graph } from '../../common/graph/graph.js';
 import { GrammarManifest, grammarFor, LanguageTable, tableFor } from '../../common/graph/languages.js';
 import { loadCachedLanguage, readGraph, withTree } from '../../common/graph/reader.js';
+import type { ImportWorkerSetup } from './importWorker.js';
 
 export const IGraphLanguageService = createDecorator<IGraphLanguageService>('opaqueGraphLanguageService');
 
@@ -37,6 +38,9 @@ export interface IGraphLanguageService {
 	 * The tree is deleted afterwards, so `use` must finish its work on it. Rejects when no grammar for the language loads.
 	 */
 	withTree<T>(source: string, languageId: string, fileName: string, use: (root: Node, table: LanguageTable) => T): Promise<T | undefined>;
+
+	/** What a worker needs to load the same Tree-sitter and grammars. */
+	workerSetup(): Promise<ImportWorkerSetup>;
 }
 
 class GraphLanguageService implements IGraphLanguageService {
@@ -73,6 +77,11 @@ class GraphLanguageService implements IGraphLanguageService {
 		const { language, table } = await this._language(languageId, fileName);
 		const parserClass = await this._treeSitterLibraryService.getParserClass();
 		return withTree(parserClass, source, language, root => use(root, table));
+	}
+
+	async workerSetup(): Promise<ImportWorkerSetup> {
+		const toUrl = (dir: URI): string => FileAccess.uriToBrowserUri(dir).toString(true);
+		return { treeSitterDir: toUrl(this._wasmDirs[0]), grammarDirs: this._wasmDirs.map(toUrl), manifest: await this._manifest.value };
 	}
 
 	private async _language(languageId: string, fileName: string): Promise<{ language: Language; table: LanguageTable }> {

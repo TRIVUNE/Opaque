@@ -20,11 +20,13 @@ import { QueryBuilder } from '../../../../services/search/common/queryBuilder.js
 import { ISearchService } from '../../../../services/search/common/search.js';
 import { decodeCache, encodeCache, FileEntry, ModuleImport } from '../../common/graph/fileCache.js';
 import { Graph } from '../../common/graph/graph.js';
-import { readImports } from '../../common/graph/imports.js';
 import { ModulePaths } from '../../common/graph/languages.js';
-import { filePurpose, readmePurpose } from '../../common/graph/purpose.js';
+import { FileParts, readFileParts } from '../../common/graph/fileParts.js';
+import { readmePurpose } from '../../common/graph/purpose.js';
 import { README_NAME, workspaceGraph, workspaceGraphSteps } from '../../common/graph/workspace.js';
+import { IWebWorkerService } from '../../../../../platform/webWorker/browser/webWorkerService.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
+import { ImportWorkers } from './importWorkers.js';
 
 // shortcut: a folder with more files than this is drawn in part, upgrade by listing a sub-folder when it is opened
 /** How many files a folder lists at most. */
@@ -47,6 +49,8 @@ export class WorkspaceGraphReader extends Disposable {
 
 	private readonly _entries = new Map<string, FileEntry>();
 
+	private readonly _workers: ImportWorkers;
+
 	/** The cache file of this workspace, read once. */
 	private _loading: Promise<void> | undefined;
 
@@ -61,8 +65,10 @@ export class WorkspaceGraphReader extends Disposable {
 		@IInstantiationService instantiationService: IInstantiationService,
 		@IEnvironmentService private readonly _environmentService: IEnvironmentService,
 		@IWorkspaceContextService private readonly _workspaceContextService: IWorkspaceContextService,
+		@IWebWorkerService webWorkerService: IWebWorkerService,
 	) {
 		super();
+		this._workers = this._register(new ImportWorkers(webWorkerService, () => this._graphLanguageService.workerSetup()));
 		this._queryBuilder = instantiationService.createInstance(QueryBuilder);
 	}
 
@@ -193,14 +199,19 @@ export class WorkspaceGraphReader extends Disposable {
 			return { mtime, imports: [], purpose: readmePurpose(text) };
 		}
 		try {
-			const parsed = await this._graphLanguageService.withTree(text, languageId, basename(uri), (root, table) => ({
-				imports: readImports(root, table).map(({ module, names }): ModuleImport => ({ module, names: names.map(({ name, typeOnly }) => typeOnly ? { name, typeOnly } : { name }) })),
-				rules: table.modulePaths,
-				purpose: filePurpose(root),
-			}));
+			const parsed = await this._readParts(text, languageId, basename(uri));
 			return { mtime, imports: parsed?.imports ?? [], rules: parsed?.rules, purpose: parsed?.purpose };
 		} catch {
 			return { mtime, imports: [] };
+		}
+	}
+
+	/** The parts of a file: read by a worker, or on the window thread when the workers do not run. */
+	private async _readParts(text: string, languageId: string, fileName: string): Promise<FileParts | undefined> {
+		try {
+			return await this._workers.read(text, languageId, fileName);
+		} catch {
+			return this._graphLanguageService.withTree(text, languageId, fileName, readFileParts);
 		}
 	}
 
