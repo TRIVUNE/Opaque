@@ -48,7 +48,20 @@ export function callableNames(root: TreeSitter.Node, table: LanguageTable): Call
 	return [...found.values()];
 }
 
-/** A new line that calls `name` with `value`: `(f v)` in a Lisp-like language, else `f(v)`, ending with `;` when the neighbouring statement does. */
-export function callLine(name: string, value: string, neighbour: string, lisp = false): string {
-	return lisp ? `(${name} ${value})` : `${name}(${value})${neighbour.trimEnd().endsWith(';') ? ';' : ''}`;
+/** How a language writes a call: `f(v)`, a Lisp list `(f v)`, or a shell command `f $v`. */
+export type CallStyle = 'brackets' | 'list' | 'command';
+
+export function callStyle(table: LanguageTable): CallStyle {
+	if (table.forms?.heads.lambda === 'lambda' && table.calls.includes(table.forms.lists[0])) {
+		return 'list';
+	}
+	return table.calls.includes('command') || table.forms?.lists.includes('command') ? 'command' : 'brackets';
+}
+
+/** A new line that calls `name` with `value`, in the language's call style; the bracket style ends with `;` when the neighbouring statement does. */
+export function callLine(name: string, value: string, neighbour: string, style: CallStyle = 'brackets'): string {
+	if (style === 'list') {
+		return `(${name} ${value})`;
+	}
+	return style === 'command' ? `${name} $${value}` : `${name}(${value})${neighbour.trimEnd().endsWith(';') ? ';' : ''}`;
 }

@@ -5,7 +5,7 @@
 import assert from 'assert';
 import * as path from '../../../../../../base/common/path.js';
 import { assignmentText } from '../../../common/graph/assignments.js';
-import { callableNames, callLine } from '../../../common/graph/callables.js';
+import { callableNames, callLine, callStyle } from '../../../common/graph/callables.js';
 import { notAboveSource, notBelowTarget } from '../../../common/graph/edit.js';
 import type { Box } from '../../../common/graph/graph.js';
 import { languages } from '../../../common/graph/languages.js';
@@ -40,7 +40,7 @@ def mix(a):
 	});
 
 	test('a call line in a Lisp-like language is a list with no semicolon', () => {
-		assert.deepStrictEqual(callLine('f', 'v', '(define v 1);', true), '(f v)');
+		assert.deepStrictEqual(callLine('f', 'v', '(define v 1);', 'list'), '(f v)');
 	});
 
 	test('a line that uses a value never goes above the box that makes it', () => {
@@ -61,5 +61,15 @@ def mix(a):
 
 	test('a new variable is written in the form of the language, with the place of its value', () => {
 		assert.deepStrictEqual([assignmentText('const {name} = {value};', 'v', ''), assignmentText('{name} = {value}', 'v', 'f()')], [{ text: 'const v = ;', valueAt: 10 }, { text: 'v = f()', valueAt: 4 }]);
+	});
+
+	test('a call is written in the call style of the language', () => {
+		const D = String.fromCharCode(36);
+		const scheme = { ...languages.typescript, calls: ['list'], forms: { lists: ['list'], heads: { lambda: 'lambda' as const } } };
+		const fish = { ...languages.typescript, forms: { lists: ['command'], heads: {} } };
+		assert.deepStrictEqual(
+			[languages.typescript, scheme, languages.shellscript, fish, languages.python].map(table => callStyle(table)),
+			['brackets', 'list', 'command', 'command', 'brackets']);
+		assert.strictEqual(callLine('f', 'v', '', 'command'), 'f ' + D + 'v');
 	});
 });

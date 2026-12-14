@@ -54,7 +54,7 @@ import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/e
 import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
 import { assignmentForm, assignmentText, freeValueName } from '../../common/graph/assignments.js';
 import { addArgument, canHavePortLine, defaultAnchor, deleteBox, insertLine, nameValue, notAboveSource, notBelowTarget, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
-import { callableNames, callLine } from '../../common/graph/callables.js';
+import { callableNames, callLine, callStyle } from '../../common/graph/callables.js';
 import { fileGraph } from '../../common/graph/fileGraph.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable, ModulePaths } from '../../common/graph/languages.js';
@@ -1240,7 +1240,9 @@ export class GraphEditor extends EditorPane {
 		if (to === draft.from) {
 			return;
 		}
-		this._connectOutlet(draft.from, draft.name, to, target.closest('circle[data-side="in"]')?.getAttribute('data-name') ?? undefined);
+		const inlet = target.closest('circle[data-side="in"]')?.getAttribute('data-name') ?? undefined;
+		// A value dropped on the port that names what the box calls becomes an argument: it never renames the callee.
+		this._connectOutlet(draft.from, draft.name, to, inlet === this._shownBox(to)?.callee ? undefined : inlet);
 	}
 
 	/** Connects the outlet `name` of box `from` to box `to`, or to its inlet `inlet`. An outlet without a name asks for one first. */
@@ -1270,7 +1272,7 @@ export class GraphEditor extends EditorPane {
 		const name = port.getAttribute('data-name') ?? '';
 		const isCallee = isInlet && this._shownBox(Number(port.getAttribute('data-box')))?.callee === name;
 		const content = isCallee
-			? localize('opaqueGraph.calleeHover', "Input: {0}, what this box calls. A value dropped here replaces it.", name)
+			? localize('opaqueGraph.calleeHover', "Input: {0}, what this box calls. A value dropped here is added as an argument.", name)
 			: isInlet
 			? localize('opaqueGraph.inletHover', "Input: {0}", name)
 			: name ? localize('opaqueGraph.outletHover', "Output: {0}", name) : localize('opaqueGraph.unnamedOutletHover', "Output without a name: patch it to name the value");
@@ -1724,9 +1726,9 @@ export class GraphEditor extends EditorPane {
 		const originalLineCount = model.getLineCount();
 		const codeBox: IQuickPickItem = { label: localize('opaqueGraph.dropCodeBox', "Code Box Here"), description: form ? localize('opaqueGraph.dropCodeBoxInlet', "starts with {0}", assignmentText(form, value, '').text) : localize('opaqueGraph.dropCodeBoxValue', "starts with {0}", value) };
 		const functionItem = (name: string, description: string): IQuickPickItem => ({ label: name, description });
-		const found = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => ({ names: callableNames(root, table), lisp: table.forms?.heads.lambda === 'lambda' && table.calls.includes(table.forms.lists[0]) }));
+		const found = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => ({ names: callableNames(root, table), style: callStyle(table) }));
 		const callables = found?.names ?? [];
-		const lisp = found?.lisp ?? false;
+		const style = found?.style ?? 'brackets';
 		const items: IQuickPickItem[] = [codeBox, ...callables.map(callable => functionItem(callable.name, callable.from === 'file' ? localize('opaqueGraph.dropInFile', "in this file") : localize('opaqueGraph.dropImported', "imported")))];
 
 		const picker = this._quickInputService.createQuickPick<IQuickPickItem>();
@@ -1754,7 +1756,7 @@ export class GraphEditor extends EditorPane {
 				openBox(new Position(position.lineNumber, position.column + value.length));
 			} else {
 				const neighbour = position.lineNumber > 1 ? model.getLineContent(position.lineNumber - 1) : '';
-				model.applyEdits([{ range: Range.fromPositions(position), text: callLine(picked.label, value, neighbour, lisp) }]);
+				model.applyEdits([{ range: Range.fromPositions(position), text: callLine(picked.label, value, neighbour, style) }]);
 			}
 		});
 		picker.onDidHide(() => {
