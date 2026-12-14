@@ -6,6 +6,7 @@ import './media/graphEditor.css';
 import type { Node as TreeNode } from '@vscode/tree-sitter-wasm';
 import { $, addDisposableListener, append, Dimension, EventType, getWindow, isSVGElement, reset, scheduleAtNextAnimationFrame, size } from '../../../../../base/browser/dom.js';
 import { IAction, Separator, SubmenuAction, toAction } from '../../../../../base/common/actions.js';
+import Severity from '../../../../../base/common/severity.js';
 import { RunOnceScheduler } from '../../../../../base/common/async.js';
 import { CancellationToken, CancellationTokenSource } from '../../../../../base/common/cancellation.js';
 import { Codicon } from '../../../../../base/common/codicons.js';
@@ -1242,6 +1243,42 @@ export class GraphEditor extends EditorPane {
 		);
 	}
 
+	/** The cords that end or start at this port, once each. */
+	private _cordsOfPort(port: { box: number; side: 'in' | 'out'; name: string }): { from: number; to: number; name: string }[] {
+		const found = new Map<string, { from: number; to: number; name: string }>();
+		for (const cord of this._graph?.querySelectorAll('path[data-from]') ?? []) {
+			const from = Number(cord.getAttribute('data-from'));
+			const to = Number(cord.getAttribute('data-to'));
+			const name = cord.getAttribute('data-name') ?? '';
+			const atPort = port.side === 'out' ? from === port.box && name === port.name : to === port.box && (cord.getAttribute('data-to-port') ?? name) === port.name;
+			if (atPort) {
+				found.set(`${from}>${to} ${name}`, { from, to, name });
+			}
+		}
+		return [...found.values()];
+	}
+
+	/** The menu of a port: Disconnect for each cord at it, and for all of them when there are several. */
+	private _portActions(port: { box: number; side: 'in' | 'out'; name: string }): IAction[] {
+		const cords = this._cordsOfPort(port);
+		const labelOfBox = (id: number) => { const box = this._shownBox(id); return box ? labelOf(box) : ''; };
+		const each = cords.map(cord => toAction({
+			id: `opaqueGraph.disconnect.${cord.from}.${cord.to}.${cord.name}`,
+			label: cords.length === 1 ? localize('opaqueGraph.portDisconnect', "Disconnect") : localize('opaqueGraph.portDisconnectFrom', "Disconnect {0}", labelOfBox(port.side === 'out' ? cord.to : cord.from)),
+			run: () => this._disconnectAndDeselect([cord]),
+		}));
+		if (cords.length < 2) {
+			return each;
+		}
+		return [...each, new Separator(), toAction({ id: 'opaqueGraph.disconnectAll', label: localize('opaqueGraph.disconnectAll', "Disconnect All"), run: () => this._disconnectAndDeselect(cords) })];
+	}
+
+	private _disconnectAndDeselect(cords: readonly { to: number; name: string }[]): void {
+		this._disconnect(cords);
+		this._selection = undefined;
+		this._paintSelection();
+	}
+
 	/** A click on a port selects it and lights its cords; with an outlet selected, a click on another box's inlet connects them. */
 	private _onPortClick(port: Element): void {
 		const box = Number(port.getAttribute('data-box'));
@@ -1267,6 +1304,10 @@ export class GraphEditor extends EditorPane {
 		const target = event.target;
 		if (!(target instanceof Element)) {
 			return;
+		}
+		// The Delete and Backspace keys act on the selection only while the graph itself has the focus.
+		if (!target.closest('.new-box')) {
+			this._root?.focus();
 		}
 		const stub = target.closest('g.stub[data-stub]');
 		const port = target.closest('circle[data-side]') ?? (stub ? this._portOfStub(stub) : undefined);
@@ -1300,6 +1341,17 @@ export class GraphEditor extends EditorPane {
 		}
 		event.preventDefault();
 		const anchor = { x: event.clientX, y: event.clientY };
+		const stub = target.closest('g.stub[data-stub]');
+		const port = target.closest('circle[data-side]') ?? (stub ? this._portOfStub(stub) : undefined);
+		if (port && !this._isReadOnlyGraph()) {
+			const selected = { box: Number(port.getAttribute('data-box')), side: port.getAttribute('data-side') === 'in' ? 'in' as const : 'out' as const, name: port.getAttribute('data-name') ?? '' };
+			this._selection = { kind: 'port', ...selected };
+			this._paintSelection();
+			if (this._cordsOfPort(selected).length > 0) {
+				this._contextMenuService.showContextMenu({ getAnchor: () => anchor, getActions: () => this._portActions(selected) });
+			}
+			return;
+		}
 		const cord = target.closest('[data-from]');
 		if (cord) {
 			const from = Number(cord.getAttribute('data-from'));
@@ -1514,11 +1566,13 @@ export class GraphEditor extends EditorPane {
 		}
 		const selection = this._selection;
 		// Keys typed in a code box's editor bubble up here: they must not delete the selected box.
-		if ((event.key !== 'Delete' && event.key !== 'Backspace') || !selection || selection.kind === 'port' || !isRootFocused) {
+		if ((event.key !== 'Delete' && event.key !== 'Backspace') || !selection || !isRootFocused) {
 			return;
 		}
 		event.preventDefault();
-		if (selection.kind === 'cord') {
+		if (selection.kind === 'port') {
+			this._disconnect(this._cordsOfPort(selection));
+		} else if (selection.kind === 'cord') {
 			this._deleteCord(selection.to, selection.name);
 		} else if (selection.id !== 0) {
 			this._deleteBox(selection.id);
@@ -1655,7 +1709,7 @@ export class GraphEditor extends EditorPane {
 			this._edit((root, table) => renameInlet(root, table, box, inlet, name));
 			return;
 		}
-		this._edit((root, table) => addArgument(root, table, box, name), localize('opaqueGraph.noCall', "{0} has no call to pass {1} to.", box.label, name));
+		this._edit((root, table) => addArgument(root, table, box, name), localize('opaqueGraph.noCall', "{0} has no call to pass {1} to.", labelOf(box), name));
 	}
 
 	/** The text of every identifier in the tree, so a new value name is free of them. */
@@ -1694,7 +1748,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const form = assignmentForm(model.getLanguageId());
-		const refusal = localize('opaqueGraph.cannotNameValue', "OPX cannot name the value of {0} here; write the assignment in the code.", sender.label);
+		const refusal = localize('opaqueGraph.cannotNameValue', "OPX cannot name the value of {0} here. Write the assignment in the code.", labelOf(sender));
 		await this._edit((root, table, source) => {
 			const naming = nameValue(source, root, table, sender, name.trim(), form);
 			const connecting = inlet !== undefined ? renameInlet(root, table, receiver, inlet, name.trim()) : addArgument(root, table, receiver, name.trim());
@@ -1707,16 +1761,38 @@ export class GraphEditor extends EditorPane {
 
 	/** Deleting a cord removes the argument it feeds (D25). */
 	private _deleteCord(to: number, name: string): void {
-		const box = this._shownBox(to);
-		if (box && !this._isReadOnlyGraph()) {
-			this._edit((root, table) => removeArgument(root, table, box, name), localize('opaqueGraph.argumentInExpression', "{0} is used inside an expression in {1}; change it in the code.", name, box.label));
+		this._disconnect([{ to, name }]);
+	}
+
+	/** Removes the arguments that these cords feed, in one edit. A cord that is part of an expression cannot go: the notice offers Edit Code on its box. */
+	private _disconnect(cords: readonly { to: number; name: string }[]): void {
+		const unique = [...new Map(cords.map(cord => [`${cord.to} ${cord.name}`, cord])).values()];
+		const boxes = unique.map(cord => this._shownBox(cord.to));
+		if (this._isReadOnlyGraph() || boxes.length === 0 || boxes.some(box => !box)) {
+			return;
 		}
+		let failed = 0;
+		this._edit((root, table) => {
+			const edits: TextEdit[] = [];
+			for (const [index, cord] of unique.entries()) {
+				const removal = boxes[index] ? removeArgument(root, table, boxes[index], cord.name) : undefined;
+				if (!removal) {
+					failed = index;
+					return undefined;
+				}
+				edits.push(...removal);
+			}
+			return edits;
+		}, () => {
+			const box = boxes[failed];
+			return { message: localize('opaqueGraph.argumentInExpression', "{0} is used inside an expression in {1}. Change it in the code.", unique[failed].name, box ? labelOf(box) : ''), box };
+		});
 	}
 
 	private _deleteBox(id: number): void {
 		const box = this._shownBox(id);
 		if (box && !this._isReadOnlyGraph()) {
-			this._edit((root, table, source) => deleteBox(source, root, table, box), localize('opaqueGraph.boxInCall', "{0} is inside another call; change it in the code.", box.label));
+			this._edit((root, table, source) => deleteBox(source, root, table, box), () => ({ message: localize('opaqueGraph.boxInCall', "{0} is inside another call. Change it in the code.", labelOf(box)), box }));
 		}
 	}
 
@@ -1724,7 +1800,7 @@ export class GraphEditor extends EditorPane {
 	 * Applies the edits that `make` finds on a fresh tree of the text, as one undo stop.
 	 * Shows `refusal`, when given, when `make` finds none, and does nothing when the text changed since the graph was read.
 	 */
-	private async _edit(make: (root: TreeNode, table: LanguageTable, source: string) => TextEdit[] | undefined, refusal?: string): Promise<boolean> {
+	private async _edit(make: (root: TreeNode, table: LanguageTable, source: string) => TextEdit[] | undefined, refusal?: string | (() => { message: string; box?: Box })): Promise<boolean> {
 		const textModel = this._textModel;
 		const version = this._state?.version;
 		const model = textModel?.textEditorModel;
@@ -1739,7 +1815,9 @@ export class GraphEditor extends EditorPane {
 		}
 		if (!result.edits) {
 			if (refusal) {
-				this._notificationService.info(refusal);
+				const { message, box } = typeof refusal === 'string' ? { message: refusal, box: undefined } : refusal();
+				const editCode = box ? [toAction({ id: 'opaqueGraph.refusalEditCode', label: localize('opaqueGraph.editCode', "Edit Code"), run: () => void this.editBoxCode(box.id) })] : [];
+				this._notificationService.notify({ severity: Severity.Info, message, actions: { primary: editCode } });
 			}
 			return false;
 		}
@@ -1987,6 +2065,11 @@ export class GraphEditor extends EditorPane {
 }
 
 /** The boxes opened along `ids`, outermost first. Stops at the first id that is no box with branches. */
+/** The box's label for a message: without the `;` that ends a statement, since the message goes on after it. */
+function labelOf(box: Box): string {
+	return box.label.replace(/;\s*$/, '');
+}
+
 function openedBoxes(top: Graph, ids: readonly number[]): Box[] {
 	const opened: Box[] = [];
 	let graph = top;
