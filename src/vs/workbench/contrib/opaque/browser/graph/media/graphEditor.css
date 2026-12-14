@@ -340,15 +340,25 @@
 	font-size: 10px;
 }
 
-/* A port's name shows while the pointer is on the port, and while the port is selected. Each name follows its port's circle. */
+/* A port's name shows in a small hover box over the port, as in plugdata, not as text in the box. */
 .opaque-graph-editor text.port {
-	opacity: 0;
-	pointer-events: none;
+	display: none;
 }
 
-.opaque-graph-editor circle:hover + text.port,
-.opaque-graph-editor circle.selected + text.port {
-	opacity: 1;
+/* As in plugdata: at rest a port shows only its half inside the box; with the pointer on the box, or the port selected, the whole port shows. */
+.opaque-graph-editor .inlet {
+	clip-path: inset(50% 0 0 0);
+}
+
+.opaque-graph-editor .outlet {
+	clip-path: inset(0 0 50% 0);
+}
+
+.opaque-graph-editor g.box:hover .inlet,
+.opaque-graph-editor g.box:hover .outlet,
+.opaque-graph-editor .inlet.selected,
+.opaque-graph-editor .outlet.selected {
+	clip-path: none;
 }
 
 /* The inner drawing of a group box: a press inside it acts on the group box itself. */

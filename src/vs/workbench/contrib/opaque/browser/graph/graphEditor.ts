@@ -22,7 +22,7 @@ import { ICodeEditorService } from '../../../../../editor/browser/services/codeE
 import { CodeEditorWidget } from '../../../../../editor/browser/widget/codeEditor/codeEditorWidget.js';
 import { EditOperation } from '../../../../../editor/common/core/editOperation.js';
 import { EditorOption } from '../../../../../editor/common/config/editorOptions.js';
-import { Range } from '../../../../../editor/common/core/range.js';
+import { IRange, Range } from '../../../../../editor/common/core/range.js';
 import { ILanguageConfigurationService } from '../../../../../editor/common/languages/languageConfigurationRegistry.js';
 import { ITextModel, TrackedRangeStickiness } from '../../../../../editor/common/model.js';
 import { KeyCode } from '../../../../../base/common/keyCodes.js';
@@ -36,6 +36,7 @@ import { IContextMenuService } from '../../../../../platform/contextview/browser
 import { IEditorOptions, ITextEditorOptions, ITextEditorSelection } from '../../../../../platform/editor/common/editor.js';
 import { IFileService } from '../../../../../platform/files/common/files.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
+import { HoverPosition } from '../../../../../base/browser/ui/hover/hoverWidget.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { IQuickInputService } from '../../../../../platform/quickinput/common/quickInput.js';
@@ -304,6 +305,7 @@ export class GraphEditor extends EditorPane {
 		}, { passive: false }));
 		this._register(addDisposableListener(graph, EventType.POINTER_DOWN, event => this._onPointerDown(event)));
 		this._register(addDisposableListener(graph, EventType.CLICK, event => this._onClick(event)));
+		this._register(addDisposableListener(graph, EventType.MOUSE_OVER, event => this._showPortHover(event)));
 		// The empty canvas around the drawing is the pane itself: a click there clears the selection too.
 		this._register(addDisposableListener(root, EventType.CLICK, event => {
 			if (event.target === root) {
@@ -1243,6 +1245,26 @@ export class GraphEditor extends EditorPane {
 		);
 	}
 
+	/** Pointing at a port shows what it is in a small hover box over it, as plugdata does. */
+	private _showPortHover(event: MouseEvent): void {
+		const port = event.target instanceof Element ? event.target.closest('circle[data-side]') : null;
+		if (!port) {
+			return;
+		}
+		const isInlet = port.getAttribute('data-side') === 'in';
+		const name = port.getAttribute('data-name') ?? '';
+		const content = isInlet
+			? localize('opaqueGraph.inletHover', "Input: {0}", name)
+			: name ? localize('opaqueGraph.outletHover', "Output: {0}", name) : localize('opaqueGraph.unnamedOutletHover', "Output without a name: patch it to name the value");
+		this._hoverService.showInstantHover({
+			content,
+			// An SVG port is passed as a target list: the hover reads only its bounds and pointer events, which an SVG element has too.
+			target: { targetElements: [port as HTMLElement] },
+			position: { hoverPosition: isInlet ? HoverPosition.ABOVE : HoverPosition.BELOW },
+			appearance: { showPointer: true, compact: true },
+		});
+	}
+
 	/** The cords that end or start at this port, once each. */
 	private _cordsOfPort(port: { box: number; side: 'in' | 'out'; name: string }): { from: number; to: number; name: string }[] {
 		const found = new Map<string, { from: number; to: number; name: string }>();
@@ -2047,7 +2069,21 @@ export class GraphEditor extends EditorPane {
 		}, SIDE_GROUP);
 	}
 
-	/** Opens the definition of the box's callee in the graph view; false when the callee has no definition. */
+	/** Whether a function graph can be drawn at the definition: a declaration without a body, as in a `.d.ts` file or a header, has none. */
+	private async _hasFunctionGraph(resource: URI, range: IRange): Promise<boolean> {
+		const reference = await this._textModelService.createModelReference(resource);
+		try {
+			const model = reference.object.textEditorModel;
+			const offset = model.getOffsetAt({ lineNumber: range.startLineNumber, column: range.startColumn });
+			return !!await this._graphLanguageService.readGraph(model.getValue(), model.getLanguageId(), basename(resource), offset);
+		} catch {
+			return false;
+		} finally {
+			reference.dispose();
+		}
+	}
+
+	/** Opens the definition of the box's callee in the graph view; false when the callee has no definition or no body to draw. */
 	private async _openCallee(model: ITextModel, box: Box): Promise<boolean> {
 		const index = model.getValue().indexOf(box.label, box.start);
 		if (index < 0 || index >= box.end) {
@@ -2055,7 +2091,7 @@ export class GraphEditor extends EditorPane {
 		}
 		const definitions = await getDefinitionsAtPosition(this._languageFeaturesService.definitionProvider, model, model.getPositionAt(index), false, CancellationToken.None);
 		const target = definitions[0];
-		if (!target) {
+		if (!target || !await this._hasFunctionGraph(target.uri, target.range)) {
 			return false;
 		}
 		// The graph reads the selection's start as the offset of the function to show.
@@ -2064,12 +2100,12 @@ export class GraphEditor extends EditorPane {
 	}
 }
 
-/** The boxes opened along `ids`, outermost first. Stops at the first id that is no box with branches. */
 /** The box's label for a message: without the `;` that ends a statement, since the message goes on after it. */
 function labelOf(box: Box): string {
 	return box.label.replace(/;\s*$/, '');
 }
 
+/** The boxes opened along `ids`, outermost first. Stops at the first id that is no box with branches. */
 function openedBoxes(top: Graph, ids: readonly number[]): Box[] {
 	const opened: Box[] = [];
 	let graph = top;
