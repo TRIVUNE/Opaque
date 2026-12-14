@@ -381,6 +381,12 @@ export function defaultAnchor(boxes: readonly Box[]): Box | undefined {
 	return boxes.findLast(box => !box.leaves && !box.exit);
 }
 
+/** The box a line that uses the value of box `sourceId` goes after: `anchor`, but never above the box that makes the value. */
+export function notAboveSource(boxes: readonly Box[], anchor: Box, sourceId: number): Box {
+	const source = boxes.find(box => box.id === sourceId);
+	return source && boxes.indexOf(anchor) < boxes.indexOf(source) ? source : anchor;
+}
+
 /**
  * The edit that names the value of a box with no outlet (D24): `x + 0.5;` becomes `const value1 = x + 0.5;`.
  * `form` is the language's assignment with `{name}` and `{value}`; without one, the form of the first one-line

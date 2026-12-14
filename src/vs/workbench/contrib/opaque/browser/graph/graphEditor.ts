@@ -23,6 +23,9 @@ import { CodeEditorWidget } from '../../../../../editor/browser/widget/codeEdito
 import { EditOperation } from '../../../../../editor/common/core/editOperation.js';
 import { EditorOption } from '../../../../../editor/common/config/editorOptions.js';
 import { IRange, Range } from '../../../../../editor/common/core/range.js';
+import { Position } from '../../../../../editor/common/core/position.js';
+import { CompletionItemKind, CompletionTriggerKind } from '../../../../../editor/common/languages.js';
+import { CompletionOptions, provideSuggestionItems } from '../../../../../editor/contrib/suggest/browser/suggest.js';
 import { ILanguageConfigurationService } from '../../../../../editor/common/languages/languageConfigurationRegistry.js';
 import { ITextModel, TrackedRangeStickiness } from '../../../../../editor/common/model.js';
 import { KeyCode } from '../../../../../base/common/keyCodes.js';
@@ -39,7 +42,7 @@ import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { HoverPosition } from '../../../../../base/browser/ui/hover/hoverWidget.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
-import { IQuickInputService } from '../../../../../platform/quickinput/common/quickInput.js';
+import { IQuickInputService, IQuickPickItem } from '../../../../../platform/quickinput/common/quickInput.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { IThemeService } from '../../../../../platform/theme/common/themeService.js';
@@ -50,7 +53,8 @@ import { IEditorGroup } from '../../../../services/editor/common/editorGroupsSer
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
 import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
 import { assignmentForm, freeValueName } from '../../common/graph/assignments.js';
-import { addArgument, canHavePortLine, defaultAnchor, deleteBox, insertLine, nameValue, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
+import { addArgument, canHavePortLine, defaultAnchor, deleteBox, insertLine, nameValue, notAboveSource, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
+import { callableNames, callLine } from '../../common/graph/callables.js';
 import { fileGraph } from '../../common/graph/fileGraph.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable, ModulePaths } from '../../common/graph/languages.js';
@@ -1221,8 +1225,14 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const box = target.closest('g.box');
-		const to = Number(box?.getAttribute('data-id'));
-		if (!box || to === draft.from) {
+		if (!box) {
+			if (draft.name !== '') {
+				void this.addCodeBox(this._svgPoint(draft.svg, event), { box: draft.from, value: draft.name });
+			}
+			return;
+		}
+		const to = Number(box.getAttribute('data-id'));
+		if (to === draft.from) {
 			return;
 		}
 		this._connectOutlet(draft.from, draft.name, to, target.closest('circle[data-side="in"]')?.getAttribute('data-name') ?? undefined);
@@ -1636,7 +1646,7 @@ export class GraphEditor extends EditorPane {
 	}
 
 	/** Inserts an empty line and opens a code editor for it inside the graph. With `at`, the new box follows the box above that point and stays there. */
-	async addCodeBox(at?: { x: number; y: number }): Promise<void> {
+	async addCodeBox(at?: { x: number; y: number }, drop?: { box: number; value: string }): Promise<void> {
 		const state = this._state;
 		const textModel = this._textModel;
 		const model = textModel?.textEditorModel;
@@ -1655,8 +1665,10 @@ export class GraphEditor extends EditorPane {
 		if (!anchor) {
 			return;
 		}
+		// A line that uses a dropped cord's value goes after the box that makes it, never above it.
+		const after = drop ? notAboveSource(shown.boxes, anchor, drop.box) : anchor;
 		const source = model.getValue();
-		const insertion = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => insertLine(source, root, table, anchor, shown.boxes[1], freeValueName(this._identifierNames(root, table))));
+		const insertion = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => insertLine(source, root, table, after, shown.boxes[1], freeValueName(this._identifierNames(root, table))));
 		if (!insertion) {
 			this._notificationService.info(localize('opaqueGraph.noLine', "There is no place to add a line here."));
 			return;
@@ -1667,17 +1679,92 @@ export class GraphEditor extends EditorPane {
 		}
 		const position = model.getPositionAt(insertion.cursor);
 		const insertedLine = insertedLineText(insertion.edit, insertion.cursor);
-		const place = this._layoutShownGraph(shown, names).places.get(anchor.id);
+		const place = this._layoutShownGraph(shown, names).places.get(after.id);
 		const origin = at ?? (place && { x: place.x, y: place.y + place.height + NEW_BOX_GAP_BELOW });
-		this._openCodeBoxEditor(model, {
+		const openBox = (cursor: Position): void => this._openCodeBoxEditor(model, {
 			firstLine: position.lineNumber,
 			lastLine: position.lineNumber,
-			position,
+			position: cursor,
 			origin,
 			width: NEW_BOX_WIDTH,
 			maxLines: NEW_BOX_MAX_LINES,
 			newLine: { insertedLine, name: insertion.name, at },
 		});
+		if (drop) {
+			await this._chooseForDrop(model, position, insertedLine, labelOf(after), drop.value, openBox);
+			return;
+		}
+		openBox(position);
+	}
+
+	/**
+	 * Asks what the new line should be after a cord was dropped on empty space: a code box that starts with the value,
+	 * or a call of a function with the value. The list opens at once with the names Tree-sitter reads; the language's
+	 * own completion items join it when they arrive. Leaving it removes the empty line again.
+	 */
+	private async _chooseForDrop(model: ITextModel, position: Position, insertedLine: string, afterLabel: string, value: string, openBox: (cursor: Position) => void): Promise<void> {
+		const input = this.input;
+		if (!(input instanceof GraphEditorInput)) {
+			return;
+		}
+		const source = model.getValue();
+		const originalLineCount = model.getLineCount();
+		const codeBox: IQuickPickItem = { label: localize('opaqueGraph.dropCodeBox', "Code Box Here"), description: localize('opaqueGraph.dropCodeBoxValue', "starts with {0}", value) };
+		const functionItem = (name: string, description: string): IQuickPickItem => ({ label: name, description });
+		const callables = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => callableNames(root, table)) ?? [];
+		const items: IQuickPickItem[] = [codeBox, ...callables.map(callable => functionItem(callable.name, callable.from === 'file' ? localize('opaqueGraph.dropInFile', "in this file") : localize('opaqueGraph.dropImported', "imported")))];
+
+		const picker = this._quickInputService.createQuickPick<IQuickPickItem>();
+		const cancel = new CancellationTokenSource();
+		let accepted = false;
+		picker.title = localize('opaqueGraph.dropTitle', "New line after {0}", afterLabel);
+		picker.placeholder = localize('opaqueGraph.dropPlaceholder', "Code box, or a function to call with {0}", value);
+		picker.items = items;
+		picker.busy = true;
+		picker.onDidAccept(() => {
+			const picked = picker.selectedItems[0];
+			accepted = true;
+			picker.hide();
+			if (!picked) {
+				return;
+			}
+			if (picked === codeBox) {
+				model.applyEdits([{ range: Range.fromPositions(position), text: value }]);
+				openBox(new Position(position.lineNumber, position.column + value.length));
+			} else {
+				const neighbour = position.lineNumber > 1 ? model.getLineContent(position.lineNumber - 1) : '';
+				model.applyEdits([{ range: Range.fromPositions(position), text: callLine(picked.label, value, neighbour) }]);
+			}
+		});
+		picker.onDidHide(() => {
+			cancel.cancel();
+			picker.dispose();
+			if (!accepted) {
+				this._trimEmptyLine(model, position.lineNumber, originalLineCount, insertedLine);
+			}
+			this._root?.focus();
+		});
+		picker.show();
+
+		const known = new Set(items.map(item => item.label));
+		const completions = await provideSuggestionItems(this._languageFeaturesService.completionProvider, model, position, CompletionOptions.default, { triggerKind: CompletionTriggerKind.Invoke }, cancel.token).catch(() => undefined);
+		if (completions) {
+			const more: IQuickPickItem[] = [];
+			for (const { completion } of completions.items) {
+				const name = typeof completion.label === 'string' ? completion.label : completion.label.label;
+				if ((completion.kind === CompletionItemKind.Function || completion.kind === CompletionItemKind.Method) && !known.has(name)) {
+					known.add(name);
+					more.push(functionItem(name, localize('opaqueGraph.dropFromLanguage', "from the language")));
+				}
+			}
+			completions.disposable.dispose();
+			if (!cancel.token.isCancellationRequested) {
+				picker.items = [...items, ...more];
+			}
+		}
+		if (!cancel.token.isCancellationRequested) {
+			picker.busy = false;
+		}
 	}
 
 	/** Writes, replaces or removes the port comment above the selected box. */

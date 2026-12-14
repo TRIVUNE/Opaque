@@ -1,0 +1,48 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+import assert from 'assert';
+import * as path from '../../../../../../base/common/path.js';
+import { callableNames, callLine } from '../../../common/graph/callables.js';
+import { notAboveSource } from '../../../common/graph/edit.js';
+import type { Box } from '../../../common/graph/graph.js';
+import { languages } from '../../../common/graph/languages.js';
+import { loadLanguage, withTree } from './graphLoader.js';
+import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
+
+const wasmDirs = [path.join(process.cwd(), 'node_modules/@vscode/tree-sitter-wasm/wasm'), path.join(process.cwd(), 'extensions/opaque-graph/grammars')];
+
+suite('Opaque - Graph drop on empty space', () => {
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	test('names a new call can use: the file\'s functions, inner ones too, then imported names', async () => {
+		const typescript = `import { total, type Shape } from './math';
+function mix(a: number, shape: Shape) {
+	const inner = (x: number) => x * 2;
+	return inner(total(a));
+}
+const loose = () => 1;`;
+		const python = `from math import floor
+def mix(a):
+    return floor(a)
+`;
+		const read = async (source: string, id: 'typescript' | 'python') => withTree(source, await loadLanguage(wasmDirs, id), root => callableNames(root, languages[id]));
+		assert.deepStrictEqual({ typescript: await read(typescript, 'typescript'), python: await read(python, 'python') }, {
+			typescript: [{ name: 'mix', from: 'file' }, { name: 'inner', from: 'file' }, { name: 'loose', from: 'file' }, { name: 'total', from: 'import' }],
+			python: [{ name: 'mix', from: 'file' }, { name: 'floor', from: 'import' }],
+		});
+	});
+
+	test('a call line ends with a semicolon only when its neighbour does', () => {
+		assert.deepStrictEqual([callLine('f', 'v', 'const v = 0.5;'), callLine('print', 'v', 'v = 0.5')], ['f(v);', 'print(v)']);
+	});
+
+	test('a line that uses a value never goes above the box that makes it', () => {
+		const box = (id: number): Box => ({ id } as Box);
+		const boxes = [box(0), box(1), box(2), box(3)];
+		assert.deepStrictEqual(
+			[notAboveSource(boxes, boxes[1], 2).id, notAboveSource(boxes, boxes[2], 2).id, notAboveSource(boxes, boxes[3], 2).id, notAboveSource(boxes, boxes[0], 0).id],
+			[2, 2, 3, 0]);
+	});
+});
