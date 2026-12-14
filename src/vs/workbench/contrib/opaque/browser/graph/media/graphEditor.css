@@ -121,13 +121,13 @@
 	text-decoration: underline;
 }
 
-/* A box is a dark patcher object with square corners, as Max draws its object boxes; only its selection takes the accent. */
+/* A box is a dark patcher object with plugdata's corner radius (2.75 px); only its selection takes the accent. */
 .opaque-graph-editor .box-rect {
 	fill: var(--opx-patch-box);
 	stroke: var(--opx-patch-box-border);
 	stroke-width: 1;
-	rx: 0;
-	ry: 0;
+	rx: 2.75;
+	ry: 2.75;
 }
 
 .opaque-graph-editor g.box {
@@ -284,6 +284,12 @@
 .opaque-graph-editor .outlet {
 	fill: var(--opx-patch-inlet);
 	cursor: crosshair;
+}
+
+.opaque-graph-editor .inlet:hover,
+.opaque-graph-editor .outlet:hover {
+	/* A port grows by 1 px under the pointer, as in plugdata. */
+	r: 6px;
 }
 
 .opaque-graph-editor .inlet.hot {
