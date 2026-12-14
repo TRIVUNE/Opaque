@@ -5,7 +5,7 @@
 import './media/graphEditor.css';
 import type { Node as TreeNode } from '@vscode/tree-sitter-wasm';
 import { $, addDisposableListener, append, Dimension, EventType, getWindow, isSVGElement, reset, scheduleAtNextAnimationFrame, size } from '../../../../../base/browser/dom.js';
-import { IAction, Separator, toAction } from '../../../../../base/common/actions.js';
+import { IAction, Separator, SubmenuAction, toAction } from '../../../../../base/common/actions.js';
 import { RunOnceScheduler } from '../../../../../base/common/async.js';
 import { CancellationToken, CancellationTokenSource } from '../../../../../base/common/cancellation.js';
 import { Codicon } from '../../../../../base/common/codicons.js';
@@ -54,6 +54,7 @@ import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable, ModulePaths } from '../../common/graph/languages.js';
 import { layoutGraph, Layout, Place } from '../../common/graph/layout.js';
 import { folderBoxIds, GraphLevel, upStep } from '../../common/graph/levels.js';
+import { CORD_COLOURS, CordColour, cordKey, parseCordColours, withCordColour } from '../../common/graph/cordColours.js';
 import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
 import { readPlan } from '../../common/graph/plan.js';
 import { formatPortLine, IDENTIFIER, parsePortInput, PortLine } from '../../common/graph/ports.js';
@@ -221,6 +222,7 @@ export class GraphEditor extends EditorPane {
 	private _suppressClick = false;
 	private readonly _newBox = this._register(new MutableDisposable<NewBoxEditor>());
 	private readonly _storageKey = 'opaqueGraph.positions';
+	private readonly _colourStorageKey = 'opaqueGraph.cordColours';
 	private readonly _positionsByGraph = new Map<string, Positions>();
 	/** A new box made at a point: the offset of its line and the point, until the graph is read again. */
 	private _newBoxPlace: { offset: number; at: { x: number; y: number } } | undefined;
@@ -791,6 +793,7 @@ export class GraphEditor extends EditorPane {
 	private _paintCords(): void {
 		const selection = this._selection;
 		const selectedBox = selection?.kind === 'box' ? selection.id : undefined;
+		const colours = this._shownCordColours();
 		// Cords and their counts are direct children of the drawing; the inner drawings of group boxes light by hover in the stylesheet.
 		for (const cord of this._drawing()?.children ?? []) {
 			if (!cord.hasAttribute('data-from')) {
@@ -804,6 +807,12 @@ export class GraphEditor extends EditorPane {
 			// A selected stub cord stays whole: its hit area and count light with it.
 			const selected = selection?.kind === 'cord' && selection.from === from && selection.to === to && selection.name === cord.getAttribute('data-name');
 			cord.classList.toggle('lit', from === selectedBox || to === selectedBox || atPort || selected);
+			const colour = colours.get(`${from}>${to} ${cord.getAttribute('data-name')}`);
+			if (colour) {
+				cord.setAttribute('data-colour', colour);
+			} else {
+				cord.removeAttribute('data-colour');
+			}
 		}
 	}
 
@@ -1292,21 +1301,13 @@ export class GraphEditor extends EditorPane {
 		event.preventDefault();
 		const anchor = { x: event.clientX, y: event.clientY };
 		const cord = target.closest('[data-from]');
-		if (cord && !this._isReadOnlyGraph()) {
+		if (cord) {
+			const from = Number(cord.getAttribute('data-from'));
 			const to = Number(cord.getAttribute('data-to'));
 			const name = cord.getAttribute('data-name') ?? '';
-			this._selection = { kind: 'cord', from: Number(cord.getAttribute('data-from')), to, name };
+			this._selection = { kind: 'cord', from, to, name };
 			this._paintSelection();
-			const disconnect = toAction({
-				id: 'opaqueGraph.contextDisconnect',
-				label: localize('opaqueGraph.contextDisconnect', "Disconnect"),
-				run: () => {
-					this._deleteCord(to, name);
-					this._selection = undefined;
-					this._paintSelection();
-				},
-			});
-			this._contextMenuService.showContextMenu({ getAnchor: () => anchor, getActions: () => [disconnect] });
+			this._contextMenuService.showContextMenu({ getAnchor: () => anchor, getActions: () => this._cordActions(from, to, name) });
 			return;
 		}
 		const box = target.closest('g.box');
@@ -1324,6 +1325,68 @@ export class GraphEditor extends EditorPane {
 		const at = this._svgPoint(svg, event);
 		const addHere = toAction({ id: 'opaqueGraph.addCodeBoxHere', label: localize('opaqueGraph.addCodeBoxHere', "Add Code Box Here"), run: () => void this.addCodeBox(at) });
 		this._contextMenuService.showContextMenu({ getAnchor: () => anchor, getActions: () => [addHere] });
+	}
+
+	/** The menu of a cord: Disconnect, where the graph can be edited, and its colour. */
+	private _cordActions(from: number, to: number, name: string): IAction[] {
+		const colourNames: Record<CordColour, string> = {
+			red: localize('opaqueGraph.colourRed', "Red"),
+			orange: localize('opaqueGraph.colourOrange', "Orange"),
+			yellow: localize('opaqueGraph.colourYellow', "Yellow"),
+			green: localize('opaqueGraph.colourGreen', "Green"),
+			blue: localize('opaqueGraph.colourBlue', "Blue"),
+			purple: localize('opaqueGraph.colourPurple', "Purple"),
+		};
+		const colourActions = [
+			toAction({ id: 'opaqueGraph.colourDefault', label: localize('opaqueGraph.colourDefault', "Default"), run: () => this._setCordColour(from, to, name, undefined) }),
+			...CORD_COLOURS.map(colour => toAction({ id: `opaqueGraph.colour.${colour}`, label: colourNames[colour], run: () => this._setCordColour(from, to, name, colour) })),
+		];
+		const colourMenu = new SubmenuAction('opaqueGraph.colour', localize('opaqueGraph.colour', "Colour"), colourActions);
+		if (this._isReadOnlyGraph()) {
+			return [colourMenu];
+		}
+		const disconnect = toAction({
+			id: 'opaqueGraph.contextDisconnect',
+			label: localize('opaqueGraph.contextDisconnect', "Disconnect"),
+			run: () => {
+				this._deleteCord(to, name);
+				this._selection = undefined;
+				this._paintSelection();
+			},
+		});
+		return [disconnect, new Separator(), colourMenu];
+	}
+
+	/** The colours of the shown graph's cords, by `from>to name` with the boxes' ids. */
+	private _shownCordColours(): Map<string, CordColour> {
+		const shown = this._shownGraph();
+		const saved = shown ? parseCordColours(this._storageService.get(this._colourStorageKey, StorageScope.WORKSPACE))[shown.key] : undefined;
+		const colours = new Map<string, CordColour>();
+		if (!shown || !saved || Object.keys(saved).length === 0) {
+			return colours;
+		}
+		const keys = new Map(shown.graph.boxes.map(box => [box.id, boxKey(box, shown.graph.boxes)]));
+		for (const cord of shown.graph.cords) {
+			const colour = saved[cordKey(keys.get(cord.from) ?? '', keys.get(cord.to) ?? '', cord.name)];
+			if (colour) {
+				colours.set(`${cord.from}>${cord.to} ${cord.name}`, colour);
+			}
+		}
+		return colours;
+	}
+
+	/** Gives the cord a colour, or the default one when `colour` is undefined; the colour is kept for this workspace. */
+	private _setCordColour(from: number, to: number, name: string, colour: CordColour | undefined): void {
+		const shown = this._shownGraph();
+		const fromBox = shown?.graph.boxes.find(box => box.id === from);
+		const toBox = shown?.graph.boxes.find(box => box.id === to);
+		if (!shown || !fromBox || !toBox) {
+			return;
+		}
+		const all = parseCordColours(this._storageService.get(this._colourStorageKey, StorageScope.WORKSPACE));
+		all[shown.key] = withCordColour(all[shown.key] ?? {}, cordKey(boxKey(fromBox, shown.graph.boxes), boxKey(toBox, shown.graph.boxes), name), colour);
+		this._storageService.store(this._colourStorageKey, JSON.stringify(all), StorageScope.WORKSPACE, StorageTarget.MACHINE);
+		this._paintCords();
 	}
 
 	/** The menu of a box. The parameters box (id 0) has only Edit Code: it cannot be opened or deleted. */

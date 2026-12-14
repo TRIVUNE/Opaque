@@ -169,6 +169,17 @@
 	opacity: 0.3;
 }
 
+.opaque-graph-editor .cord[data-colour] {
+	opacity: 0.8;
+}
+
+.opaque-graph-editor .cord[data-colour="red"] { stroke: var(--vscode-charts-red); }
+.opaque-graph-editor .cord[data-colour="orange"] { stroke: var(--vscode-charts-orange); }
+.opaque-graph-editor .cord[data-colour="yellow"] { stroke: var(--vscode-charts-yellow); }
+.opaque-graph-editor .cord[data-colour="green"] { stroke: var(--vscode-charts-green); }
+.opaque-graph-editor .cord[data-colour="blue"] { stroke: var(--vscode-charts-blue); }
+.opaque-graph-editor .cord[data-colour="purple"] { stroke: var(--vscode-charts-purple); }
+
 .opaque-graph-editor .cord.lit,
 .opaque-graph-editor .cord.selected,
 .opaque-graph-editor .cord-hit:hover + .cord,
