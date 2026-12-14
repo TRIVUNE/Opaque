@@ -4,22 +4,20 @@
 
 import type { Box, Cord, Graph } from './graph.js';
 
-/** Smallest box width in pixels, so short labels still get a usable box. */
-const MIN_WIDTH = 80;
+/** Smallest box width in pixels, so short labels still get a box that is easy to hit. */
+const MIN_WIDTH = 40;
 /** Width of one label character in pixels. */
 const CHAR_WIDTH = 7;
 /** Padding inside a box on each side of the label. */
 const PADDING = 12;
-/** Height of the box header in pixels. */
-const HEADER = 22;
-/** Height of the top and bottom bands that hold the port names, in pixels. */
-export const PORT_BAND = 14;
-/** How many ports one side of a box labels; a side with more draws small tabs, named on hover. */
+/** Height of a box's line of text, and of every plain box, in pixels: ports are named on hover, so they need no band. */
+const BOX_HEIGHT = 22;
+/** How many ports one side of a box draws full size; a side with more draws small tabs. */
 export const MAX_LABELLED_PORTS = 8;
-/** Width of one unlabelled port in pixels. */
+/** Room one port takes along the box's edge, in pixels. */
+const PORT_WIDTH = 16;
+/** Room one small tab takes along the box's edge, in pixels. */
 const TAB_WIDTH = 10;
-/** Height of every box in pixels. */
-const BOX_HEIGHT = 2 * PORT_BAND + HEADER;
 /** Space between the drawing edge and the boxes. */
 const MARGIN = 20;
 /** Space between two layers in pixels. */
@@ -70,10 +68,9 @@ export interface Layout {
 	height: number;
 }
 
-/** The width a box needs for its label and ports. */
+/** The width a box needs for its label and for its ports to stay apart. */
 function boxWidth(box: Box): number {
-	const longest = (names: string[]) => Math.max(0, ...names.map(name => name.length));
-	const side = (names: string[]) => names.length * (names.length > MAX_LABELLED_PORTS ? TAB_WIDTH : longest(names) * CHAR_WIDTH + PADDING);
+	const side = (names: string[]) => names.length * (names.length > MAX_LABELLED_PORTS ? TAB_WIDTH : PORT_WIDTH);
 	// The exit words end the label's line, so the box makes room for both.
 	const exits = (box.exits ?? (box.exit ? [box.exit] : [])).join(', ');
 	const line = exits ? box.label.length + 1 + exits.length : box.label.length;
@@ -160,7 +157,7 @@ function sizeBox(box: Box, level: number): BoxSize {
 
 	// Branches are centred as a block; each drawing starts under the header and its caption band.
 	let left = (groupWidth - total) / 2 + PADDING;
-	const top = PORT_BAND + HEADER + BRANCH_CAPTION;
+	const top = BOX_HEIGHT + BRANCH_CAPTION;
 	const branches = inner.map(branch => {
 		const place: BranchPlace = { name: branch.name, dx: left, dy: top, width: branch.layout.width, height: branch.layout.height, layout: branch.layout };
 		left += branch.layout.width + PADDING;

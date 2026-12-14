@@ -112,7 +112,7 @@ suite('Opaque - Graph render', () => {
 		assert.deepStrictEqual([cordPath(true).includes(' Q '), cordPath(false).includes(' Q '), cordPath(false).includes(' C ')], [true, false, true]);
 	});
 
-	test('labels up to 8 ports on a side, and draws more as small tabs named on hover in a wider box', () => {
+	test('draws up to 8 ports on a side full size, and more as small tabs, with no port names in the box', () => {
 		const names = Array.from({ length: 9 }, (_, index) => `p${index}`);
 		const shown = (count: number) => {
 			const graph: Graph = { name: 'f', boxes: [{ id: 0, label: 'in', start: 0, end: 0, inlets: [], outlets: names.slice(0, count) }], cords: [] };
@@ -122,12 +122,12 @@ suite('Opaque - Graph render', () => {
 				width: layout.places.get(0)?.width,
 				ports: svg.match(/data-side="out"/g)?.length,
 				labels: svg.match(/class="port"/g)?.length ?? 0,
-				titles: [...svg.matchAll(/<title>(p\d)<\/title>/g)].length,
+				tabs: svg.match(/ r="4"/g)?.length ?? 0,
 			};
 		};
 		assert.deepStrictEqual([shown(8), shown(9)], [
-			{ width: 208, ports: 8, labels: 8, titles: 0 },
-			{ width: 90, ports: 9, labels: 0, titles: 9 },
+			{ width: 128, ports: 8, labels: 0, tabs: 0 },
+			{ width: 90, ports: 9, labels: 0, tabs: 9 },
 		]);
 	});
 
@@ -159,7 +159,7 @@ suite('Opaque - Graph render', () => {
 			lanes: layout.routes.size,
 			marked: [...svg.matchAll(/class="(cord[^"]*type-only)" data-from="1" data-to="3"/g)].map(match => match[1]),
 			boxOrder: [1, 2, 3].map(id => layout.places.get(id)!.y),
-		}, { lanes: 0, marked: ['cord-hit type-only', 'cord type-only', 'cord-count type-only'], boxOrder: [20, 130, 240] });
+		}, { lanes: 0, marked: ['cord-hit type-only', 'cord type-only', 'cord-count type-only'], boxOrder: [20, 102, 184] });
 	});
 
 	test('draws the order number of a call cord below its outlet', () => {
@@ -203,7 +203,7 @@ suite('Opaque - Graph render', () => {
 			names: svg.match(/class="stub-name"/g)?.length ?? 0,
 			linked: svg.match(new RegExp(`data-stubs="out:${place.x + place.width / 2},${place.y + place.height} in:`, 'g'))?.length,
 			orderUnderName: svg.includes(` y="${place.y + place.height + 30}">1</text>`),
-		}, { cords: 5, hits: 5, counts: 5, outletStubs: 1, inletStubs: 5, names: 0, linked: 20, orderUnderName: true });
+		}, { cords: 5, hits: 5, counts: 5, outletStubs: 1, inletStubs: 5, names: 6, linked: 20, orderUnderName: true });
 	});
 
 	test('names a long cord stub after the other box when the cord has no name, and still routes it around boxes', () => {
@@ -220,7 +220,7 @@ suite('Opaque - Graph render', () => {
 			routed: /class="cord stubbed" data-from="1" data-to="5"[^>]* d="[^"]* Q /.test(svg),
 			titles: [...svg.matchAll(/<title>([^<]*)<\/title>/g)].map(match => match[1]),
 			names: [...svg.matchAll(/class="stub-name"[^>]*>([^<]*)</g)].map(match => match[1]),
-		}, { lanes: 0, routed: true, titles: ['e', 'a-rather-long-label.ts'], names: ['e', 'a-rather-lon…'] });
+		}, { lanes: 0, routed: true, titles: ['e', 'a-rather-long-label.ts'], names: ['e', 'a-rat…'] });
 	});
 
 	test('writes every element, attribute and text in a fixed order', () => {
@@ -233,23 +233,21 @@ suite('Opaque - Graph render', () => {
 			cords: twoBoxes.cords,
 		};
 		assert.strictEqual(renderGraph(controlBox, layoutGraph(controlBox)), [
-			'<svg xmlns="http://www.w3.org/2000/svg" width="141" height="200">',
-			'<path class="cord-hit" data-from="0" data-to="1" data-name="x" data-to-port="x" d="M 70.5 70 C 70.5 110 70.5 90 70.5 130"/>',
-			'<path class="cord" data-from="0" data-to="1" data-name="x" data-to-port="x" d="M 70.5 70 C 70.5 110 70.5 90 70.5 130"/>',
+			'<svg xmlns="http://www.w3.org/2000/svg" width="141" height="144">',
+			'<path class="cord-hit" data-from="0" data-to="1" data-name="x" data-to-port="x" d="M 70.5 42 C 70.5 82 70.5 62 70.5 102"/>',
+			'<path class="cord" data-from="0" data-to="1" data-name="x" data-to-port="x" d="M 70.5 42 C 70.5 82 70.5 62 70.5 102"/>',
 			'<g class="box" data-id="0">',
-			'<rect class="box-rect" x="30.5" y="20" width="80" height="50"/>',
-			'<text class="label" x="36.5" y="49">in</text>',
-			'<text class="order" x="26.5" y="49" text-anchor="end">0</text>',
-			'<circle class="outlet" cx="70.5" cy="70" r="5" data-box="0" data-name="x" data-side="out"/>',
-			'<text class="port" x="70.5" y="62" text-anchor="middle">x</text>',
+			'<rect class="box-rect" x="50.5" y="20" width="40" height="22"/>',
+			'<text class="label" x="56.5" y="35">in</text>',
+			'<text class="order" x="46.5" y="35" text-anchor="end">0</text>',
+			'<circle class="outlet" cx="70.5" cy="42" r="5" data-box="0" data-name="x" data-side="out"/>',
 			'</g>',
 			'<g class="box" data-id="1">',
-			'<rect class="box-rect control" x="20" y="130" width="101" height="50"/>',
-			'<text class="label" x="26" y="159">if x</text>',
-			'<text class="order" x="16" y="159" text-anchor="end">1</text>',
-			'<circle class="inlet hot" cx="70.5" cy="130" r="5" data-box="1" data-name="x" data-side="in"/>',
-			'<text class="port" x="70.5" y="144" text-anchor="middle">x</text>',
-			'<text class="exit" x="115" y="159" text-anchor="end">return</text>',
+			'<rect class="box-rect control" x="20" y="102" width="101" height="22"/>',
+			'<text class="label" x="26" y="117">if x</text>',
+			'<text class="order" x="16" y="117" text-anchor="end">1</text>',
+			'<circle class="inlet hot" cx="70.5" cy="102" r="5" data-box="1" data-name="x" data-side="in"/>',
+			'<text class="exit" x="115" y="117" text-anchor="end">return</text>',
 			'</g>',
 			'</svg>',
 		].join('\n'));

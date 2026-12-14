@@ -50,7 +50,7 @@ import { IEditorGroup } from '../../../../services/editor/common/editorGroupsSer
 import { IEditorService, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
 import { getSimpleEditorOptions } from '../../../codeEditor/browser/simpleEditorOptions.js';
 import { assignmentForm, freeValueName } from '../../common/graph/assignments.js';
-import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
+import { addArgument, canHavePortLine, defaultAnchor, deleteBox, insertLine, nameValue, portLineAbove, removeArgument, removeLine, renameInlet, setPortLine, statementOfBox, TextEdit } from '../../common/graph/edit.js';
 import { fileGraph } from '../../common/graph/fileGraph.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable, ModulePaths } from '../../common/graph/languages.js';
@@ -1698,8 +1698,11 @@ export class GraphEditor extends EditorPane {
 		}
 		// Start from the port line already above the box (it keeps types), else from the automatic reading.
 		const source = model.getValue();
-		if (!startsItsLine(source, box)) {
-			this._notificationService.info(localize('opaqueGraph.portsNeedOwnLine', "Ports go in a comment above the box, so the box must start its line."));
+		const input = this.input;
+		const boxes = this._shownGraph()?.graph.boxes ?? [];
+		const allowed = input instanceof GraphEditorInput && await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => canHavePortLine(source, root, table, box, boxes));
+		if (!allowed) {
+			this._notificationService.info(localize('opaqueGraph.portsNeedOwnLine', "Ports go in a comment above the line, so the line must hold only this box."));
 			return;
 		}
 		const existing = portLineAbove(source, box, token)?.line;

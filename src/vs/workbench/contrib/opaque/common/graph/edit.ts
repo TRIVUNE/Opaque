@@ -359,6 +359,18 @@ export function removeLine(source: string, lineNumber: number): TextEdit {
 	return { start: breakStart, end: contentEnd, text: '' };
 }
 
+/**
+ * Whether a port line can go above the box: its statement begins its line and holds no other box of `boxes`, since a
+ * port line makes the whole statement one box.
+ */
+export function canHavePortLine(source: string, root: TreeSitter.Node, table: LanguageTable, box: Box, boxes: readonly Box[]): boolean {
+	const statement = statementOfBox(source, root, table, box)?.node;
+	if (!statement || source.slice(startOfLine(source, statement.startIndex), statement.startIndex).trim().length > 0) {
+		return false;
+	}
+	return boxes.every(other => other === box || other.start < statement.startIndex || other.start >= statement.endIndex);
+}
+
 /** Whether the box begins its line: only space comes before it. */
 export function startsItsLine(source: string, box: Box): boolean {
 	return box.start === startOfLine(source, box.start) + indentation(source, box.start).length;

@@ -5,7 +5,7 @@
 import assert from 'assert';
 import * as path from '../../../../../../base/common/path.js';
 import type * as TreeSitter from '@vscode/tree-sitter-wasm';
-import { addArgument, defaultAnchor, deleteBox, insertLine, nameValue, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, statementOfBox, type TextEdit } from '../../../common/graph/edit.js';
+import { addArgument, canHavePortLine, defaultAnchor, deleteBox, insertLine, nameValue, removeArgument, removeLine, renameInlet, setPortLine, startsItsLine, statementOfBox, type TextEdit } from '../../../common/graph/edit.js';
 import { freeValueName } from '../../../common/graph/assignments.js';
 import { collectIdentifiers } from '../../../common/graph/reader/tree.js';
 import type { Box, Graph } from '../../../common/graph/graph.js';
@@ -591,6 +591,14 @@ suite('Opaque - Graph edit', () => {
 		assert.ok(second);
 
 		assert.deepStrictEqual([startsItsLine(source, first), startsItsLine(source, second)], [true, false]);
+	});
+
+	test('a port line can go above a box in the middle of its line, unless its statement holds another box or starts later', async () => {
+		const source = 'function f(a: number) {\n\tconst shown = Math.round(a);\n\tfoo(bar(a));\n\tbaz(a); qux(a);\n}';
+		const { language, graph } = await readTestGraph(source, 'typescript', languages.typescript);
+		const allowed = graph.boxes.slice(1).map(box => [box.label, withTree(source, language, root => canHavePortLine(source, root, languages.typescript, box, graph.boxes))]);
+
+		assert.deepStrictEqual(allowed, [['Math.round', true], ['bar', false], ['foo', false], ['baz', true], ['qux', false]]);
 	});
 
 	test('removeLine removes the first, a middle, the last and the only line, with CRLF too', () => {

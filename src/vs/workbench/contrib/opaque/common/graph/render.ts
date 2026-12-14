@@ -4,7 +4,7 @@
 
 import { truncate } from '../../../../../base/common/strings.js';
 import type { Cord, Graph } from './graph.js';
-import { inletPoint, MAX_LABELLED_PORTS, outletPoint, PORT_BAND, type Layout } from './layout.js';
+import { inletPoint, MAX_LABELLED_PORTS, outletPoint, type Layout } from './layout.js';
 import { curveEntersBox, routeCords, type Curve, type Point } from './route.js';
 
 /** Smallest vertical distance between a cord's end and its control point. */
@@ -16,11 +16,7 @@ const TAB_RADIUS = 4;
 /** Distance from a box edge to the text inside it. */
 const TEXT_INSET = 6;
 /** Distance from the box's top edge to the label's baseline. */
-const LABEL_BASELINE = PORT_BAND + 15;
-/** Distance from the box's top edge to the baseline of an inlet name. */
-const INLET_BASELINE = PORT_BAND;
-/** Distance from the box's bottom edge to the baseline of an outlet name. */
-const OUTLET_BASELINE = 8;
+const LABEL_BASELINE = 15;
 /** Distance from the box's left edge to the right edge of the order number. */
 const ORDER_INSET = 4;
 /** Room left of a box for its number: cords keep out of it too. */
@@ -203,15 +199,9 @@ function drawCords(graph: Graph, layout: Layout, route: boolean, style: CordStyl
 	return drawn;
 }
 
-/** One port: its circle and label, or, on a side with too many ports for labels, a smaller circle named on hover. */
-function portNodes(attributes: Record<string, string>, name: string, count: number, baseline: number): SvgNode[] {
-	if (count > MAX_LABELLED_PORTS) {
-		return [{ tag: 'circle', attributes: { ...attributes, r: String(TAB_RADIUS) }, children: [{ tag: 'title', attributes: {}, text: name }] }];
-	}
-	return [
-		{ tag: 'circle', attributes },
-		{ tag: 'text', attributes: { class: 'port', x: attributes.cx, y: String(baseline), 'text-anchor': 'middle' }, text: name },
-	];
+/** One port's circle, smaller on a side with many ports; the pane names it on hover. */
+function portNode(attributes: Record<string, string>, count: number): SvgNode {
+	return { tag: 'circle', attributes: count > MAX_LABELLED_PORTS ? { ...attributes, r: String(TAB_RADIUS) } : attributes };
 }
 
 /** A port where stub cords end, drawn once for all of them. */
@@ -221,7 +211,6 @@ interface Stub {
 	side: 'in' | 'out';
 	point: Point;
 	names: Set<string>; // of its cords; a cord with no name gives the label of the box at its other end
-	repeatsPort: boolean; // its one name is the label already drawn at the port, so the stub does not write it again
 }
 
 /** A short line at each stub's port, with the names of its cords cut to the room up to the box's edges and the neighbouring stubs. */
@@ -255,7 +244,7 @@ function stubNodes(stubs: Stub[], layout: Layout, data: (attributes: Record<stri
 			{ tag: 'path', attributes: { class: 'stub-line', d } },
 		];
 		// With room for less than one letter and the dots, the name is left to the tooltip.
-		if (fits >= 2 && !stub.repeatsPort) {
+		if (fits >= 2) {
 			children.push({ tag: 'text', attributes: { class: 'stub-name', x: String(x), y: String(baseline), 'text-anchor': 'middle' }, text: name.length > fits ? truncate(name, fits - 1) : name });
 		}
 		return { tag: 'g', attributes: { class: 'stub', ...data({ 'data-stub': stub.id }) }, children };
@@ -272,20 +261,17 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 
 	const stubs = new Map<string, Stub>();
 	/** Adds a cord's end to the stub at its port, and returns the stub's id. */
-	const addStub = (side: Stub['side'], box: number, point: Point, name: string, otherBox: number, portName: string): string => {
+	const addStub = (side: Stub['side'], box: number, point: Point, name: string, otherBox: number): string => {
 		const id = `${side}:${point.x},${point.y}`;
-		const stub = stubs.get(id) ?? { id, box, side, point, names: new Set<string>(), repeatsPort: true };
-		const shown = name || (graph.boxes.find(entry => entry.id === otherBox)?.label ?? '');
-		const ports = graph.boxes.find(entry => entry.id === box)?.[side === 'out' ? 'outlets' : 'inlets'] ?? [];
-		stub.repeatsPort &&= shown === portName && ports.includes(portName) && ports.length <= MAX_LABELLED_PORTS;
-		stub.names.add(shown);
+		const stub = stubs.get(id) ?? { id, box, side, point, names: new Set<string>() };
+		stub.names.add(name || (graph.boxes.find(entry => entry.id === otherBox)?.label ?? ''));
 		stubs.set(id, stub);
 		return id;
 	};
 
 	for (const { cord, start, end, d, countAnchor, stubbed } of drawCords(graph, layout, route, style)) {
 		// A stub cord lists its two stubs, so the pane can tell which cords end at a port.
-		const stubData: Record<string, string> = stubbed ? { 'data-stubs': `${addStub('out', cord.from, start, cord.name, cord.to, cord.name)} ${addStub('in', cord.to, end, cord.name, cord.from, cord.toPort ?? cord.name)}` } : {};
+		const stubData: Record<string, string> = stubbed ? { 'data-stubs': `${addStub('out', cord.from, start, cord.name, cord.to)} ${addStub('in', cord.to, end, cord.name, cord.from)}` } : {};
 		const cordData = data({ 'data-from': String(cord.from), 'data-to': String(cord.to), 'data-name': cord.name, 'data-to-port': cord.toPort ?? cord.name, ...stubData });
 		// The stylesheet hides a type-only or stub cord, its hit area and its count until the pane lights them.
 		const hidden = cord.typeOnly ? ' type-only' : stubbed ? ' stubbed' : '';
@@ -326,12 +312,12 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 			const point = inletPoint(place, index, box.inlets.length);
 			// The first inlet is the hot one: it starts the box's work when a value arrives (coloured apart, as in a patcher).
 			const attributes = { class: index === 0 ? 'inlet hot' : 'inlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'in' }) };
-			parts.push(...portNodes(attributes, name, box.inlets.length, place.y + INLET_BASELINE));
+			parts.push(portNode(attributes, box.inlets.length));
 		}
 		for (const [index, name] of box.outlets.entries()) {
 			const point = outletPoint(place, index, box.outlets.length);
 			const attributes = { class: 'outlet', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': name, 'data-side': 'out' }) };
-			parts.push(...portNodes(attributes, name, box.outlets.length, place.y + place.height - OUTLET_BASELINE));
+			parts.push(portNode(attributes, box.outlets.length));
 		}
 		// A statement whose value has no name yet gets an empty outlet: dragging a cord from it names the value (D24).
 		const hasUnnamedValue = box.id > 0 && !box.kind && !box.leaves && !box.noValue && box.outlets.length === 0;

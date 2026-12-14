@@ -35,10 +35,10 @@ suite('Opaque - Graph layout', () => {
 			return [box.id, place.x, place.y];
 		});
 		assert.deepStrictEqual(places, [
-			[0, 70, 20],
-			[1, 20, 130],
-			[2, 120, 130],
-			[3, 70, 240],
+			[0, 50, 20],
+			[1, 20, 102],
+			[2, 80, 102],
+			[3, 50, 184],
 		]);
 	});
 
@@ -144,12 +144,12 @@ suite('Opaque - Graph layout', () => {
 			})),
 			drawing: [layout.width, layout.height],
 		}, {
-			group: [20, 130, 276, 166],
+			group: [20, 102, 196, 110],
 			branches: [
-				{ name: 'then', dx: 12, dy: 50, width: 120, height: 90, boxes: [[1, 20, 20, 80, 50]] },
-				{ name: 'else', dx: 144, dy: 50, width: 120, height: 90, boxes: [[1, 20, 20, 80, 50]] },
+				{ name: 'then', dx: 12, dy: 36, width: 80, height: 62, boxes: [[1, 20, 20, 40, 22]] },
+				{ name: 'else', dx: 104, dy: 36, width: 80, height: 62, boxes: [[1, 20, 20, 40, 22]] },
 			],
-			drawing: [316, 316],
+			drawing: [236, 232],
 		});
 	});
 
@@ -167,7 +167,7 @@ suite('Opaque - Graph layout', () => {
 		const first = layoutGraph(wrap(wrap(wrap(leaf)))).places.get(1);
 		const second = first?.branches?.[0].layout.places.get(1);
 		const third = second?.branches?.[0].layout.places.get(1);
-		assert.deepStrictEqual([first?.branches?.length, second?.branches?.length, third?.branches, third?.height], [1, 1, undefined, 50]);
+		assert.deepStrictEqual([first?.branches?.length, second?.branches?.length, third?.branches, third?.height], [1, 1, undefined, 22]);
 	});
 
 	test('puts a box below the boxes it imports, whatever the order of the ids', () => {
@@ -178,7 +178,7 @@ suite('Opaque - Graph layout', () => {
 			cords: [{ from: 3, to: 1, name: '' }, { from: 3, to: 2, name: '' }, { from: 2, to: 1, name: '' }],
 		};
 		const layout = layoutGraph(repository);
-		assert.deepStrictEqual(repository.boxes.map(box => [box.id, layout.places.get(box.id)?.y]), [[1, 240], [2, 130], [3, 20]]);
+		assert.deepStrictEqual(repository.boxes.map(box => [box.id, layout.places.get(box.id)?.y]), [[1, 184], [2, 102], [3, 20]]);
 	});
 
 	test('gives a cord that skips rows a lane beside the boxes of each row it passes', () => {
@@ -263,7 +263,7 @@ suite('Opaque - Graph layout', () => {
 			cords: [{ from: 1, to: 2, name: '' }, { from: 2, to: 1, name: '' }],
 		};
 		const layout = layoutGraph(cycle);
-		assert.deepStrictEqual(cycle.boxes.map(box => [box.id, layout.places.get(box.id)?.y]), [[1, 20], [2, 130]]);
+		assert.deepStrictEqual(cycle.boxes.map(box => [box.id, layout.places.get(box.id)?.y]), [[1, 20], [2, 102]]);
 		assert.strictEqual(renderGraph(cycle, layout).match(/class="cord up"/g)?.length, 1);
 	});
 
@@ -286,7 +286,7 @@ suite('Opaque - Graph layout', () => {
 			const places = ids.map(id => layout.places.get(id)!);
 			return Math.max(...places.map(place => place.x + place.width)) - Math.min(...places.map(place => place.x));
 		});
-		assert.deepStrictEqual({ sizes: lines.map(ids => ids.length), fits: widths.every(width => width <= MAX_ROW_WIDTH), last: [...lines[lines.length - 1]].sort((a, b) => (layout.places.get(a)?.x ?? 0) - (layout.places.get(b)?.x ?? 0)) }, { sizes: [1, 14, 14, 12, 2], fits: true, last: [43, 42] });
+		assert.deepStrictEqual({ sizes: lines.map(ids => ids.length), fits: widths.every(width => width <= MAX_ROW_WIDTH), last: [...lines[lines.length - 1]].sort((a, b) => (layout.places.get(a)?.x ?? 0) - (layout.places.get(b)?.x ?? 0)) }, { sizes: [1, 16, 16, 8, 2], fits: true, last: [43, 42] });
 	});
 
 	test('renders one group per box and one path per cord', () => {

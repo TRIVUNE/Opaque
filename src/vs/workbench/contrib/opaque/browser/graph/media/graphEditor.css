@@ -334,15 +334,9 @@
 	fill: color-mix(in srgb, var(--opx-patch-text) 55%, transparent);
 }
 
-.opaque-graph-editor .port,
 .opaque-graph-editor .order {
 	fill: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);
 	font-size: 10px;
-}
-
-/* A port's name shows in a small hover box over the port, as in plugdata, not as text in the box. */
-.opaque-graph-editor text.port {
-	display: none;
 }
 
 /* As in plugdata: at rest a port shows only its half inside the box; with the pointer on the box, or the port selected, the whole port shows. */

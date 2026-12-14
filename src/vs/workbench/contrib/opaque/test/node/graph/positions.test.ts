@@ -56,8 +56,8 @@ suite('Opaque - Graph positions', () => {
 			moved: { x: moved?.x, y: moved?.y, width: moved?.width, height: moved?.height },
 			grew: { width: placed.width > layout.width, height: placed.height > layout.height },
 		}, {
-			kept: { x: 20, y: 20 },
-			original: { x: 20, y: 130 },
+			kept: { x: 22.5, y: 20 },
+			original: { x: 20, y: 102 },
 			moved: { x: 300, y: 400, width: original?.width, height: original?.height },
 			grew: { width: true, height: true },
 		});

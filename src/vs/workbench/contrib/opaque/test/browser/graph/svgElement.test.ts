@@ -31,9 +31,9 @@ suite('Opaque - Graph SVG element', () => {
 			label: svg.querySelector('g.box[data-id="1"] text.label')?.textContent,
 		}, {
 			namespace: 'http://www.w3.org/2000/svg',
-			// 2 cord paths; box 0: g, rect, label, order, outlet, port text; box 1: g, rect, label, order, inlet, port text,
-			// and the empty outlet of its unnamed value.
-			elements: 15,
+			// 2 cord paths; box 0: g, rect, label, order, outlet; box 1: g, rect, label, order, inlet, and the empty outlet
+			// of its unnamed value.
+			elements: 13,
 			inletName: 'x',
 			label: 'a<b',
 		});
