@@ -135,11 +135,11 @@ function fillGraph(node: FolderNode): void {
 }
 
 /**
- * Counts one imported name: the cord goes from the child of the lowest common folder that holds the imported file
+ * Counts the names one file imports from another: each cord goes from the child of the lowest common folder that holds the imported file
  * to the child that holds the importer. Two files in the same child are counted deeper, so they give no cord here.
- * The cord stays type-only while every import it counts is.
+ * A cord stays type-only while every import it counts is. `names` maps each name to whether it is type-only.
  */
-function countImport(root: FolderNode, importedPath: string, importerPath: string, name: string, typeOnly: boolean): void {
+function countImport(root: FolderNode, importedPath: string, importerPath: string, names: ReadonlyMap<string, boolean>): void {
 	const imported = importedPath.split('/');
 	const importer = importerPath.split('/');
 	let common = 0;
@@ -157,18 +157,21 @@ function countImport(root: FolderNode, importedPath: string, importerPath: strin
 	}
 	// A folder box would need an outlet for every name its files export, so its outlet is named after the box it feeds instead.
 	const sender = node.graph.boxes[from - 1]; // ids count the boxes from 1
-	const cordName = sender.kind === 'folder' ? node.graph.boxes[to - 1].label : name;
-	const key = `${from} ${to} ${cordName}`;
-	const existing = node.cords.get(key);
-	if (existing) {
-		existing.count = (existing.count ?? 1) + 1;
-		if (!typeOnly) {
-			delete existing.typeOnly;
+	const folderCordName = sender.kind === 'folder' ? node.graph.boxes[to - 1].label : undefined;
+	for (const [name, typeOnly] of names) {
+		const cordName = folderCordName ?? name;
+		const key = `${from} ${to} ${cordName}`;
+		const existing = node.cords.get(key);
+		if (existing) {
+			existing.count = (existing.count ?? 1) + 1;
+			if (!typeOnly) {
+				delete existing.typeOnly;
+			}
+		} else {
+			const cord: Cord = { from, to, name: cordName, toPort: sender.label, ...(typeOnly ? { typeOnly: true as const } : {}) };
+			node.graph.cords.push(cord);
+			node.cords.set(key, cord);
 		}
-	} else {
-		const cord: Cord = { from, to, name: cordName, toPort: sender.label, ...(typeOnly ? { typeOnly: true as const } : {}) };
-		node.graph.cords.push(cord);
-		node.cords.set(key, cord);
 	}
 }
 
@@ -188,9 +191,28 @@ function addAllPorts(node: FolderNode): void {
  * A file with a purpose gives its box that purpose, and a folder takes the purpose of its README file.
  */
 export function workspaceGraph(files: { path: string; imports: ModuleImport[]; purpose?: string }[], rulesFor: (path: string) => ModulePaths | undefined, name: string): Graph {
+	const steps = workspaceGraphSteps(files, rulesFor, name);
+	let step = steps.next();
+	while (!step.done) {
+		step = steps.next();
+	}
+	return step.value;
+}
+
+/** How many files `workspaceGraphSteps` handles between two pauses. */
+const FILES_PER_STEP = 1000;
+
+/**
+ * `workspaceGraph` in steps: it pauses (yields) after every `FILES_PER_STEP` files, so a caller can let the window draw between steps.
+ * Run it to the end to get the graph.
+ */
+export function* workspaceGraphSteps(files: { path: string; imports: ModuleImport[]; purpose?: string }[], rulesFor: (path: string) => ModulePaths | undefined, name: string): Generator<void, Graph> {
 	const paths = new Set(files.map(file => file.path));
 	const root = newFolderNode(name);
-	for (const file of files) {
+	for (const [index, file] of files.entries()) {
+		if (index % FILES_PER_STEP === FILES_PER_STEP - 1) {
+			yield;
+		}
 		const parts = file.path.split('/');
 		let node = root;
 		for (const folder of parts.slice(0, -1)) {
@@ -209,15 +231,27 @@ export function workspaceGraph(files: { path: string; imports: ModuleImport[]; p
 	}
 	fillGraph(root);
 
-	for (const file of files) {
+	// Files of one folder often import the same modules, so what a module names is looked up once per language and folder.
+	const resolved = new Map<ModulePaths, Map<string, string | undefined>>();
+	for (const [index, file] of files.entries()) {
+		if (index % FILES_PER_STEP === FILES_PER_STEP - 1) {
+			yield;
+		}
 		const rules = rulesFor(file.path);
 		if (!rules) {
 			continue;
 		}
+		const known = resolved.get(rules) ?? new Map<string, string | undefined>();
+		resolved.set(rules, known);
+		const folder = file.path.slice(0, file.path.lastIndexOf('/') + 1);
 		// A file that imports the same name from the same file twice counts once. Per target: each name, and whether it is type-only.
 		const targets = new Map<string, Map<string, boolean>>();
 		for (const { module, names } of file.imports) {
-			const target = resolveImport(module, file.path, paths, rules);
+			const key = `${folder}\0${module}`;
+			if (!known.has(key)) {
+				known.set(key, resolveImport(module, file.path, paths, rules));
+			}
+			const target = known.get(key);
 			if (target !== undefined && target !== file.path) {
 				const taken = targets.get(target) ?? new Map<string, boolean>();
 				names.forEach(imported => taken.set(imported.name, imported.typeOnly === true && (taken.get(imported.name) ?? true)));
@@ -225,7 +259,7 @@ export function workspaceGraph(files: { path: string; imports: ModuleImport[]; p
 			}
 		}
 		for (const [target, names] of targets) {
-			names.forEach((typeOnly, name) => countImport(root, target, file.path, name, typeOnly));
+			countImport(root, target, file.path, names);
 		}
 	}
 	addAllPorts(root);

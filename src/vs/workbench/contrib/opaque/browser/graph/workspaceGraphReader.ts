@@ -4,6 +4,7 @@
 
 import { runWhenWindowIdle } from '../../../../../base/browser/dom.js';
 import { mainWindow } from '../../../../../base/browser/window.js';
+import { timeout } from '../../../../../base/common/async.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { CancellationError } from '../../../../../base/common/errors.js';
 import { Disposable, DisposableStore } from '../../../../../base/common/lifecycle.js';
@@ -22,7 +23,7 @@ import { Graph } from '../../common/graph/graph.js';
 import { readImports } from '../../common/graph/imports.js';
 import { ModulePaths } from '../../common/graph/languages.js';
 import { filePurpose, readmePurpose } from '../../common/graph/purpose.js';
-import { README_NAME, workspaceGraph } from '../../common/graph/workspace.js';
+import { README_NAME, workspaceGraph, workspaceGraphSteps } from '../../common/graph/workspace.js';
 import { IGraphLanguageService } from './graphLanguageService.js';
 
 // shortcut: a folder with more files than this is drawn in part, upgrade by listing a sub-folder when it is opened
@@ -119,7 +120,17 @@ export class WorkspaceGraphReader extends Disposable {
 			await this._save();
 		}
 
-		return workspaceGraph(files, path => rulesByPath.get(path), basename(folder));
+		// The graph is built in steps, so the window can draw between them.
+		const steps = workspaceGraphSteps(files, path => rulesByPath.get(path), basename(folder));
+		let step = steps.next();
+		while (!step.done) {
+			await timeout(0);
+			if (token.isCancellationRequested) {
+				throw new CancellationError();
+			}
+			step = steps.next();
+		}
+		return step.value;
 	}
 
 	/** The files of a folder, as the search service lists them. */
@@ -145,13 +156,14 @@ export class WorkspaceGraphReader extends Disposable {
 
 	/** Where the entries of this workspace are kept on disk. */
 	private get _cacheFile(): URI {
-		return URI.joinPath(this._environmentService.workspaceStorageHome, this._workspaceContextService.getWorkspace().id, 'opaque-graph-cache.json');
+		return URI.joinPath(this._environmentService.workspaceStorageHome, this._workspaceContextService.getWorkspace().id, 'opaque-graph-cache.json.gz');
 	}
 
 	/** Fills the entries from the cache file. A missing or unreadable file leaves them empty. */
 	private async _load(): Promise<void> {
 		try {
-			const text = (await this._fileService.readFile(this._cacheFile)).value.toString();
+			const compressed = (await this._fileService.readFile(this._cacheFile)).value.buffer;
+			const text = await new Response(new Blob([Uint8Array.from(compressed)]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 			for (const [key, entry] of decodeCache(text)) {
 				this._entries.set(key, entry);
 			}
@@ -167,7 +179,8 @@ export class WorkspaceGraphReader extends Disposable {
 		}
 		this._dirty = false;
 		try {
-			await this._fileService.writeFile(this._cacheFile, VSBuffer.fromString(encodeCache(this._entries)));
+			const compressed = await new Response(new Blob([encodeCache(this._entries)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+			await this._fileService.writeFile(this._cacheFile, VSBuffer.wrap(new Uint8Array(compressed)));
 		} catch {
 			// The cache is only a speed-up.
 		}
