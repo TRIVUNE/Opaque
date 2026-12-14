@@ -7,7 +7,7 @@ import type { Box, Branch, Cord, Graph } from '../graph.js';
 import type { LanguageTable } from '../languages.js';
 import { type PortLine, parsePortLine } from '../ports.js';
 import { type BindingParts, bindingForm } from './bindings.js';
-import { callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.js';
+import { calleePort, callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.js';
 import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, holdsNoValue, isBranchClause } from './control.js';
 import { collectLooseParameters, collectParameterNames, findParameterList, functionName, graphName, isValueDefinition, looseParameterNodes } from './names.js';
 import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, labelText, namedChildren, pushUnique } from './tree.js';
@@ -200,6 +200,7 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 					pushUnique(callOutlets, receiver);
 				}
 			}
+			const callee = calleePort(call.node, table);
 			boxes.push({
 				id: boxes.length + 1,
 				label: statementLabel(call.node, table),
@@ -207,6 +208,7 @@ function readStatements(statements: TreeSitter.Node[], table: LanguageTable, kno
 				end: call.node.endIndex,
 				inlets,
 				outlets: callOutlets,
+				...(callee && inlets.includes(callee) ? { callee } : {}),
 			});
 		}
 

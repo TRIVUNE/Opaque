@@ -125,6 +125,20 @@ func checkout(cartId int) int {
 		]);
 	});
 
+	test('marks the inlet that names what a call box calls', async () => {
+		const typescript = await loadLanguage(wasmDirs, 'typescript');
+		const callBox = (source: string, call: string) => readGraph(source, typescript, languages.typescript, 0)?.boxes.find(box => source.slice(box.start, box.end) === call);
+
+		const direct = callBox('function main() { const f = () => 1; const v = 2; f(v); }', 'f(v)');
+		const method = callBox('function main() { const cart = []; const v = 2; cart.push(v); }', 'cart.push(v)');
+		const global = callBox('function main() { const v = 2; Math.round(v); }', 'Math.round(v)');
+
+		assert.deepStrictEqual(
+			[direct?.callee, direct?.inlets, method?.callee, global?.callee],
+			['f', ['f', 'v'], 'cart', undefined],
+		);
+	});
+
 	test('uses the offset to pick the function', async () => {
 		const source = 'function a(p) { return p; }\nfunction b(q) { return q; }';
 		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, source.indexOf('return q'));

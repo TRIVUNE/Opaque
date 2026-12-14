@@ -197,6 +197,12 @@ export function callReceiverRoot(call: TreeSitter.Node, table: LanguageTable): s
 	return undefined;
 }
 
+/** The name a call box takes as an inlet to say what it calls: the called variable, else the receiver root. */
+export function calleePort(call: TreeSitter.Node, table: LanguageTable): string | undefined {
+	const callee = callCallee(call, table);
+	return callee && table.identifiers.includes(callee.type) ? callee.text : callReceiverRoot(call, table);
+}
+
 function receiverField(node: TreeSitter.Node): TreeSitter.Node | undefined {
 	for (const field of RECEIVER_FIELDS) {
 		const child = node.childForFieldName(field);

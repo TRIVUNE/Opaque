@@ -22,6 +22,7 @@ export interface Box {
 	done?: true;         // set only on a plan item that is ticked (- [x])
 	file?: string;       // set only on a workspace file box: its path from the workspace folder, with '/'
 	purpose?: string;    // set only on a workspace box: one line saying what the file or folder is for (its tooltip)
+	callee?: string;     // set only on a call box: the inlet that names what it calls (the function, or the receiver root of a method call)
 }
 
 /** One branch of a control box: its name and the graph of its statements. */
