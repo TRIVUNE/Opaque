@@ -108,10 +108,27 @@ export function firstNamingChild(node: TreeSitter.Node, table: LanguageTable): T
  * (OCaml's let mix m input = ..., Jsonnet's mix(input, gain) = ..., TLA+'s Mix(input, gain) == ...)
  * or whose left side names more than the function (Elm's mix input gain = ...).
  */
+// Asking a node for its `type` children walks all its children, so a file with thousands of functions would walk the root once per function: read them once per node and tree.
+const typeFieldCache = new WeakMap<TreeSitter.Tree, Map<number, Set<number>>>();
+
+function typeFieldChildren(parent: TreeSitter.Node): Set<number> {
+	let byNode = typeFieldCache.get(parent.tree);
+	if (!byNode) {
+		byNode = new Map();
+		typeFieldCache.set(parent.tree, byNode);
+	}
+	let ids = byNode.get(parent.id);
+	if (!ids) {
+		ids = new Set(parent.childrenForFieldName('type').flatMap(typeNode => typeNode ? [typeNode.id] : []));
+		byNode.set(parent.id, ids);
+	}
+	return ids;
+}
+
 /** Whether `node` lies in a `type` field: a function type there (Haskell's mix :: [Double] -> Double) is not a function. */
 function isInTypeField(node: TreeSitter.Node): boolean {
 	for (let child = node, parent = node.parent; parent; child = parent, parent = parent.parent) {
-		if (parent.childrenForFieldName('type').some(typeNode => typeNode?.id === child.id)) {
+		if (typeFieldChildren(parent).has(child.id)) {
 			return true;
 		}
 	}
