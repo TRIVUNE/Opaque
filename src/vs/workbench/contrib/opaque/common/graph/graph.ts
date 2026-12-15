@@ -9,6 +9,8 @@ export type ExitKind = 'return' | 'throw' | 'break' | 'continue';
 export interface Box {
 	id: number;          // order in the code: 0 = parameters, then 1, 2, 3... per statement
 	label: string;
+	text?: string;       // what the box shows when it is longer than the label: the first line, or for a call box the call as written (72 characters at most, cut with '…')
+	full?: string;       // set only when `text` was cut: the whole first line, the box's tooltip
 	start: number;       // character offset of the statement in the source
 	end: number;
 	inlets: string[];    // variable names this box reads, in first-seen order, no duplicates

@@ -42,6 +42,21 @@ suite('Opaque - Graph layout', () => {
 		]);
 	});
 
+	test('makes a box with a long text wider than one with the same label', () => {
+		const graph: Graph = {
+			name: 'wide',
+			boxes: [
+				{ id: 1, label: 'f', start: 0, end: 0, inlets: [], outlets: [] },
+				{ id: 2, label: 'f', text: 'f(alpha, beta, gamma, delta, epsilon, zeta)', start: 0, end: 0, inlets: [], outlets: [] },
+			],
+			cords: [],
+		};
+		const layout = layoutGraph(graph);
+		const plain = layout.places.get(1);
+		const long = layout.places.get(2);
+		assert.deepStrictEqual((long?.width ?? 0) > (plain?.width ?? 0), true);
+	});
+
 	test('orders a row so that the cords do not cross', () => {
 		const crossing: Graph = {
 			name: 'crossing',

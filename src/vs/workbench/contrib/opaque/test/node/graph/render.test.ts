@@ -20,6 +20,19 @@ const twoBoxes: Graph = {
 suite('Opaque - Graph render', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
+	test('draws the text of a box and its whole line as the tooltip', () => {
+		const graph: Graph = {
+			name: 'f',
+			boxes: [{ id: 1, label: 'g', text: 'g(a, b…', full: 'g(a, b, c, d)', start: 0, end: 5, inlets: [], outlets: [] }],
+			cords: [],
+		};
+		const svg = renderGraph(graph, layoutGraph(graph));
+		assert.deepStrictEqual({
+			titles: [...svg.matchAll(/<title>([^<]*)<\/title>/g)].map(match => match[1]),
+			labels: [...svg.matchAll(/<text class="label"[^>]*>([^<]*)<\/text>/g)].map(match => match[1]),
+		}, { titles: ['g(a, b, c, d)'], labels: ['g(a, b…'] });
+	});
+
 	test('marks ports and cords with the data the page reads', () => {
 		const svg = renderGraph(twoBoxes, layoutGraph(twoBoxes));
 		const found = [

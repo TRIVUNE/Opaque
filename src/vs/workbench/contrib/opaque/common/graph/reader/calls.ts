@@ -166,6 +166,11 @@ export function statementLabel(statement: TreeSitter.Node, table: LanguageTable)
 	return callee ? callee.text : firstLineText(statement);
 }
 
+/** The call a call box stands for, as written in the code (the statement itself when it holds none). */
+export function statementCall(statement: TreeSitter.Node, table: LanguageTable): TreeSitter.Node {
+	return findCall(statement, table) ?? statement;
+}
+
 export function callCallee(call: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | undefined {
 	const named = call.childForFieldName(table.callee);
 	if (named) {

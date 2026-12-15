@@ -72,8 +72,9 @@ export interface Layout {
 function boxWidth(box: Box): number {
 	const side = (names: string[]) => names.length * (names.length > MAX_LABELLED_PORTS ? TAB_WIDTH : PORT_WIDTH);
 	// The exit words end the label's line, so the box makes room for both.
+	const shown = box.text ?? box.label;
 	const exits = (box.exits ?? (box.exit ? [box.exit] : [])).join(', ');
-	const line = exits ? box.label.length + 1 + exits.length : box.label.length;
+	const line = exits ? shown.length + 1 + exits.length : shown.length;
 	return Math.max(MIN_WIDTH, line * CHAR_WIDTH + 2 * PADDING, side(box.inlets), side(box.outlets));
 }
 

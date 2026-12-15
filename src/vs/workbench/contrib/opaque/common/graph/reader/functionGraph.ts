@@ -7,11 +7,11 @@ import type { Box, Branch, Cord, Graph } from '../graph.js';
 import type { LanguageTable } from '../languages.js';
 import { type PortLine, parsePortLine } from '../ports.js';
 import { type BindingParts, bindingForm } from './bindings.js';
-import { calleePort, callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.js';
+import { calleePort, callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementCall, statementLabel } from './calls.js';
 import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, holdsNoValue, isBranchClause } from './control.js';
 import { markMismatchedCords } from './mismatch.js';
 import { collectLooseParameters, collectParameterNames, findParameterList, functionName, graphName, isValueDefinition, looseParameterNodes } from './names.js';
-import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, labelText, namedChildren, pushUnique } from './tree.js';
+import { boxText, collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, labelText, namedChildren, pushUnique } from './tree.js';
 import { readDeclaredTypes } from './types.js';
 import { collectOutlets, collectPropertyWriteInlets, collectReadInlets } from './writes.js';
 
@@ -206,9 +206,11 @@ export function readStatements(statements: TreeSitter.Node[], table: LanguageTab
 				}
 			}
 			const callee = calleePort(call.node, table);
+			const callLabel = statementLabel(call.node, table);
 			boxes.push({
 				id: boxes.length + 1,
-				label: statementLabel(call.node, table),
+				label: callLabel,
+				...boxText(statementCall(call.node, table), callLabel),
 				start: call.node.startIndex,
 				end: call.node.endIndex,
 				inlets,
@@ -224,6 +226,7 @@ export function readStatements(statements: TreeSitter.Node[], table: LanguageTab
 			boxes.push({
 				id: boxes.length + 1,
 				label: labelText(statement),
+				...boxText(statement, labelText(statement)),
 				start: statement.startIndex,
 				end: statement.endIndex,
 				inlets,
@@ -283,6 +286,7 @@ function readBindingBox(id: number, form: TreeSitter.Node, { bindings, outputs }
 	return {
 		id,
 		label: labelText(form),
+		...boxText(form, labelText(form)),
 		start: form.startIndex,
 		end: form.endIndex,
 		inlets: branch.graph.boxes[0].outlets,
@@ -302,6 +306,7 @@ function readControlBox(id: number, control: TreeSitter.Node, table: LanguageTab
 	const box: Box = {
 		id,
 		label: labelText(control),
+		...boxText(control, labelText(control)),
 		start: control.startIndex,
 		end: control.endIndex,
 		inlets: collectReadInlets(control, table, known, node => loopVariableIds.has(node.id)),
@@ -365,6 +370,7 @@ function readFunctionBox(id: number, fn: TreeSitter.Node, table: LanguageTable, 
 	return {
 		id,
 		label,
+		...boxText(fn, label),
 		start: fn.startIndex,
 		end: fn.endIndex,
 		inlets: captured,

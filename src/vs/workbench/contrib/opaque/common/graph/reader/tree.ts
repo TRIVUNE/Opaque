@@ -64,6 +64,23 @@ export function labelText(node: TreeSitter.Node): string {
 	return line.length > 40 ? `${line.slice(0, 40)}…` : line;
 }
 
+/** The longest text a box shows on its line. */
+const MAX_TEXT = 72;
+
+/**
+ * What a box shows beyond its short label: the first line of `node` (cut at 72 characters with '…') as `text`,
+ * and the whole line as `full` when it was cut (the tooltip). Each is left out when it adds nothing to the label.
+ */
+export function boxText(node: TreeSitter.Node, label: string): { text?: string; full?: string } {
+	const line = node.text.split('\n')[0];
+	const cut = line.length > MAX_TEXT;
+	const text = cut ? `${line.slice(0, MAX_TEXT - 1)}…` : line;
+	return {
+		...(text !== label ? { text } : {}),
+		...(cut ? { full: line } : {}),
+	};
+}
+
 export function collectIdentifiers(node: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
 	const identifiers: TreeSitter.Node[] = [];
 	if (isNameNode(node, table)) {

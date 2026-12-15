@@ -108,6 +108,43 @@ func checkout(cartId int) int {
 		assert.deepStrictEqual(withoutRanges(typescriptGraph), expected);
 	});
 
+	test('a box shows its whole line, a call box shows the call as written', async () => {
+		const typescript = await loadLanguage(wasmDirs, 'typescript');
+		const python = await loadLanguage(wasmDirs, 'python');
+		const longIf = `if (a > 10 && ${'b'.repeat(76)}) {`;
+		const longStatement = `const y = ${'z'.repeat(90)};`;
+		const source = `function main(a: number, b: number) {
+	const total = compute(a, b);
+	if (a > 10 && b < 20 || a === b || b === 99) {
+		log(total);
+	}
+	${longIf}
+		log(a);
+	}
+	${longStatement}
+	return total;
+}`;
+		const graph = readGraph(source, typescript, languages.typescript, 0);
+		const pythonGraph = readGraph('def g(a, b):\n    x = f(a, b)\n    return x\n', python, languages.python, 0);
+
+		assert.ok(graph);
+		assert.ok(pythonGraph);
+		const shown = (index: number) => ({ text: graph.boxes[index].text, full: graph.boxes[index].full });
+		assert.deepStrictEqual({
+			call: { label: graph.boxes[1].label, ...shown(1) },
+			shortControl: shown(2),
+			longControl: shown(3),
+			longStatement: shown(4),
+			python: pythonGraph.boxes[1].text,
+		}, {
+			call: { label: 'compute', text: 'compute(a, b)', full: undefined },
+			shortControl: { text: 'if (a > 10 && b < 20 || a === b || b === 99) {', full: undefined },
+			longControl: { text: `${longIf.slice(0, 71)}…`, full: longIf },
+			longStatement: { text: `${longStatement.slice(0, 71)}…`, full: longStatement },
+			python: 'f(a, b)',
+		});
+	});
+
 	test('carries a reassigned variable through each write', async () => {
 		const source = 'function f(a) { let x = a; x = x + 1; return x; }';
 		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
