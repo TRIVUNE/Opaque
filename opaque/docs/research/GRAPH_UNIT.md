@@ -83,7 +83,7 @@ Note 3 gives five rules. Each is tied to a source, and each is compared here wit
 | Rule (source) | OPX today | Gap |
 | --- | --- | --- |
 | Draw every dependency, hidden ones too (Cognitive Dimensions tutorial; TouchDesigner draws dashed lines for references) | cords for every name read; a type-only import cord is drawn only when lit | small |
-| Order and data as two different lines (Blueprints' execution pins, whose wire colours are unverified; Max hides order in position) | data cords only; each box has an order number; call cords have numbers when lit | **no order line for statements with side effects** |
+| Order and data as two different lines (Blueprints: white execution wires beside data wires coloured by type, from the UE 5.5 source, note 5; Max hides order in position) | data cords only; each box has an order number; call cords have numbers when lit | **no order line for statements with side effects** |
 | Keep a graph near 50 boxes and nest the rest (the Deutsch limit, an aphorism, not a measurement) | control boxes nest; cord stubs exist; grouping boxes is planned (ADR 0001, order step 6) | grouping not built |
 | Keep state off the cords: one box per field or global (Node-RED context; Blueprint Get and Set boxes) | `cart.items.push(x)` passes `cart` through each box as an inlet and an outlet (D9) | **state runs along the cords** |
 | Layout and colour help reading but never change meaning (TouchDesigner, Blueprints) | top-to-bottom layout, cord colours | small |
@@ -98,6 +98,6 @@ These are candidate units, not decisions. Each needs a grill with the user befor
 
 ## Not proved
 
-- Every claim marked unverified in the three notes: LabVIEW, Enso, Sourcetrail, Pure Data's own wording, Blueprints' wire colours, Node-RED link nodes, and the 1987 and 1991 papers themselves.
+- Every claim marked unverified in the three notes: LabVIEW, Enso, Sourcetrail, Pure Data's own wording, Node-RED link nodes, and the 1987 and 1991 papers themselves.
 - The 37 languages without query files, including Batch, CMake, Erlang, Perl, VHDL and WebAssembly text. They stay with tables or guessing.
 - The query test covered 3 languages. A language whose query file is written for navigation may do better; that is checked per language if it is ever used.

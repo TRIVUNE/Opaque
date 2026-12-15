@@ -51,3 +51,13 @@ TouchDesigner. The top level is the root network at `/`, which is a Base COMP (`
 Blueprints. A Blueprint asset holds several graphs. The event graph is the always-live one, with `UK2Node_Event` and `UK2Node_CustomEvent` as its entry nodes. Functions and macros are separate graphs, with `UK2Node_FunctionEntry` and a tunnel pair. The code maps use "ubergraph" only in a test class, `UMVVMFakeTestUbergraph` (`ModelViewViewModelBlueprint/Private/MVVMConversionFunctionGraphSchema.h:59`), so that name for the event graph is only a hint. Top level statements therefore sit in the event graph, started by an event node, and not in a function.
 
 What this means for note 3. In all four, the file's own top level is a graph of live boxes with no function wrapper. It starts from an event or an input, never from "run top to bottom". The nearest match for a text file's top-level statements is the Pd canvas or Max patcher, or a Blueprint event graph. Note 3's row "Module, file = no primary source" can now cite these four.
+
+## Addendum: Blueprints from the Unreal Engine 5.5 source on this computer (2026-12-15)
+
+Read from the launcher install `C:\Program Files\Epic Games\UE_5.5\Engine\Source` (Epic's EULA: read for ideas only, nothing copied into OPX). These settle the Blueprint items above that were still unverified.
+
+- **Execution wires are white, data wires take their type's colour. CONFIRMED.** `Editor/GraphEditor/Private/GraphEditorSettings.cpp` lines 38 to 54 set `ExecutionPinTypeColor` to white, `BooleanPinTypeColor` maroon, `IntPinTypeColor` green-blue, `FloatPinTypeColor` bright green, `StringPinTypeColor` bright pink and `DefaultPinTypeColor` light brown. `Editor/BlueprintGraph/Private/EdGraphSchema_K2.cpp` line 3044 picks the execution colour for exec pins, and lines 3060 to 3137 pick a colour per data type.
+- **Branch and Sequence are nodes. CONFIRMED.** `BlueprintGraph/Classes/K2Node_IfThenElse.h` (Branch) and `K2Node_ExecutionSequence.h` (Sequence) exist.
+- **ForLoop is a macro, not a node class. CONFIRMED.** There is no `K2Node_*Loop*` header; the loops live in `Engine/Content/EditorBlueprintResources/StandardMacros.uasset`, used through `K2Node_MacroInstance.h`.
+- **Variables are read and written by their own boxes. CONFIRMED.** `K2Node_VariableGet.h` and `K2Node_VariableSet.h`.
+- **A function graph has an entry box and a result box; a macro has tunnels. CONFIRMED.** `K2Node_FunctionEntry.h`, `K2Node_FunctionResult.h`, `K2Node_Tunnel.h`.
