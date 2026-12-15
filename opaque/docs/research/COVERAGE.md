@@ -90,7 +90,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | moonbit | Mixer::mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | move | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | nickel | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
-| nix | mix | ok | ok | MISSING (kind) | MISSING (writes) | MISSING (kind, exits) | ok | ok | ok |
+| nix | mix | ok | ok | MISSING (kind) | n/a | n/a | ok | ok | ok |
 | nqc | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | nu | (anonymous) | ok | ok | ok | n/a | ok | ok | ok | ok |
 | objc | mix | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -150,7 +150,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | wgsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | zig | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | zsh | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
-| **ok / MISSING / n/a** | | 128 / 10 / 0 | 131 / 6 / 1 | 115 / 19 / 4 | 80 / 4 / 54 | 94 / 6 / 38 | 84 / 5 / 49 | 130 / 7 / 1 | 123 / 14 / 1 |
+| **ok / MISSING / n/a** | | 128 / 10 / 0 | 131 / 6 / 1 | 115 / 19 / 4 | 80 / 3 / 55 | 94 / 5 / 39 | 84 / 5 / 49 | 130 / 7 / 1 | 123 / 14 / 1 |
 
 ## Known gaps
 
@@ -164,7 +164,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 - haskell-literate: the grammar parses only the line structure (bird_line, prose_line); the Haskell of each line is one unparsed haskell_code token, so a graph needs the code parsed again as Haskell (an injection, not a table rule)
 - haxe: property: the grammar parses this.last = sum; as three siblings of the block (a member_expression, an operator and an identifier), so there is no node for the write and no box can hold the target
 - jq: loop, binding and result: reduce ... as $sum | rest and ... as $y | rest chain through the chained_binding fields of one query node; no node holds a binding and the expression after it, and reduce is no control node (needs over 20 lines)
-- nix: loop: lib.foldl (acc: s: ...) is a call that takes a function value, so no control or function box writes sum; property and exit: Nix has no field to set and no early return (the facts in expected.json are not changed, but they do not apply to Nix)
+- nix: loop: lib.foldl (acc: s: ...) is a call that takes a function value, so no control or function box writes sum
 - picat: lambda: lambda([X], X * Gain) is an ordinary function_call whose function is the atom lambda; the grammar has no node for a function value
 - racket: loop: (define sum (for/fold ...)) is a write whose value is the loop; a box is either that statement (local) or that loop, and one box cannot be both
 - sml: params, loop, lambda and result: reading fun and fn as functions (fmrule, mrule) draws the graph, but then the edits add and delete of EDIT_COVERAGE.md, ok today on the unread graph, turn MISSING, because a valbind node holds no val keyword (needs a binding granularity change in the edit code)
