@@ -49,4 +49,5 @@ export interface Graph {
 	boxes: Box[];
 	cords: Cord[];
 	types?: Record<string, string>;  // set only on a function graph: the written type of each variable declared in it, in normal form (see types.ts)
+	script?: true;       // set only on the graph of a file's top-level statements (ADR 0002): the pane shows it read-only
 }

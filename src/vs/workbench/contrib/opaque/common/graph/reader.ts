@@ -6,6 +6,7 @@ import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { Graph } from './graph.js';
 import type { LanguageTable } from './languages.js';
 import { buildGraph } from './reader/functionGraph.js';
+import { buildScriptGraph } from './reader/scriptGraph.js';
 
 /**
  * Returns the load of `grammar` cached in `loadedLanguages`, else starts `load` and caches it.
@@ -29,7 +30,7 @@ export function loadCachedLanguage(loadedLanguages: Map<string, Promise<TreeSitt
  */
 export function readGraph(parserClass: typeof TreeSitter.Parser, source: string, language: TreeSitter.Language, table: LanguageTable, offset: number): Graph | undefined {
 	// The graph is plain data, so the tree can be deleted once it is built.
-	return withTree(parserClass, source, language, root => buildGraph(root, table, offset));
+	return withTree(parserClass, source, language, root => buildScriptGraph(root, table, offset) ?? buildGraph(root, table, offset));
 }
 
 /**

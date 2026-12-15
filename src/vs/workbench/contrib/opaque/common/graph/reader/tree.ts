@@ -6,7 +6,8 @@ import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import type { FormRole, LanguageTable } from '../languages.js';
 
 export function collectStatements(body: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
-	let statements = table.blocks.includes(body.type) ? namedChildren(body) : [body];
+	// The root of a file has no parent: its children are statements, whatever its type (Python's module).
+	let statements = table.blocks.includes(body.type) || !body.parent ? namedChildren(body) : [body];
 	// A body that holds only its statement list (Kotlin's function_body > statements) is that list.
 	while (statements.length === 1 && (table.bodyWrappers.includes(statements[0].type) || table.blocks.includes(statements[0].type))) {
 		statements = namedChildren(statements[0]);

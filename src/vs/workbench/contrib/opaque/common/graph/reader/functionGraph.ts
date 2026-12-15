@@ -122,7 +122,7 @@ function buildFunctionGraph(fn: TreeSitter.Node, table: LanguageTable, captured:
 }
 
 /** Reads a statement list into boxes 1..n, adding their outlets to `known`. `inBranch` gives exits to statements. */
-function readStatements(statements: TreeSitter.Node[], table: LanguageTable, known: Set<string>, inBranch: boolean): Box[] {
+export function readStatements(statements: TreeSitter.Node[], table: LanguageTable, known: Set<string>, inBranch: boolean): Box[] {
 	const boxes: Box[] = [];
 	const queue = statements.slice();
 	for (let statement = queue.shift(); statement; statement = queue.shift()) {
@@ -328,7 +328,7 @@ function readBranch(branch: BranchNode, table: LanguageTable, known: Set<string>
 	return { name: branch.name, graph: { name: branch.name, boxes, cords: collectCords(boxes) } };
 }
 
-function collectFunctions(root: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
+export function collectFunctions(root: TreeSitter.Node, table: LanguageTable): TreeSitter.Node[] {
 	const functions: TreeSitter.Node[] = [];
 	const visit = (node: TreeSitter.Node): void => {
 		if (isFunction(node, table)) {
@@ -407,7 +407,7 @@ function commentBefore(node: TreeSitter.Node, statementRow: number): TreeSitter.
 	return undefined;
 }
 
-function collectCords(boxes: Box[]): Cord[] {
+export function collectCords(boxes: Box[]): Cord[] {
 	const cords: Cord[] = [];
 	for (const box of boxes.slice(1)) {
 		for (const name of box.inlets) {

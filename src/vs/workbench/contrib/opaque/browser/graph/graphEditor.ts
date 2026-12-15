@@ -536,9 +536,9 @@ export class GraphEditor extends EditorPane {
 		return true;
 	}
 
-	/** Whether the graph is read-only: a Markdown plan, or a repository or file graph. Every action that would change the text does nothing. */
+	/** Whether the graph is read-only: a Markdown plan, a repository or file graph, or a script graph. Every action that would change the text does nothing. */
 	private _isReadOnlyGraph(): boolean {
-		return (this.input instanceof GraphEditorInput && this.input.level !== 'function') || this._textModel?.textEditorModel.getLanguageId() === 'markdown';
+		return (this.input instanceof GraphEditorInput && this.input.level !== 'function') || this._textModel?.textEditorModel.getLanguageId() === 'markdown' || this._state?.top.script === true;
 	}
 
 	/** The model version the shown graph is read from; 0 for a workspace graph, which has no text model. */

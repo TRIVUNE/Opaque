@@ -148,7 +148,7 @@ func checkout(cartId int) int {
 	});
 
 	test('returns undefined when the file has no function', async () => {
-		const graph = readGraph('const answer = 42;', await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		const graph = readGraph("import fs from 'fs';", await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 
 		assert.strictEqual(graph, undefined);
 	});
@@ -1411,6 +1411,80 @@ func f(items []int) int {
 			{ inlets: ['sum'], outlets: ['y'] },
 			{ inlets: ['y'], outlets: [] },
 		]);
+	});
+
+	test('a Python file without a function reads its top-level statements as a script graph', async () => {
+		const source = 'import os\nx = 1\nprint(x)\n';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'python'), languages.python, 0);
+		assert.ok(graph);
+
+		assert.deepStrictEqual({ ...withoutRanges(graph), script: graph.script }, {
+			name: '(top level)',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: [] },
+				{ id: 1, label: 'import os', inlets: [], outlets: [] },
+				{ id: 2, label: 'x = 1', inlets: [], outlets: ['x'] },
+				{ id: 3, label: 'print', inlets: ['x'], outlets: [] },
+			],
+			cords: [{ from: 2, to: 3, name: 'x' }],
+			script: true,
+		});
+	});
+
+	test('the cursor outside a function reads the script graph, inside it the function graph', async () => {
+		const source = 'const a = 1;\nconsole.log(a);\nfunction f(b: number) { return b; }\n';
+		const language = await loadLanguage(wasmDirs, 'typescript');
+		const outside = readGraph(source, language, languages.typescript, 0);
+		const inside = readGraph(source, language, languages.typescript, source.indexOf('return'));
+		assert.ok(outside);
+		assert.ok(inside);
+
+		assert.deepStrictEqual([{ ...withoutRanges(outside), script: outside.script }, { ...withoutRanges(inside), script: inside.script }], [{
+			name: '(top level)',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: [] },
+				{ id: 1, label: 'const a = 1;', inlets: [], outlets: ['a'] },
+				{ id: 2, label: 'console.log', inlets: ['a'], outlets: [] },
+			],
+			cords: [{ from: 1, to: 2, name: 'a' }],
+			script: true,
+		}, {
+			name: 'f',
+			boxes: [
+				{ id: 0, label: 'in', inlets: [], outlets: ['b'] },
+				{ id: 1, label: 'return b;', inlets: ['b'], outlets: [] },
+			],
+			cords: [{ from: 0, to: 1, name: 'b' }],
+			script: undefined,
+		}]);
+	});
+
+	test('a shell script without a function reads as a script graph', async () => {
+		const graph = readGraph('x=1\necho $x\n', await loadLanguage(wasmDirs, 'bash'), languages.shellscript, 0);
+		assert.ok(graph);
+
+		assert.deepStrictEqual({ script: graph.script, boxes: graph.boxes.map(box => ({ label: box.label, inlets: box.inlets, outlets: box.outlets })) }, {
+			script: true,
+			boxes: [
+				{ label: 'in', inlets: [], outlets: [] },
+				{ label: 'x=1', inlets: [], outlets: ['x'] },
+				{ label: 'echo', inlets: ['x'], outlets: [] },
+			],
+		});
+	});
+
+	test('a callback and a function value stay in the script graph as function boxes, a class with methods does not', async () => {
+		const source = 'app.get("/", (req, res) => res.send(1));\nconst f = (x: number) => x;\nclass A { m() { return 1; } }\nlog(1);\n';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		assert.deepStrictEqual({ script: graph?.script, labels: graph?.boxes.map(box => box.label) }, { script: true, labels: ['in', '(req, res) => res.send(1)', 'app.get', '(x: number) => x', 'const f = (x: number) => x;', 'log'] });
+	});
+
+	test('a file with only functions and the cursor before the first one still reads the first function', async () => {
+		const source = '\nfunction checkout(cartId: string) {\n\treturn render(cartId);\n}\n';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+		assert.ok(graph);
+
+		assert.deepStrictEqual({ name: graph.name, script: graph.script }, { name: 'checkout', script: undefined });
 	});
 
 	test('loads a grammar after a failed load of it', async () => {
