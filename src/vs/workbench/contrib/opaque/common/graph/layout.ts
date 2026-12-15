@@ -7,7 +7,7 @@ import type { Box, Cord, Graph } from './graph.js';
 /** Smallest box width in pixels, so short labels still get a box that is easy to hit. */
 const MIN_WIDTH = 40;
 /** Width of one label character in pixels. */
-const CHAR_WIDTH = 7;
+export const CHAR_WIDTH = 7;
 /** Padding inside a box on each side of the label. */
 const PADDING = 12;
 /** Height of a box's line of text, and of every plain box, in pixels: ports are named on hover, so they need no band. */
@@ -39,6 +39,8 @@ const STUB_FAN_OUT = 5;
 const BRANCH_CAPTION = 14;
 /** How many levels of control boxes are drawn inside their parents; deeper ones are plain boxes. */
 const MAX_NESTING = 2;
+/** The most boxes a picture shows before control boxes are drawn closed: a rule of thumb for what a person can still read. */
+const MAX_SHOWN_BOXES = 50;
 
 /** Where a branch of a group box sits: dx, dy is where its drawing starts, relative to the box's top-left corner. */
 export interface BranchPlace {
@@ -71,12 +73,12 @@ export interface Layout {
 }
 
 /** The width a box needs for its label and for its ports to stay apart. */
-function boxWidth(box: Box): number {
+function boxWidth(box: Box, markerCharacters = 0): number {
 	const side = (names: string[]) => names.length * (names.length > MAX_LABELLED_PORTS ? TAB_WIDTH : PORT_WIDTH);
 	// The exit words end the label's line, so the box makes room for both.
 	const shown = box.text ?? box.label;
 	const exits = (box.exits ?? (box.exit ? [box.exit] : [])).join(', ');
-	const line = exits ? shown.length + 1 + exits.length : shown.length;
+	const line = (exits ? shown.length + 1 + exits.length : shown.length) + markerCharacters;
 	return Math.max(MIN_WIDTH, line * CHAR_WIDTH + 2 * PADDING, side(box.inlets), side(box.outlets));
 }
 
@@ -146,14 +148,66 @@ function withoutParameters(graph: Graph): Graph {
 	return { ...graph, boxes: graph.boxes.filter(box => box.id !== 0), cords: graph.cords.filter(cord => cord.from !== 0 && cord.to !== 0) };
 }
 
-/** Sizes a box. A control box with branches, on a level that is not too deep, grows to hold its branches side by side. */
-function sizeBox(box: Box, level: number): BoxSize {
-	const width = boxWidth(box);
-	if (box.kind !== 'control' || !box.branches?.length || level > MAX_NESTING) {
-		return { width, height: BOX_HEIGHT };
+/** Whether the box is drawn with its branches inside it, unless it is closed. */
+function opensAt(box: Box, level: number): boolean {
+	return box.kind === 'control' && !!box.branches?.length && level <= MAX_NESTING;
+}
+
+/** The boxes drawn inside an open control box, in code order. */
+function branchBoxes(box: Box): Box[] {
+	return (box.branches ?? []).flatMap(branch => withoutParameters(branch.graph).boxes.sort((a, b) => a.id - b.id));
+}
+
+/**
+ * The control boxes to draw closed, so that the picture shows `MAX_SHOWN_BOXES` boxes or fewer.
+ * Inner ones close first: often one loop holds nearly the whole function, and closing it would leave nothing to read.
+ */
+function closeControlBoxes(graph: Graph): Set<Box> {
+	const counts = new Map<Box, number>();
+	const shownBy = (box: Box, level: number): number => {
+		if (!opensAt(box, level)) {
+			return 1;
+		}
+		const count = branchBoxes(box).reduce((sum, inner) => sum + shownBy(inner, level + 1), 1);
+		counts.set(box, count);
+		return count;
+	};
+	const boxes = [...graph.boxes].sort((a, b) => a.id - b.id);
+	let shown = boxes.reduce((sum, box) => sum + shownBy(box, 1), 0);
+	const closed = new Set<Box>();
+	if (shown <= MAX_SHOWN_BOXES) {
+		return closed;
 	}
 
-	const inner = box.branches.map(branch => ({ name: branch.name, layout: layoutGraph(withoutParameters(branch.graph), level + 1) }));
+	const countOf = (box: Box): number => counts.get(box) ?? 1;
+	const closeLargest = (open: Box[], sizeOf: (box: Box) => number): void => {
+		// The sort is stable, so of two boxes that hold as many the first in code order closes.
+		for (const box of open.sort((a, b) => sizeOf(b) - sizeOf(a))) {
+			if (shown <= MAX_SHOWN_BOXES) {
+				return;
+			}
+			closed.add(box);
+			shown -= sizeOf(box) - 1;
+		}
+	};
+	// Only a box the pane can open again in full closes: opening shows the first branch, so one branch, reached through first branches.
+	const canClose = (box: Box): boolean => counts.has(box) && box.branches?.length === 1;
+	const firstBranchBoxes = (box: Box): Box[] => branchBoxes({ ...box, branches: box.branches?.slice(0, 1) });
+	const top = boxes.filter(box => counts.has(box));
+	closeLargest(top.flatMap(box => firstBranchBoxes(box).filter(canClose)), countOf);
+	closeLargest(top.filter(canClose), box => branchBoxes(box).reduce((sum, inner) => sum + (closed.has(inner) ? 1 : countOf(inner)), 1));
+	return closed;
+}
+
+/** Sizes a box. A control box with branches that is not closed and not too deep grows to hold its branches side by side. */
+function sizeBox(box: Box, level: number, closed: ReadonlySet<Box>): BoxSize {
+	if (!box.branches?.length || !opensAt(box, level) || closed.has(box)) {
+		// A box that hides its branches makes room for the marker that says it can be opened.
+		return { width: boxWidth(box, box.branches?.length ? 2 : 0), height: BOX_HEIGHT };
+	}
+
+	const width = boxWidth(box);
+	const inner = box.branches.map(branch => ({ name: branch.name, layout: layoutGraph(withoutParameters(branch.graph), level + 1, MAX_ROW_WIDTH, closed) }));
 	const total = inner.reduce((sum, branch) => sum + branch.layout.width + PADDING, PADDING);
 	const groupWidth = Math.max(width, total);
 	const tallest = Math.max(...inner.map(branch => branch.layout.height));
@@ -389,8 +443,9 @@ function addLanes(lines: Box[][], lineLayers: number[], longCords: LongCord[], w
  * Places every box of the graph top to bottom by data flow, and inside a row in the order that crosses fewest cords.
  * `level` is how deep the graph sits: 1 for a function, 2 for a branch of its control boxes, and so on.
  * A row wider than `maxRowWidth` continues in a new row below it. File and folder boxes with no cord at all come last, by label.
+ * `closed` holds the control boxes drawn without their branches; only the graph on level 1 decides them, for all levels below it.
  */
-export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH): Layout {
+export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH, closed: ReadonlySet<Box> = level === 1 ? closeControlBoxes(graph) : new Set()): Layout {
 	const boxes = [...graph.boxes].sort((a, b) => a.id - b.id);
 
 	const hasCords = (box: Box): boolean => graph.cords.some(cord => cord.from === box.id || cord.to === box.id);
@@ -412,7 +467,7 @@ export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH
 	}
 	untangleRows(rows, graph.cords);
 
-	const sizes = new Map<number, BoxSize>(boxes.map(box => [box.id, sizeBox(box, level)]));
+	const sizes = new Map<number, BoxSize>(boxes.map(box => [box.id, sizeBox(box, level, closed)]));
 	const sizeOf = (box: Box): BoxSize => sizes.get(box.id) ?? { width: boxWidth(box), height: BOX_HEIGHT };
 
 	// A long layer continues in a new row; the boxes without cords follow in their own rows.

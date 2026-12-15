@@ -979,7 +979,7 @@ export class GraphEditor extends EditorPane {
 		this._suppressClick = false;
 		const target = event.target instanceof Element ? event.target : null;
 		const outlet = target?.closest('circle[data-side]') ?? null;
-		const boxElement = target?.closest('g.box') ?? null;
+		const boxElement = target?.closest('g.box[data-id]') ?? null;
 		const svg = this._graph?.querySelector('svg');
 		if (!svg || event.button !== 0) {
 			return;
@@ -1226,7 +1226,7 @@ export class GraphEditor extends EditorPane {
 		if (!target || !this._graph?.contains(target)) {
 			return;
 		}
-		const box = target.closest('g.box');
+		const box = target.closest('g.box[data-id]');
 		if (!box) {
 			if (draft.name !== '') {
 				void this.addCodeBox(this._svgPoint(draft.svg, event), { box: draft.from, value: draft.name, inlet: draft.inlet });
@@ -1367,7 +1367,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const cord = target.closest('[data-from]');
-		const box = target.closest('g.box');
+		const box = target.closest('g.box[data-id]');
 		if (cord) {
 			this._selection = {
 				kind: 'cord',
@@ -1413,7 +1413,7 @@ export class GraphEditor extends EditorPane {
 			this._contextMenuService.showContextMenu({ getAnchor: () => anchor, getActions: () => this._cordActions(from, to, name) });
 			return;
 		}
-		const box = target.closest('g.box');
+		const box = target.closest('g.box[data-id]');
 		if (box) {
 			const id = Number(box.getAttribute('data-id'));
 			this._selection = { kind: 'box', id };
@@ -1551,7 +1551,13 @@ export class GraphEditor extends EditorPane {
 		if (!(target instanceof Element) || target.closest('circle[data-side], path.cord, .new-box, .title, .zoom-controls')) {
 			return;
 		}
-		const box = target.closest('g.box');
+		// A box drawn closed opens, as its marker promises, also when it is drawn inside another box.
+		const closed = target.closest('g.box[data-opens]');
+		if (closed) {
+			this._openBranches((closed.getAttribute('data-opens') ?? '').split(' ').map(Number));
+			return;
+		}
+		const box = target.closest('g.box[data-id]');
 		if (box && this._isReadOnlyGraph()) {
 			void this._open(Number(box.getAttribute('data-id')), false); // nothing to edit: open the box instead
 			return;
@@ -2105,6 +2111,20 @@ export class GraphEditor extends EditorPane {
 		applyTextEdits(model, [{ start: lineStart - breakLength, end: lineStart + insertedLine.length, text: '' }]);
 	}
 
+	/** Shows the inside of the box that `ids` leads to: a box of the shown graph, then a box in its first branch, and so on. */
+	private _openBranches(ids: readonly number[]): void {
+		const state = this._state;
+		if (!state) {
+			return;
+		}
+		const place = this._placeOfBox(ids[0]);
+		state.path = [...state.path, ...ids];
+		this._selection = undefined; // the ids of the other graph mean other boxes
+		this._draw();
+		this._fit(FIT_ZOOM);
+		this._animateDrawing('opx-graph-open', place);
+	}
+
 	/**
 	 * Opens the box. A box with branches opens in place. Otherwise by level: a repository file box shows that file's graph;
 	 * a file graph's function box shows the function, its import box the imported file; a function graph's call shows its callee's graph, anything else its code.
@@ -2118,12 +2138,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		if (!reveal && box.branches?.length) {
-			const place = this._placeOfBox(box.id);
-			state.path = [...state.path, box.id];
-			this._selection = undefined; // the ids of the other graph mean other boxes
-			this._draw();
-			this._fit(FIT_ZOOM);
-			this._animateDrawing('opx-graph-open', place);
+			this._openBranches([box.id]);
 			return;
 		}
 		if (input.level === 'repository') {

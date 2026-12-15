@@ -4,7 +4,7 @@
 
 import assert from 'assert';
 import type { Graph } from '../../../common/graph/graph.js';
-import { LANE_WIDTH, layoutGraph, MAX_ROW_WIDTH } from '../../../common/graph/layout.js';
+import { LANE_WIDTH, layoutGraph, MAX_ROW_WIDTH, type Layout } from '../../../common/graph/layout.js';
 import { renderGraph } from '../../../common/graph/render.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 
@@ -185,6 +185,54 @@ suite('Opaque - Graph layout', () => {
 		assert.deepStrictEqual([first?.branches?.length, second?.branches?.length, third?.branches, third?.height], [1, 1, undefined, 22]);
 	});
 
+	// A graph of its parameters box and the given boxes, numbered from 1; a number is a control box that holds that many plain boxes.
+	const holding = (contents: (number | Graph)[]): Graph => {
+		const plain = (id: number) => ({ id, label: 'g', start: 0, end: 0, inlets: [], outlets: [] });
+		const inside = (content: number | Graph): Graph => typeof content === 'number'
+			? { name: 'then', boxes: Array.from({ length: content + 1 }, (_, id) => plain(id)), cords: [] }
+			: content;
+		return {
+			name: 'f',
+			boxes: [plain(0), ...contents.map((content, index) => ({ ...plain(index + 1), kind: 'control' as const, branches: [{ name: 'then', graph: inside(content) }] }))],
+			cords: [],
+		};
+	};
+	const openIds = (layout: Layout): number[] => [...layout.places].filter(([, place]) => place.branches).map(([id]) => id).sort((a, b) => a - b);
+
+	test('closes the first of the control boxes that hold the most when the graph shows more than 50 boxes', () => {
+		assert.deepStrictEqual(openIds(layoutGraph(holding([20, 20, 20]))), [2, 3]);
+	});
+
+	test('closes the biggest inner control box before the loop that holds it', () => {
+		const layout = layoutGraph(holding([holding([20, 25, 15])]));
+		const loop = layout.places.get(1)?.branches?.[0].layout;
+		assert.deepStrictEqual({ top: openIds(layout), inner: loop && openIds(loop) }, { top: [1], inner: [1, 3] });
+	});
+
+	test('closes nothing in a graph of 50 boxes or fewer', () => {
+		const open = (shown: number): number[] => {
+			const graph = holding([5]);
+			graph.boxes.push(...Array.from({ length: shown - 7 }, (_, index) => ({ id: index + 2, label: 'g', start: 0, end: 0, inlets: [], outlets: [] })));
+			return openIds(layoutGraph(graph));
+		};
+		assert.deepStrictEqual({ forty: open(40), fifty: open(50), fiftyOne: open(51) }, { forty: [1], fifty: [1], fiftyOne: [] });
+	});
+
+	test('opens the control boxes of an inner graph that is shown on its own, though they are closed in the whole graph', () => {
+		const graph = holding([holding([10, 10]), holding([10, 10]), holding([10, 10])]);
+		const inside = graph.boxes[1].branches?.[0].graph;
+		const inPlace = layoutGraph(graph).places.get(1)?.branches?.[0].layout;
+		assert.deepStrictEqual({ inPlace: inPlace && openIds(inPlace), onItsOwn: inside && openIds(layoutGraph(inside)) }, { inPlace: [], onItsOwn: [1, 2] });
+	});
+
+	test('makes a closed box 2 characters wider than the same box with no branches', () => {
+		const label = 'for each of the items';
+		const graph = holding([20, 20, 20]);
+		const closed: Graph = { ...graph, boxes: graph.boxes.map(box => ({ ...box, label })) };
+		const bare: Graph = { ...closed, boxes: closed.boxes.map(({ branches, ...box }) => box) };
+		assert.deepStrictEqual((layoutGraph(closed).places.get(1)?.width ?? 0) - (layoutGraph(bare).places.get(1)?.width ?? 0), 14);
+	});
+
 	test('puts a box below the boxes it imports, whatever the order of the ids', () => {
 		const fileBox = (id: number, label: string) => ({ id, label, file: label, start: 0, end: 0, inlets: [], outlets: [] });
 		const repository: Graph = {
@@ -348,5 +396,13 @@ suite('Opaque - Graph layout', () => {
 		const svg = renderGraph(untrusted, layoutGraph(untrusted));
 		assert.ok(svg.includes('a&lt;b &amp;&amp; &quot;c&quot;'));
 		assert.ok(!svg.includes('<b'));
+	});
+
+	test('never closes a box with two branches, because opening it would show only the first', () => {
+		const plain = (count: number): Graph => ({ name: 'b', cords: [], boxes: Array.from({ length: count }, (_value, index) => ({ id: index + 1, label: 'x', start: 0, end: 0, inlets: [], outlets: [] })) });
+		const control = (id: number, branches: Graph[]): Graph['boxes'][number] => ({ id, label: 'c', start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: branches.map(graph => ({ name: 'b', graph })) });
+		const graph: Graph = { name: 'f', cords: [], boxes: [control(1, [plain(40), plain(30)]), control(2, [plain(20)])] };
+		const layout = layoutGraph(graph);
+		assert.deepStrictEqual([!!layout.places.get(1)?.branches, !!layout.places.get(2)?.branches], [true, false]);
 	});
 });

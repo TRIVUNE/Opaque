@@ -4,7 +4,7 @@
 
 import assert from 'assert';
 import type { Graph } from '../../../common/graph/graph.js';
-import { layoutGraph } from '../../../common/graph/layout.js';
+import { layoutGraph, MAX_ROW_WIDTH } from '../../../common/graph/layout.js';
 import { renderGraph, renderTree } from '../../../common/graph/render.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 
@@ -60,6 +60,15 @@ suite('Opaque - Graph render', () => {
 		assert.strictEqual(renderGraph(importBox, layoutGraph(importBox)).includes('class="outlet unnamed"'), false);
 	});
 
+	test('gives a closed box inside a first branch the way to open it, and promises nothing in a later branch', () => {
+		const loop = (id: number): Graph['boxes'][number] => ({ id, label: 'for x', start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: [{ name: 'body', graph: { name: 'body', boxes: [], cords: [] } }] });
+		const first = loop(2);
+		const later = loop(3);
+		const graph: Graph = { name: 'f', cords: [], boxes: [{ id: 1, label: 'if x', start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: [{ name: 'then', graph: { name: 'then', boxes: [first], cords: [] } }, { name: 'else', graph: { name: 'else', boxes: [later], cords: [] } }] }] };
+		const svg = renderGraph(graph, layoutGraph(graph, 1, MAX_ROW_WIDTH, new Set([first, later])));
+		assert.deepStrictEqual({ markers: svg.match(/class="opens"/g)?.length, ways: [...svg.matchAll(/data-opens="([^"]*)"/g)].map(match => match[1]) }, { markers: 1, ways: ['1 2'] });
+	});
+
 	test('draws the branches of a control box inside it, with nothing in them for the pane to find', () => {
 		const branch = (name: string, label: string): Graph => ({
 			name,
@@ -87,6 +96,22 @@ suite('Opaque - Graph render', () => {
 			innerBoxes: inside.match(/<g class="box inner"/g)?.length,
 			innerData: inside.match(/data-/g)?.length,
 		}, { groups: 2, names: ['then', 'else'], labels: [true, true], innerBoxes: 2, innerData: undefined });
+	});
+
+	test('marks a box that hides its branches as one that opens, and no other box', () => {
+		const leaf: Graph = { name: 'then', boxes: [], cords: [] };
+		const branches = [{ name: 'then', graph: leaf }];
+		const full: Graph = { name: 'then', boxes: Array.from({ length: 61 }, (_, id) => ({ id, label: 'g', start: 0, end: 0, inlets: [], outlets: [] })), cords: [] };
+		const marked = (box: Partial<Graph['boxes'][number]>, level: number) => {
+			const graph: Graph = { name: 'f', boxes: [{ id: 1, label: 'if x', start: 0, end: 5, inlets: [], outlets: [], ...box }], cords: [] };
+			return renderGraph(graph, layoutGraph(graph, level)).includes('<text class="opens"');
+		};
+		assert.deepStrictEqual({
+			closed: marked({ kind: 'control', branches: [{ name: 'then', graph: full }] }, 1),
+			tooDeep: marked({ kind: 'control', branches }, 3),
+			noBranches: marked({ kind: 'control' }, 3),
+			open: marked({ kind: 'control', branches }, 1),
+		}, { closed: true, tooDeep: true, noBranches: false, open: false });
 	});
 
 	test('draws a cord that runs up as dashed and a counted cord with its count', () => {

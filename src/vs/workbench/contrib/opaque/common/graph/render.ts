@@ -4,7 +4,7 @@
 
 import { truncate } from '../../../../../base/common/strings.js';
 import type { Cord, Graph } from './graph.js';
-import { inletPoint, MAX_LABELLED_PORTS, outletPoint, type Layout } from './layout.js';
+import { CHAR_WIDTH, inletPoint, MAX_LABELLED_PORTS, outletPoint, type Layout } from './layout.js';
 import { curveEntersBox, routeCords, type Curve, type Point } from './route.js';
 
 /** Smallest vertical distance between a cord's end and its control point. */
@@ -255,7 +255,7 @@ function stubNodes(stubs: Stub[], layout: Layout, data: (attributes: Record<stri
  * The cords and boxes of one graph. `inner` is true for a graph drawn inside a group box: its boxes get the class `inner`
  * and nothing carries a `data-*` attribute, so the pane cannot find or select them.
  */
-function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boolean, style: CordStyle): SvgNode[] {
+function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boolean, style: CordStyle, path: readonly number[] | null = []): SvgNode[] {
 	const children: SvgNode[] = [];
 	const data = (attributes: Record<string, string>): Record<string, string> => inner ? {} : attributes;
 
@@ -326,6 +326,13 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 			const point = outletPoint(place, 0, 1);
 			parts.push({ tag: 'circle', attributes: { class: 'outlet unnamed', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': '', 'data-side': 'out' }) } });
 		}
+		// The ids from the shown graph down to a box that hides its branches. The pane walks into first branches only, so a box in a later one has none.
+		const opens = box.branches?.length && !place.branches && path ? [...path, box.id] : undefined;
+		if (opens) {
+			// The box says that it can be opened; the exit words keep the end of the line.
+			const exitsWidth = exits.length > 0 ? (exits.join(', ').length + 1) * CHAR_WIDTH : 0;
+			parts.push({ tag: 'text', attributes: { class: 'opens', x: String(right - TEXT_INSET - exitsWidth), y: String(place.y + LABEL_BASELINE), 'text-anchor': 'end' }, text: '\u25B8' });
+		}
 		if (exits.length > 0) {
 			parts.push({ tag: 'text', attributes: { class: 'exit', x: String(right - TEXT_INSET), y: String(place.y + LABEL_BASELINE), 'text-anchor': 'end' }, text: exits.join(', ') });
 		}
@@ -340,12 +347,12 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 				attributes: { class: 'group', transform: `translate(${place.x + branch.dx} ${place.y + branch.dy})` },
 				children: [
 					{ tag: 'text', attributes: { class: 'branch-name', x: '0', y: String(-BRANCH_NAME_BASELINE) }, text: branch.name },
-					...renderContents(branchGraph, branch.layout, true, route, style),
+					...renderContents(branchGraph, branch.layout, true, route, style, index === 0 && path ? [...path, box.id] : null),
 				],
 			});
 		}
 		const boxClasses = [inner ? 'box inner' : 'box', ...(box.done ? ['done'] : [])];
-		children.push({ tag: 'g', attributes: { class: boxClasses.join(' '), ...data({ 'data-id': String(box.id) }) }, children: parts });
+		children.push({ tag: 'g', attributes: { class: boxClasses.join(' '), ...data({ 'data-id': String(box.id) }), ...(opens && { 'data-opens': opens.join(' ') }) }, children: parts });
 	}
 
 	return children;

@@ -374,6 +374,11 @@
 	pointer-events: none;
 }
 
+/* Except a box drawn closed: a double-click on it opens it. A press still acts on the group box, which holds the id. */
+.opaque-graph-editor .group g.box[data-opens] {
+	pointer-events: auto;
+}
+
 .opaque-graph-editor .branch-name {
 	fill: color-mix(in srgb, var(--vscode-editor-foreground) 62%, transparent);
 	font-size: 10px;
@@ -381,6 +386,11 @@
 
 .opaque-graph-editor .exit {
 	fill: var(--vscode-charts-orange);
+	font-size: 10px;
+}
+
+.opaque-graph-editor .opens {
+	fill: var(--vscode-descriptionForeground);
 	font-size: 10px;
 }
 
