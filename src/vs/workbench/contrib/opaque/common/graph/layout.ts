@@ -30,6 +30,8 @@ export const LANE_WIDTH = 44;
 export const MAX_ROW_WIDTH = 1400;
 /** A cord whose sender and receiver are more than this many rows apart is drawn as stubs. */
 const STUB_ROW_GAP = 3;
+/** A cord whose two rows are more than this many pixels apart is drawn as stubs, even when few rows lie between them. */
+const STUB_DISTANCE = 450;
 /** An outlet that feeds this many boxes or more draws its cords as stubs. */
 const STUB_FAN_OUT = 5;
 
@@ -285,7 +287,7 @@ function findLongCords(cords: Cord[], rowOf: ReadonlyMap<number, number>): LongC
  * A folder box has one outlet per box it feeds, so for the cords that have a folder box at one end a box that feeds or is fed by too many boxes is busy as a whole.
  * A type-only cord is hidden already, so it is neither a stub nor a user.
  */
-function stubCords(cords: Cord[], rowOf: ReadonlyMap<number, number>, folderIds: ReadonlySet<number>): Set<Cord> {
+function stubCords(cords: Cord[], rowOf: ReadonlyMap<number, number>, layerHeights: readonly number[], folderIds: ReadonlySet<number>): Set<Cord> {
 	const shown = cords.filter(cord => !cord.typeOnly);
 	const outletKey = (cord: Cord): string => `${cord.from}>${cord.name}`;
 	const folderCord = (cord: Cord): boolean => folderIds.has(cord.from) || folderIds.has(cord.to);
@@ -303,7 +305,17 @@ function stubCords(cords: Cord[], rowOf: ReadonlyMap<number, number>, folderIds:
 		}
 	}
 	const isBusy = (box: number): boolean => ((feeds.get(box)?.size ?? 0) >= STUB_FAN_OUT || (fedBy.get(box)?.size ?? 0) >= STUB_FAN_OUT);
-	const isLong = (cord: Cord): boolean => Math.abs((rowOf.get(cord.to) ?? 0) - (rowOf.get(cord.from) ?? 0)) > STUB_ROW_GAP;
+	// The distance from the top of layer 0 to the top of each layer: a lower bound, because a layer that wraps into more rows is taller.
+	const tops = [0];
+	for (const height of layerHeights) {
+		tops.push(tops[tops.length - 1] + height + LAYER_GAP);
+	}
+	const topOf = (layer: number): number => tops[Math.min(layer, tops.length - 1)];
+	const isLong = (cord: Cord): boolean => {
+		const from = rowOf.get(cord.from) ?? 0;
+		const to = rowOf.get(cord.to) ?? 0;
+		return Math.abs(to - from) > STUB_ROW_GAP || Math.abs(topOf(to) - topOf(from)) > STUB_DISTANCE;
+	};
 	return new Set(shown.filter(cord => isLong(cord) || (users.get(outletKey(cord))?.size ?? 0) >= STUB_FAN_OUT || (folderCord(cord) && (isBusy(cord.from) || isBusy(cord.to)))));
 }
 
@@ -412,8 +424,16 @@ export function layoutGraph(graph: Graph, level = 1, maxRowWidth = MAX_ROW_WIDTH
 			layerOf.set(box.id, (layers.get(box.id) ?? 0) - firstLayer);
 		}
 	}
+	// The height of the tallest box in each layer, so a cord over a tall box is known to be long.
+	const layerHeights: number[] = Array.from({ length: rows.length }, () => 0);
+	for (const box of boxes) {
+		const layer = layerOf.get(box.id);
+		if (layer !== undefined) {
+			layerHeights[layer] = Math.max(layerHeights[layer], sizeOf(box).height);
+		}
+	}
 	// A type-only cord is hidden until lit and a stub cord shows only its ends, so neither takes a lane.
-	const stubs = stubCords(graph.cords, layerOf, new Set(graph.boxes.filter(box => box.kind === 'folder').map(box => box.id)));
+	const stubs = stubCords(graph.cords, layerOf, layerHeights, new Set(graph.boxes.filter(box => box.kind === 'folder').map(box => box.id)));
 	const passingLayers = findLongCords(graph.cords.filter(cord => !cord.typeOnly && !stubs.has(cord)), layerOf);
 	const roomForLanes = (layer: number): number => passingLayers.filter(cord => passesRow(cord, layer)).length * (LANE_WIDTH + BOX_GAP);
 	const layerLines = rows.map((row, layer) => wrapRow(row, widthOf, maxRowWidth - roomForLanes(layer)));

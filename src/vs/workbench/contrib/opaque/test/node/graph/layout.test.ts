@@ -227,6 +227,35 @@ suite('Opaque - Graph layout', () => {
 		}, { stubs: ['1>5'], lanes: ['1>4'] });
 	});
 
+	test('makes a cord over a tall box a stub cord even when it skips only one row', () => {
+		// Box 1 feeds the last box over the control boxes between them; a tall box also makes its own cord to the next row long. Its branches hold a chain of boxes, so it is tall or short as asked.
+		const stubbed = (chainLength: number, rowsApart: number) => {
+			const inner = (name: string): Graph => ({
+				name,
+				boxes: Array.from({ length: chainLength }, (_, id) => ({ id, label: 'g', start: 0, end: 0, inlets: [], outlets: [] })),
+				cords: Array.from({ length: chainLength - 1 }, (_, id) => ({ from: id, to: id + 1, name: 'x' })),
+			});
+			const middle = Array.from({ length: rowsApart - 1 }, (_, index) => index + 2);
+			const last = rowsApart + 1;
+			const graph: Graph = {
+				name: 'tall',
+				boxes: [
+					{ id: 1, label: 'a', file: 'a', start: 0, end: 0, inlets: [], outlets: [] },
+					...middle.map(id => ({ id, label: 'if', start: 0, end: 0, inlets: [], outlets: [], kind: 'control' as const, branches: [{ name: 'then', graph: inner('then') }] })),
+					{ id: last, label: 'z', file: 'z', start: 0, end: 0, inlets: [], outlets: [] },
+				],
+				cords: [...middle.map((id, index) => ({ from: index === 0 ? 1 : id - 1, to: id, name: 'p' })), { from: last - 1, to: last, name: 'q' }, { from: 1, to: last, name: 'long' }],
+			};
+			return [...layoutGraph(graph).stubs].map(cord => `${cord.from}>${cord.to}`);
+		};
+		assert.deepStrictEqual({
+			tall: stubbed(6, 2),
+			short: stubbed(1, 2),
+			fourShort: stubbed(1, 4),
+			threeShort: stubbed(1, 3),
+		}, { tall: ['2>3', '1>3'], short: [], fourShort: ['1>5'], threeShort: [] });
+	});
+
 	test('makes the cords of an outlet that feeds 5 or more boxes stub cords, with no lane', () => {
 		// Box 1 sends one cord of each name to the boxes listed; box 2 also feeds box 3, so box 3 sits two rows down.
 		const stubbed = (users: [name: string, to: number, typeOnly?: true][]) => {
