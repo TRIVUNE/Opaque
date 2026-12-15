@@ -17,7 +17,7 @@ import type * as TreeSitter from '@vscode/tree-sitter-wasm';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from '../../../../../../base/common/path.js';
-import type { Graph } from '../../../common/graph/graph.js';
+import type { Box, Graph } from '../../../common/graph/graph.js';
 import type { LanguageTable } from '../../../common/graph/languages.js';
 import { collectFunctions } from '../../../common/graph/reader/functionGraph.js';
 import { grammarFor, loadLanguage, readGraph, tableFor, withTree } from './graphLoader.js';
@@ -104,7 +104,7 @@ function readEntries(): Entry[] {
 }
 
 /** Every file under `folder`, in a stable order, without version-control or build folders. */
-function listFiles(folder: string): string[] {
+function listFiles(folder: string, skipped: Set<string> = skippedFolders): string[] {
 	const files: string[] = [];
 	const visit = (current: string): void => {
 		let children: fs.Dirent[];
@@ -116,7 +116,7 @@ function listFiles(folder: string): string[] {
 		for (const child of children.toSorted((first, second) => first.name.localeCompare(second.name))) {
 			const full = path.join(current, child.name);
 			if (child.isDirectory()) {
-				if (!skippedFolders.has(child.name)) {
+				if (!skipped.has(child.name)) {
 					visit(full);
 				}
 			} else if (child.isFile()) {
@@ -551,9 +551,402 @@ async function run(): Promise<string> {
 	return renderReport(rows, repositoryRows, noCode, folder);
 }
 
-const report = await run();
+// ---- The --projects mode: real projects on this computer (unit V2) ----
+
+const projectsReportPath = path.join(process.cwd(), 'opaque/docs/research/REAL_PROJECTS.md');
+const resourcesFolder = 'C:/Users/Rog/Programming/_resources';
+const maxProjectFiles = 60;
+const maxFunctionsPerFile = 8;
+const minProjectBytes = 1024;
+const maxProjectBytes = 40 * 1024;
+const minBodyLines = 5;
+const hugeBoxes = 60;
+const bigBoxes = 50;
+const maxMissedListed = 5;
+const maxHardListed = 5;
+const projectSkippedFolders = new Set(['node_modules', 'third_party', 'ThirdParty', '.git', 'Intermediate', 'Binaries', 'test', 'tests', 'Test', 'Tests', 'vendor', 'generated', 'Generated', 'target', 'build', 'out']);
+
+/** One language of the real-projects mode: the folders it reads, the extensions it takes, and the grammar repository of its tags.scm. */
+interface Project {
+	grammar: string;
+	roots: string[];
+	extensions: string[];
+}
+
+const projects: Project[] = [
+	{ grammar: 'c', roots: [`${resourcesFolder}/sources/pure-data/src`, `${resourcesFolder}/sources/ffmpeg`, `${resourcesFolder}/sources/libsamplerate`], extensions: ['.c', '.h'] },
+	{ grammar: 'cpp', roots: [`${resourcesFolder}/plugdata-source/Source`, `${resourcesFolder}/sources/juce`, `${resourcesFolder}/sources/essentia`, 'C:/Program Files/Epic Games/UE_5.5/Engine/Source/Runtime/Core'], extensions: ['.cpp', '.cc', '.cxx', '.hpp', '.h'] },
+	{ grammar: 'c-sharp', roots: [`${resourcesFolder}/unity-source/UnityCsReference`], extensions: ['.cs'] },
+	{ grammar: 'python', roots: [`${resourcesFolder}/sources/librosa`, `${resourcesFolder}/sources/essentia`], extensions: ['.py'] },
+	{ grammar: 'java', roots: [`${resourcesFolder}/sources`], extensions: ['.java'] },
+	{ grammar: 'rust', roots: [`${resourcesFolder}/sources`], extensions: ['.rs'] },
+	{ grammar: 'javascript', roots: [`${resourcesFolder}/sources/yjs`, `${resourcesFolder}/sources/automerge`], extensions: ['.js', '.mjs', '.cjs'] },
+	{ grammar: 'typescript', roots: [`${resourcesFolder}/sources/yjs`, `${resourcesFolder}/sources/automerge`, path.join(process.cwd(), 'src/vs/base')], extensions: ['.ts'] },
+	{ grammar: 'lua', roots: [`${resourcesFolder}/sources`], extensions: ['.lua'] },
+	{ grammar: 'perl', roots: [`${resourcesFolder}/sources`], extensions: ['.pl', '.pm'] },
+	{ grammar: 'ocaml', roots: [`${resourcesFolder}/sources`], extensions: ['.ml'] },
+	{ grammar: 'ruby', roots: [`${resourcesFolder}/sources`], extensions: ['.rb'] },
+];
+
+/** A function of a real project that looks hard to read in its graph. */
+interface HardFunction {
+	label: string;
+	line: number;
+	name: string;
+	boxes: number;
+	flags: string[];
+}
+
+/** What was measured for one language of the real-projects mode. */
+interface ProjectRow {
+	name: string;
+	folders: string[];
+	files: number;
+	functions: number;
+	hasTags: boolean;
+	queryError?: string;
+	queryTotal: number;
+	queryFound: number;
+	missed: Disagreement[];
+	firstBoxes: number[];
+	allBoxes: number[];
+	cutLabels: number;
+	overBig: number;
+	parameterGraphs: number;
+	parameterMatches: number;
+	hard: HardFunction[];
+	exceptions: number;
+	exceptionExamples: string[];
+	slowest: number;
+}
+
+function emptyProjectRow(name: string): ProjectRow {
+	return {
+		name, folders: [], files: 0, functions: 0, hasTags: false, queryTotal: 0, queryFound: 0, missed: [], firstBoxes: [], allBoxes: [],
+		cutLabels: 0, overBig: 0, parameterGraphs: 0, parameterMatches: 0, hard: [], exceptions: 0, exceptionExamples: [], slowest: 0,
+	};
+}
+
+/** Every graph of a function counts its inner graphs (the branches of loops and conditions) too. */
+function allBoxesOf(graph: Graph): Box[] {
+	return graph.boxes.flatMap(box => [box, ...(box.branches ?? []).flatMap(branch => allBoxesOf(branch.graph))]);
+}
+
+function percentile(values: number[], share: number): number {
+	if (values.length === 0) {
+		return 0;
+	}
+	const sorted = values.toSorted((first, second) => first - second);
+	return sorted[Math.max(0, Math.ceil(share * sorted.length) - 1)];
+}
+
+function percent(part: number, whole: number): string {
+	return whole === 0 ? 'n/a' : `${Math.round(100 * part / whole)} %`;
+}
+
+/** The files of a project's folders with the project's extensions, in the size range, not minified, spread over all folders. */
+function projectFiles(project: Project, cache: Map<string, string[]>): { files: string[]; folders: string[] } {
+	const folders = project.roots.filter(root => fs.existsSync(root));
+	const wanted: string[] = [];
+	for (const root of folders) {
+		let listed = cache.get(root);
+		if (!listed) {
+			listed = listFiles(root, projectSkippedFolders);
+			cache.set(root, listed);
+		}
+		const matching = listed.filter(file => project.extensions.some(extension => file.endsWith(extension)) && !/\.d\.ts$|\.min\./.test(file) && sizeInRange(file));
+		wanted.push(...spread(matching, Math.ceil(maxProjectFiles / folders.length)));
+	}
+	return { files: spread(wanted, maxProjectFiles), folders };
+}
+
+function sizeInRange(file: string): boolean {
+	try {
+		const size = fs.statSync(file).size;
+		return size >= minProjectBytes && size <= maxProjectBytes;
+	} catch {
+		return false;
+	}
+}
+
+/** A file whose longest line is over 1000 characters is minified or generated. */
+function looksMinified(text: string): boolean {
+	return text.split('\n').some(line => line.length > 1000);
+}
+
+/** The parameter list of a function: its `parameters` field, or the one of its declarator chain (C and C++). */
+function findParameterList(fn: TreeSitter.Node): TreeSitter.Node | undefined {
+	let current: TreeSitter.Node | null = fn;
+	for (let depth = 0; current && depth < 6; depth++) {
+		const parameters = current.childForFieldName('parameters');
+		if (parameters) {
+			return parameters;
+		}
+		current = current.childForFieldName('declarator');
+	}
+	return undefined;
+}
+
+/** The name a parameter declares: through its name, pattern, declarator or left field, else its first plain identifier. */
+function parameterName(node: TreeSitter.Node, depth = 0): string | undefined {
+	if (node.type === 'identifier' || node.type === 'variable_name') {
+		return node.text;
+	}
+	if (depth > 5) {
+		return undefined;
+	}
+	for (const field of ['name', 'pattern', 'declarator', 'left']) {
+		const inner = node.childForFieldName(field);
+		if (inner) {
+			return parameterName(inner, depth + 1);
+		}
+	}
+	for (const child of node.namedChildren) {
+		const found = child && !child.type.includes('type') ? parameterName(child, depth + 1) : undefined;
+		if (found) {
+			return found;
+		}
+	}
+	return undefined;
+}
+
+/** The parameter names written in the text of a function; undefined when no parameter list is found. */
+function writtenParameters(fn: TreeSitter.Node): string[] | undefined {
+	const list = findParameterList(fn);
+	if (!list) {
+		return undefined;
+	}
+	const names: string[] = [];
+	for (const child of list.namedChildren) {
+		const name = child && !child.type.includes('comment') ? parameterName(child) : undefined;
+		if (name) {
+			names.push(name);
+		}
+	}
+	return names;
+}
+
+function recordProjectException(row: ProjectRow, label: string, error: unknown): void {
+	row.exceptions++;
+	if (row.exceptionExamples.length < maxExamples) {
+		row.exceptionExamples.push(`${label}: ${error instanceof Error ? error.message : String(error)}`.slice(0, 160));
+	}
+}
+
+function measureProjectFile(row: ProjectRow, label: string, source: string, language: TreeSitter.Language, table: LanguageTable, queries: TreeSitter.Query[]): void {
+	const done = withTree(source, language, root => {
+		const functions = collectFunctions(root, table).toSorted((first, second) => first.startIndex - second.startIndex);
+		row.functions += functions.length;
+		const lines = source.split('\n');
+		const spans = functions.map(fn => ({ start: fn.startPosition.row, end: fn.endPosition.row }));
+		const seenSpans = new Set<string>();
+		for (const found of queryFunctions(queries, root)) {
+			const key = `${found.start}:${found.end}`;
+			if (seenSpans.has(key)) {
+				continue;
+			}
+			seenSpans.add(key);
+			row.queryTotal++;
+			if (spans.some(candidate => sameFunction(candidate, found))) {
+				row.queryFound++;
+			} else {
+				row.missed.push({ label, line: found.start + 1, name: lines[found.start]?.trim().slice(0, 60) ?? '' });
+			}
+		}
+		functions.slice(0, maxFunctionsPerFile).forEach((fn, index) => measureProjectFunction(row, label, source, language, table, fn, index === 0));
+		return true;
+	});
+	if (!done) {
+		recordProjectException(row, label, 'the parser returned no tree');
+	}
+}
+
+function measureProjectFunction(row: ProjectRow, label: string, source: string, language: TreeSitter.Language, table: LanguageTable, fn: TreeSitter.Node, isFirst: boolean): void {
+	const started = performance.now();
+	const graph = readGraph(source, language, table, fn.startIndex);
+	row.slowest = Math.max(row.slowest, performance.now() - started);
+	if (!graph) {
+		return;
+	}
+	const everyBox = allBoxesOf(graph);
+	if (isFirst) {
+		row.firstBoxes.push(everyBox.length);
+	}
+	if (fn.endPosition.row - fn.startPosition.row + 1 < minBodyLines) {
+		return;
+	}
+	row.allBoxes.push(everyBox.length);
+	const flags: string[] = [];
+	// What a box shows is `text` when it has one (up to 72 characters); `label` is the short key and stays cut at 40.
+	const cut = everyBox.filter(box => (box.text ?? box.label).endsWith('…')).length;
+	if (cut > 0) {
+		row.cutLabels++;
+		flags.push(`${cut} cut labels`);
+	}
+	if (everyBox.length > bigBoxes) {
+		row.overBig++;
+	}
+	if (everyBox.length > hugeBoxes) {
+		flags.push(`${everyBox.length} boxes`);
+	}
+	const written = writtenParameters(fn);
+	const box0 = graph.boxes[0];
+	if (written && written.length > 0 && box0) {
+		row.parameterGraphs++;
+		if (written.every(name => box0.outlets.includes(name))) {
+			row.parameterMatches++;
+		}
+		if (box0.outlets.length === 0) {
+			flags.push('box 0 has no outlets but the function has parameters');
+		}
+	}
+	if (flags.length > 0) {
+		row.hard.push({ label, line: fn.startPosition.row + 1, name: graph.name, boxes: everyBox.length, flags });
+	}
+}
+
+async function measureProject(project: Project, grammarFolder: string, queryClass: QueryClass, cache: Map<string, string[]>): Promise<ProjectRow> {
+	const entry = readEntries().find(candidate => candidate.name === project.grammar);
+	const row = emptyProjectRow(project.grammar);
+	if (!entry) {
+		return row;
+	}
+	const { files, folders } = projectFiles(project, cache);
+	row.folders = folders;
+	if (files.length < 10) {
+		return row;
+	}
+	const languageId = entry.languageIds[0] ?? project.grammar;
+	const language = await loadLanguage(wasmDirs, grammarFor(languageId, path.basename(files[0])));
+	const tags = readQueryFiles(path.join(grammarFolder, project.grammar), entry);
+	const queries: TreeSitter.Query[] = [];
+	const tagsIndex = tags.names.indexOf('tags.scm');
+	if (tagsIndex >= 0) {
+		try {
+			queries.push(new queryClass(language, tags.sources[tagsIndex]));
+			row.hasTags = true;
+		} catch (error) {
+			row.queryError = error instanceof Error ? error.message.slice(0, 80) : String(error);
+		}
+	}
+	try {
+		for (const file of files) {
+			const label = path.relative(resourcesFolder, file).replace(/\\/g, '/');
+			try {
+				const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+				if (looksMinified(text)) {
+					continue;
+				}
+				row.files++;
+				measureProjectFile(row, label, text, language, tableFor(languageId, language, path.basename(file)), queries);
+			} catch (error) {
+				recordProjectException(row, label, error);
+			}
+		}
+	} finally {
+		queries.forEach(query => query.delete());
+	}
+	return row;
+}
+
+function recallText(row: ProjectRow): string {
+	if (!row.hasTags) {
+		return 'no tags.scm';
+	}
+	return `${row.queryFound}/${row.queryTotal} (${percent(row.queryFound, row.queryTotal)})`;
+}
+
+function renderProjects(rows: ProjectRow[], grammarFolder: string): string {
+	const measured = rows.filter(row => row.files > 0);
+	const skipped = rows.filter(row => row.files === 0);
+	const lines = [
+		'# The graph reader on real projects, per language',
+		'',
+		`Generated by \`src/vs/workbench/contrib/opaque/test/node/graph/realCode.ts --projects\` on ${new Date().toISOString().slice(0, 10)}. Unit V2, the second report of unit V (the first is \`REAL_CODE.md\`: small snippets from each grammar's own corpus, where the median graph has 2 boxes). This report reads real projects that are on this computer. It is a measuring tool: it changes no reader, drawing or table code, and the test suite does not run it. The code is read as data and never run or built.`,
+		'',
+		`For each language it takes at most ${maxProjectFiles} files, spread evenly over the folders below, with a size from 1 KB to 40 KB, skipping the folders ${[...projectSkippedFolders].map(name => `\`${name}\``).join(', ')}, \`.d.ts\` files, minified files (a line over 1000 characters) and generated names. On each file it reads the first function (as the first report does) and every function up to ${maxFunctionsPerFile} per file. "Functions" counts every function the reader finds in the files. A graph is "measured" when its function has a body of at least ${minBodyLines} lines. Boxes count the boxes inside loops and conditions too.`,
+		'',
+		'To run it from the repository root, after `pnpm run build-fast --client-only`, with the downloaded grammar repositories (for `queries/tags.scm`) in `<folder>/<grammar>/`:',
+		'',
+		'```',
+		`node --liftoff-only out/vs/workbench/contrib/opaque/test/node/graph/realCode.js ${grammarFolder.replace(/\\/g, '/')} --projects --write`,
+		'```',
+		'',
+		'Columns: "reader recall" is, of the functions the `@definition.function` and `@definition.method` captures of the grammar\'s `tags.scm` find, the share the reader also finds (same start line or same end line); "graphs" is the graphs of functions with a body of at least 5 lines; "first-function boxes" is the median box count of the first function of each file (any length); "boxes" is the median and the 90th percentile of the graphs; "cut label" is the share of graphs with a box whose shown text ends in `…`; "over 50" is the share of graphs with more than 50 boxes; "parameters match" is the share of functions with parameters where every parameter name written in the text is an outlet of box 0.',
+		'',
+		'| language | files | functions | reader recall | graphs | first-function boxes (median) | boxes median / p90 | cut label | over 50 boxes | parameters match |',
+		'| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+		...measured.map(row => `| ${row.name} | ${row.files} | ${row.functions} | ${recallText(row)} | ${row.allBoxes.length} | ${median(row.firstBoxes)} | ${median(row.allBoxes)} / ${percentile(row.allBoxes, 0.9)} | ${percent(row.cutLabels, row.allBoxes.length)} | ${percent(row.overBig, row.allBoxes.length)} | ${percent(row.parameterMatches, row.parameterGraphs)} |`),
+		'',
+		'Folders each language used:',
+		'',
+		...rows.map(row => `- ${row.name}: ${row.folders.length === 0 ? 'no folder found' : row.folders.map(folder => `\`${folder.replace(/\\/g, '/')}\``).join(', ')}${row.files === 0 ? ' (not measured: fewer than 10 usable files)' : ''}`),
+		'',
+		skipped.length > 0 ? `Not measured: ${skipped.map(row => row.name).join(', ')} (fewer than 10 usable files in the folders listed).` : 'Every listed language was measured.',
+		`Exceptions while reading: ${measured.reduce((sum, row) => sum + row.exceptions, 0)}. The slowest single read: ${Math.round(Math.max(0, ...measured.map(row => row.slowest)))} ms.`,
+		'',
+		...measured.filter(row => row.exceptions > 0).map(row => `- ${row.name} (${row.exceptions}): ${row.exceptionExamples.map(example => `\`${cell(example)}\``).join('; ')}`),
+		'',
+		'## Functions the reader missed',
+		'',
+		`Functions the \`tags.scm\` query found and the reader did not; up to ${maxMissedListed} per language, from different files where possible.`,
+		'',
+	];
+	for (const row of measured) {
+		if (!row.hasTags) {
+			lines.push(`### ${row.name}`, '', row.queryError ? `The query did not load (${cell(row.queryError)}).` : 'No `tags.scm` in the grammar repository: no comparison.', '');
+			continue;
+		}
+		lines.push(`### ${row.name} (${row.queryTotal - row.queryFound} of ${row.queryTotal})`, '');
+		const listed = distinctMissed(row.missed);
+		lines.push(...(listed.length === 0 ? ['None.'] : listed.map(item => `- \`${cell(item.label)}:${item.line}\`: \`${cell(item.name)}\``)), '');
+	}
+	lines.push('## Where the graphs are hard to read', '', `The top ${maxHardListed} per language: functions with at least one flag (a shown text cut with \`…\`, over ${hugeBoxes} boxes, box 0 without outlets although the function has parameters), ordered by the number of flags and then by boxes.`, '');
+	for (const row of measured.filter(candidate => candidate.hard.length > 0)) {
+		const worst = row.hard.toSorted((first, second) => second.flags.length - first.flags.length || second.boxes - first.boxes).slice(0, maxHardListed);
+		lines.push(`### ${row.name} (${row.hard.length} flagged of ${row.allBoxes.length})`, '', ...worst.map(item => `- \`${cell(item.label)}:${item.line}\`, \`${cell(item.name)}\`: ${item.boxes} boxes; ${item.flags.join('; ')}`), '');
+	}
+	lines.push(
+		'## Limits',
+		'',
+		'- A `tags.scm` file is a tree-sitter query that the grammar authors wrote so that code browsers can list the definitions of a file (`@definition.function`, `@definition.method`). It is a rough ground truth only: it is written for a name list, so it can skip things a reader may want (lambdas, nested functions, macros) and capture things the reader may leave out (declarations without a body, methods of a class body the reader treats as one box). Two functions count as the same when they start or end on the same line, so a different choice of node range can hide a match or invent a miss. The captures of one function are counted once (same start and end line). The TypeScript `tags.scm` captures only signatures (interface and abstract methods, `declare function`), not function bodies, so its recall says little. C and Perl have no `tags.scm` in their grammar repository, so they have no recall.',
+		'- The files are a sample (at most 60 per language, 1 KB to 40 KB, spread evenly), not a whole project. Large files (over 40 KB) are the ones most likely to have giant functions, so the box counts here are lower than on the biggest real functions.',
+		'- Parameter names are found by one generic rule over tree-sitter field names (`name`, `pattern`, `declarator`, `left`, else the first plain identifier). Languages whose parameter list has no `parameters` field (OCaml, Perl and others) are left out of the match rate.',
+		'- A cut label is a label that ends in `…`; the first audit (`graph-unit/7-readability-audit.md`) counted any label containing `…`, which also counted cut port labels, so its numbers are higher.',
+		'- C# is read from the Unity C# reference, which holds only C# code; C and C++ include headers, whose functions are often short inline ones.',
+		'',
+	);
+	return lines.join('\n');
+}
+
+/** The missed functions with a distinct file, up to the limit. */
+function distinctMissed(items: Disagreement[]): Disagreement[] {
+	const seen = new Set<string>();
+	const result: Disagreement[] = [];
+	for (const item of items) {
+		if (!seen.has(item.label) && result.length < maxMissedListed) {
+			seen.add(item.label);
+			result.push(item);
+		}
+	}
+	return result;
+}
+
+async function runProjects(): Promise<string> {
+	const grammarFolder = process.argv.slice(2).filter(argument => !argument.startsWith('--'))[0] ?? defaultFolder;
+	const { default: TreeSitterRuntime } = await import('@vscode/tree-sitter-wasm');
+	const cache = new Map<string, string[]>();
+	const rows: ProjectRow[] = [];
+	for (const project of projects) {
+		rows.push(await measureProject(project, grammarFolder, TreeSitterRuntime.Query, cache));
+	}
+	return renderProjects(rows, grammarFolder);
+}
+
+const projectsMode = process.argv.includes('--projects');
+const report = projectsMode ? await runProjects() : await run();
 if (process.argv.includes('--write')) {
-	fs.writeFileSync(reportPath, report);
+	fs.writeFileSync(projectsMode ? projectsReportPath : reportPath, report);
 } else {
 	process.stdout.write(report);
 }
