@@ -178,23 +178,67 @@ func checkout(cartId int) int {
 		assert.strictEqual(await types('typescript', 'typescript', 'function f(a) { return a; }'), undefined);
 	});
 
-	test('marks a cord whose type differs from the parameter it is passed to', async () => {
-		const marked = async (grammar: string, table: keyof typeof languages, source: string) => {
-			const graph = readGraph(source, await loadLanguage(wasmDirs, grammar), languages[table], source.indexOf('main'));
-			return graph?.cords.filter(cord => cord.expected !== undefined).map(cord => [cord.to, cord.toPort ?? cord.name, cord.expected]);
-		};
+	/** The marked cords of `main`, at any depth, as `variable > expected type`. */
+	async function markedCords(id: string, source: string): Promise<string[]> {
+		const language = await loadLanguage(wasmDirs, grammarFor(id));
+		const marked = (graph: Graph): string[] => [
+			...graph.cords.filter(cord => cord.expected !== undefined).map(cord => `${cord.name} > ${cord.expected}`),
+			...graph.boxes.flatMap(box => box.branches ?? []).flatMap(branch => marked(branch.graph)),
+		];
+		return marked(readGraph(source, language, tableFor(id, language), source.indexOf('main'))!);
+	}
 
-		const typescript = 'function f(n: string, m: number) { return n; }\nfunction main(a: number, s: string) { f(a, a); f(s, a); }';
-		const python = 'def f(n: str, m: int):\n    return n\n\ndef main(a: int, s: str):\n    f(a, a)\n    f(s, a)\n';
-		const rust = 'fn f(n: &str, m: i32) {}\nfn main(a: i32, s: &str) { f(a, a); f(s, a); }';
-		assert.deepStrictEqual([
-			await marked('typescript', 'typescript', typescript),
-			await marked('python', 'python', python),
-			await marked('rust', 'rust', rust),
-		], [[[1, 'a', 'string']], [[1, 'a', 'str']], [[1, 'a', '&str']]]);
-		// A callee that is not in the file, and an untyped callee, mark nothing.
-		assert.deepStrictEqual(await marked('typescript', 'typescript', 'function main(a: number) { g(a); }'), []);
-		assert.deepStrictEqual(await marked('typescript', 'typescript', 'function f(n) { return n; }\nfunction main(a: number) { f(a); }'), []);
+	test('marks a cord that carries a text into a number parameter, or a number into a text one', async () => {
+		assert.deepStrictEqual({
+			typescript: await markedCords('typescript', 'function f(n: string, m: number) {}\nfunction main(a: number, s: string) { f(a, a); f(s, s); }'),
+			branch: await markedCords('typescript', 'function f(n: string) {}\nfunction main(a: number) { if (a) { f(a); } }'),
+			method: await markedCords('typescript', 'class A { f(n: string) {} main(a: number) { this.f(a); } }'),
+			python: await markedCords('python', 'class A:\n    def f(self, n: str): pass\n    def main(self, a: int):\n        self.f(a)\n'),
+			rust: await markedCords('rust', 'fn f(n: &str, m: i32) {}\nfn main(a: i32) { f(a, a); }'),
+			go: await markedCords('go', 'package m\nfunc f(a, b string, c int) {}\nfunc main(x int, y string) { f(y, x, x) }'),
+			java: await markedCords('java', 'class A { void f(String n) {} void main(int a) { f(a); } }'),
+			csharp: await markedCords('csharp', 'class A { void f(string n) {} void main(int a) { f(a); } }'),
+		}, {
+			typescript: ['a > string', 's > number'], branch: ['a > string'], method: ['a > string'], python: ['a > str'],
+			rust: ['a > &str'], go: ['x > string'], java: ['a > String'], csharp: ['a > string'],
+		});
+	});
+
+	test('never marks a cord whose types differ in code that can be right', async () => {
+		const right: [id: string, source: string][] = [
+			['typescript', 'type N = number;\nfunction f(a: N) {}\nfunction main(x: number) { f(x); }'],
+			['typescript', 'function f<T>(a: T, b: string | undefined, c: any) {}\nfunction main(x: string) { f(x, x, x); }'],
+			['typescript', 'function f(...a: string[]) {}\nfunction main(x: string) { f(x); }'],
+			['typescript', 'function f({ a, b }: P, c: string, n: number) {}\nfunction main(p: P, c: string, n: number) { f(p, c, n); }'],
+			['typescript', 'function f(a: string, n: number) {}\nfunction main(r: [string], n: number) { f(...r, n); }'],
+			['typescript', 'class A { f(a: string) {} main(x: number) { f(x); } }'],
+			['typescript', 'class A { f(a: string) {} main(x: number, o: B) { o.f(x); } }'],
+			['typescript', 'function f(a: string) {}\nfunction main(f: (n: number) => void, x: number) { f(x); }'],
+			['python', 'def f(n: int): pass\ndef main(a: str):\n    a = int(a)\n    f(a)\n'],
+			['python', 'def f(*names: str, n: int = 0): pass\ndef main(a: str, b: str):\n    f(a, b)\n'],
+			['rust', 'fn f(n: usize) {}\nfn main(x: String) { let x = x.len(); f(x); }'],
+			['cpp', 'void f(const std::string& a, double b) {}\nvoid main(std::string x, int y) { f(x, y); }'],
+			['cpp', 'void f(int a) {}\nvoid f(std::string a) {}\nvoid main(std::string x) { f(x); }'],
+			['java', 'class A { void f(long a, Object b) {} void main(int x, String y, B o) { f(x, y); o.f(y, x); } }'],
+			['php', '<?php function f(string $a) {} function main(int $x) { f($x); }'],
+		];
+		const marked = [];
+		for (const [id, source] of right) {
+			marked.push(...(await markedCords(id, source)).map(cord => `${id}: ${cord} in ${source}`));
+		}
+		assert.deepStrictEqual(marked, []);
+	});
+
+	test('gives no type to a variable declared twice with different types, or with a word that infers it', async () => {
+		const types = async (id: string, source: string) => {
+			const language = await loadLanguage(wasmDirs, grammarFor(id));
+			return readGraph(source, language, tableFor(id, language), source.indexOf('main'))?.types;
+		};
+		assert.deepStrictEqual({
+			rust: await types('rust', 'fn main(a: i32) { let x: String = s(); let x: usize = x.len(); }'),
+			csharp: await types('csharp', 'class A { void main(int a) { var b = a; } }'),
+			cpp: await types('cpp', 'void main(int a) { auto b = a; const auto& c = a; }'),
+		}, { rust: { a: 'i32' }, csharp: { a: 'int' }, cpp: { a: 'int' } });
 	});
 
 	test('reads Go parameters with several names', async () => {

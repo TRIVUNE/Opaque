@@ -9,6 +9,9 @@ import { collectIdentifiers, isFunction, isTypeLike, namedChildren } from './tre
 // A node type that is a written type or type annotation, for a grammar that names no `type` field.
 const TYPE_NODE = /(^|_)(type|annotation)$/;
 
+// Words that stand where a type does and leave it to the compiler (C#'s var, C++'s auto).
+const INFERRED = /^(var|let|val|auto|const|final)\b[&*]*$/;
+
 /**
  * A written type in one normal form, the same in every language: no leading `:` or `->`, no quotes, no space beside a
  * symbol, one space between words. `: number | undefined` and `number|undefined` are both `number|undefined`.
@@ -25,14 +28,20 @@ export function normalType(text: string): string {
 /**
  * The written type of each variable that a function declares (a parameter, or a local with a type), by name. A type
  * stands beside the names it types: after them (`x: number`, `x, y int`) or before them (`int *a`, `int a`).
- * Nested functions are left out. The first declaration of a name wins.
+ * Nested functions are left out. A name declared again with another type has none.
  */
 export function readDeclaredTypes(fn: TreeSitter.Node, table: LanguageTable): Record<string, string> {
 	const types: Record<string, string> = {};
+	const ambiguous = new Set<string>();
 	const declare = (identifier: TreeSitter.Node, type: string) => {
-		if (identifier.text !== 'this' && identifier.text !== 'self' && !Object.hasOwn(types, identifier.text)) {
-			types[identifier.text] = type;
+		const name = identifier.text;
+		if (name === 'this' || name === 'self' || INFERRED.test(type)) {
+			return;
 		}
+		if (Object.hasOwn(types, name) && types[name] !== type) {
+			ambiguous.add(name);
+		}
+		types[name] = type;
 	};
 	const visit = (node: TreeSitter.Node) => {
 		const children = namedChildren(node);
@@ -68,5 +77,6 @@ export function readDeclaredTypes(fn: TreeSitter.Node, table: LanguageTable): Re
 		}
 	};
 	visit(fn);
+	ambiguous.forEach(name => delete types[name]);
 	return types;
 }

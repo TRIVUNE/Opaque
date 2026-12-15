@@ -7,8 +7,9 @@ import type { Box, Branch, Cord, Graph } from '../graph.js';
 import type { LanguageTable } from '../languages.js';
 import { type PortLine, parsePortLine } from '../ports.js';
 import { type BindingParts, bindingForm } from './bindings.js';
-import { calleePort, callArguments, callCallee, callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.js';
+import { calleePort, callReceiverRoot, collectCallInlets, collectCalls, collectExpressionInlets, collectFunctionNodes, containingCall, isStatementValue, orderComponents, statementLabel } from './calls.js';
 import { type BranchNode, clauseStatements, clauseVariables, collectBranchInlets, collectBranchNodes, collectExits, collectLoopVariables, controlNode, exitKind, holdsNoValue, isBranchClause } from './control.js';
+import { markMismatchedCords } from './mismatch.js';
 import { collectLooseParameters, collectParameterNames, findParameterList, functionName, graphName, isValueDefinition, looseParameterNodes } from './names.js';
 import { collectIdentifiers, collectStatements, firstLineText, formFunction, functionBody, headerlessStatements, isFunction, isKeywordLeaf, labelText, namedChildren, pushUnique } from './tree.js';
 import { readDeclaredTypes } from './types.js';
@@ -26,49 +27,8 @@ export function buildGraph(root: TreeSitter.Node, table: LanguageTable, offset: 
 	}
 	const types = readDeclaredTypes(fn, table);
 	const graph: Graph = { ...buildFunctionGraph(fn, table, []), name: graphName(fn, table), ...(Object.keys(types).length > 0 && { types }) };
-	if (graph.types) {
-		const byName = new Map<string, TreeSitter.Node>();
-		// The first function of a name wins, as in readDeclaredTypes.
-		for (const candidate of functions) {
-			const name = functionName(candidate, table);
-			if (!byName.has(name)) {
-				byName.set(name, candidate);
-			}
-		}
-		markMismatchedCords(graph, graph.types, root, byName, new Map(), table);
-	}
+	markMismatchedCords(graph, root, functions, table);
 	return graph;
-}
-
-type ParameterTypes = { parameters: string[]; types: Record<string, string> };
-
-/** Sets `expected` on each cord that carries a variable into a call of a function of this file whose parameter is written with another type. */
-function markMismatchedCords(graph: Graph, types: Record<string, string>, root: TreeSitter.Node, byName: Map<string, TreeSitter.Node>, read: Map<TreeSitter.Node, ParameterTypes>, table: LanguageTable): void {
-	for (const box of graph.boxes) {
-		// A call box spans exactly its call.
-		const node = box.kind ? undefined : root.descendantForIndex(box.start, box.end);
-		const call = node && table.calls.includes(node.type) && node.startIndex === box.start && node.endIndex === box.end ? node : undefined;
-		const callee = call && callCallee(call, table);
-		const calleeFunction = callee && table.identifiers.includes(callee.type) ? byName.get(callee.text) : undefined;
-		if (call && calleeFunction) {
-			if (!read.has(calleeFunction)) {
-				read.set(calleeFunction, { parameters: readSignature(calleeFunction, table).inputs, types: readDeclaredTypes(calleeFunction, table) });
-			}
-			const { parameters, types: calleeTypes } = read.get(calleeFunction)!;
-			callArguments(call, table).forEach((argument, index) => {
-				const name = argument.text;
-				const parameter = parameters[index];
-				const want = parameter !== undefined && Object.hasOwn(calleeTypes, parameter) ? calleeTypes[parameter] : undefined;
-				if (table.identifiers.includes(argument.type) && Object.hasOwn(types, name) && want !== undefined && types[name] !== want) {
-					graph.cords.filter(cord => cord.to === box.id && (cord.toPort ?? cord.name) === name).forEach(cord => { cord.expected = want; });
-				}
-			});
-		}
-		// A nested function has its own variables.
-		if (box.kind !== 'function') {
-			box.branches?.forEach(branch => markMismatchedCords(branch.graph, types, root, byName, read, table));
-		}
-	}
 }
 
 /** The statements of a function: its body's, else the children after its header. */
