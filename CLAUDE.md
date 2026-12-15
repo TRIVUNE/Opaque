@@ -63,11 +63,13 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 
 Single-context: `opaque/GLOSSARY.md` and `opaque/docs/adr/`. See `opaque/docs/agents/domain.md`.
 
-## Pstack is the default (user, 2026-12-12)
-- Run every feature, bug, refactor and speed task as `/pstack:poteto-mode`: read
-  `~/.claude/plugins/cache/cursor-plugins/pstack/*/skills/poteto-mode/SKILL.md` and follow its playbook.
-  A change of a few lines stays in the session, with no agents.
-- Before any Pstack agent starts, send one line per agent: role, task, model, effort, why. Mark your suggestion.
+## t_stack is how we build and ship (user, 2026-12-15)
+- Take every task through the seven t_stack workflows: Plan, Design, Build, Test, Review, Deploy, Maintain. Load
+  the `t_stack` skill and follow the t_stack section of the global CLAUDE.md. A change of a few lines stays in
+  the session, with no agents.
+- Opaque's own tools in those workflows. Plan: `opaque/docs/PLAN.md`, `opaque/GLOSSARY.md`, `opaque/docs/adr/`.
+  Test: the `verify-opx` skill. Deploy: a local commit; nothing is pushed unless the user asks.
+- Before any t_stack agent starts, send one line per agent: role, task, model, effort, why. Mark your suggestion.
   Start only after the user says yes or names other models. A yes covers that task only.
 - Suggested models (start from these, change one when the task needs it, and say why):
 
