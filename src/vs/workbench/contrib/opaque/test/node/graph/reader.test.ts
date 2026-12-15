@@ -1399,6 +1399,20 @@ func f(items []int) int {
 		]);
 	});
 
+	test('a write that sets its last operand writes the target after =>', async () => {
+		const source = 'fun float mix(float input[], float gain) {\n    input[0] * gain => float sum;\n    sum => float y;\n    return y;\n}\n';
+		const language = await loadLanguage(wasmDirs, 'chuck');
+		const graph = readGraph(source, language, tableFor('chuck', language), source.indexOf('sum'));
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes.map(box => ({ inlets: box.inlets, outlets: box.outlets })), [
+			{ inlets: [], outlets: ['input', 'gain'] },
+			{ inlets: ['input', 'gain'], outlets: ['sum'] },
+			{ inlets: ['sum'], outlets: ['y'] },
+			{ inlets: ['y'], outlets: [] },
+		]);
+	});
+
 	test('loads a grammar after a failed load of it', async () => {
 		// Zig is only in the grammars folder, so the first load fails; the second must not get the cached failure.
 		await assert.rejects(loadLanguage([vsCodeWasmDir], 'zig'));

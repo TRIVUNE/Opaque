@@ -22,7 +22,7 @@ export interface LanguageTable {
 	parameterTypes?: string[];       // node types of one parameter, for functions whose parameters sit directly in them
 	calls: string[];                 // node types of calls
 	callee: string;                  // field of a call node that holds the called name
-	writes: { type: string; field?: string }[]; // node type + field whose identifiers are written; no field: guessed (see writes.ts)
+	writes: { type: string; field?: string; last?: boolean }[]; // node type + field whose identifiers are written; no field: guessed (see writes.ts); last: the node's last operand is written (ChucK's value => target)
 	identifiers: string[];           // node types of variable names
 	bodyWrappers: string[];          // node types that only wrap the statement list (descend into them)
 	blocks: string[];                // node types of statement blocks
@@ -264,6 +264,8 @@ const guessOverrides: Record<string, Partial<LanguageTable>> = {
 	// Lisp dialects whose grammars parse every form as a list: what a form is comes from its head (see lispHeads).
 	clojure: lisp(['list_lit'], ['sym_name']),
 	scheme: lisp(['list'], ['symbol']),
+	// A [ ... ] is a cons, not a list: it holds the parameters and the bindings, so it is no form.
+	bass: lisp(['list'], ['symbol']),
 	racket: lisp(['list'], ['symbol']),
 	'janet-simple': lisp(['par_tup_lit'], ['sym_lit']),
 	commonlisp: lisp(['list_lit'], ['sym_lit']),
@@ -293,7 +295,7 @@ const guessOverrides: Record<string, Partial<LanguageTable>> = {
 	// A call is an applicative, curried through its t1 field.
 	nickel: { calls: ['applicative'], callee: 't1' },
 	// The routine's statements sit in attribute_or_routine > feature_body > effective_routine > internal.
-	eiffel: { functions: ['conversion_procedure'], blocks: ['attribute_or_routine', 'feature_body', 'quantifier_loop_body', 'loop_body'], bodyWrappers: ['effective_routine', 'internal'] },
+	eiffel: { functions: ['conversion_procedure'], identifiers: ['identifier', 'result'], blocks: ['attribute_or_routine', 'feature_body', 'quantifier_loop_body', 'loop_body'], bodyWrappers: ['effective_routine', 'internal', 'feature_body'] },
 	// A closure { ... } is also every body: of a method, a loop, an if.
 	groovy: { blocks: ['switch_block', 'closure'] },
 	// A function is a function_clause whose name and args are fields; a match is match_expr; a name is a var; a call names its function in expr.
@@ -319,14 +321,16 @@ const guessOverrides: Record<string, Partial<LanguageTable>> = {
 	// A block literal ^(double x) { ... } is Objective-C's function value.
 	objc: { functions: ['function_definition', 'method_definition', 'block_literal'] },
 	// function_body_declaration holds the name, ports and statements; function_statement is a statement.
-	systemverilog: { functions: ['function_body_declaration', 'task_body_declaration'] },
+	systemverilog: { functions: ['function_body_declaration', 'task_body_declaration'], identifiers: ['simple_identifier', 'implicit_class_handle'], blocks: ['seq_block'], bodyWrappers: ['function_statement_or_null', 'function_statement', 'statement_or_null', 'statement', 'statement_item'] },
 	// The parameters sit in an interface_list inside parameter_list_specification.
-	vhdl: { parameterLists: ['interface_list'] },
+	vhdl: { parameterLists: ['interface_list'], identifiers: ['identifier', 'library_constant'] },
 	// A var statement writes the name node in its name field.
 	gdscript: {
 		identifiers: ['identifier', 'name'],
 		writes: [{ type: 'set_body' }, { type: 'assignment' }, { type: 'augmented_assignment' }, { type: 'variable_statement', field: 'name' }],
 	},
+	// The parameters are one variable_declaration beside the name: float input[], float gain. A value => target writes its last operand.
+	chuck: { parameterLists: ['variable_declaration'], writes: [{ type: 'overload_definition' }, { type: 'reference_declaration' }, { type: 'variable_declaration' }, { type: 'chuck_operation', last: true }] },
 	// A call names its function in the entity field, which Exit(x) needs to read as a return.
 	pascal: { callee: 'entity' },
 	// A def is a decl_def and a closure a val_closure; each holds its parameters in a list of its own.

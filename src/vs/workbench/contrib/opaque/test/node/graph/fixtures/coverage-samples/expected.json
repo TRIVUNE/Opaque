@@ -1580,10 +1580,13 @@
 	},
 	"gaps": {
 		"batch": "the whole file is a flat list of statements and a :mix label is a bare label node, so the grammar has no node for the function and no graph is drawn; the body ends only at the next label or the end of the file, which no table rule can say",
+		"cairo": "loop: the grammar has no for statement: for, s, in and input are four separate expression_statement identifiers and the body is a bare block, so no box holds the loop",
 		"cmake": "params, loop and result: every name is an unquoted_argument word (set(sum 0), foreach(s IN LISTS input)) told apart from a keyword only by its command and position, and the name that set(...) or math(EXPR y ...) writes is one of its arguments, sometimes a ${result} reference; reading them needs a rule per command (over 20 lines)",
+		"eiffel": "result: Result := y sits in the else branch, where y is written just before it is read, so y is not an inlet of the if box that ends the function; the fact asks a read that the dataflow does not give",
 		"elixir": "a def is an ordinary call (call target: def) and = is a binary_operator like +, so the grammar gives no node for a function, a write, a loop or a with; reading them needs a new table rule for calls that define (over 20 lines); a fold with a lambda is a call, which has no box kind of its own",
 		"erlang": "loop: lists:foldl(fun ...) is a call that takes a function value; the reader has no box kind for a fold, so no control or function box writes sum",
 		"fennel": "result: the let at the end of the function is a binding with its own expression, and the reader moves a binding that is a direct child of the function in front of the statements (as Haskells where), so the box that reads f and y is not last; keeping its place loses ok cells of EDIT_COVERAGE.md",
+		"forth": "params, loop and exit: a definition is a flat list of word and builtin siblings; the locals {: input n f: gain -- r :} and the pairs ?do ... loop and if ... exit then are not nodes, so reading them needs a rule for control words and for locals (over 20 lines), and a box per word would not clarify the code",
 		"gdscript": "result: f.call(y) is an attribute whose last child is an attribute_call, which holds only call(y); the call box takes y, so the last box reads f and call(y), not f and y",
 		"gdshader": "loop: the for statement holds only its header and its body is the next sibling, a compound_statement of the block, so no node holds a loop and its body; a box needs that sibling attached to the loop in the statement list (over 20 lines)",
 		"haskell-literate": "the grammar parses only the line structure (bird_line, prose_line); the Haskell of each line is one unparsed haskell_code token, so a graph needs the code parsed again as Haskell (an injection, not a table rule)",
@@ -1593,6 +1596,8 @@
 		"picat": "lambda: lambda([X], X * Gain) is an ordinary function_call whose function is the atom lambda; the grammar has no node for a function value",
 		"racket": "loop: (define sum (for/fold ...)) is a write whose value is the loop; a box is either that statement (local) or that loop, and one box cannot be both",
 		"sml": "params, loop, lambda and result: reading fun and fn as functions (fmrule, mrule) draws the graph, but then the edits add and delete of EDIT_COVERAGE.md, ok today on the unread graph, turn MISSING, because a valbind node holds no val keyword (needs a binding granularity change in the edit code)",
-		"unison": "result: the application f y is two loose regular_identifier nodes side by side, with no application node, so no box reads f and y together"
+		"unison": "result: the application f y is two loose regular_identifier nodes side by side, with no application node, so no box reads f and y together",
+		"wast": "all cells: the grammar has no node that holds an instruction with its operands: (local.set $sum (f64.const 0)) is an instr_plain holding only the op and its index, with the operands as its siblings in an expr1_plain, so a form rule cannot see the whole instruction; block, loop and if have their own node types (expr1_block, expr1_loop, expr1_if); reading them needs a new rule for instructions beside their operands (over 20 lines)",
+		"wat": "all cells: the grammar has no node that holds an instruction with its operands: (local.set $sum (f64.const 0)) is an instr_plain holding only the op and its index, with the operands as its siblings in an expr1_plain, so a form rule cannot see the whole instruction; block, loop and if have their own node types (expr1_block, expr1_loop, expr1_if); reading them needs a new rule for instructions beside their operands (over 20 lines)"
 	}
 }

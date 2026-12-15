@@ -21,13 +21,13 @@ Languages: 138.
 | arduino | ok | NOT OFFERED (no form) | ok | ok |
 | awk | ok | NOT OFFERED (no form) | ok | ok |
 | bash | ok | ok | MISSING (gain) | ok |
-| bass | NO GRAPH | NO GRAPH | NO GRAPH | NO GRAPH |
+| bass | ok | NOT OFFERED (no form) | ok | ok |
 | batch | NO GRAPH | NO GRAPH | NO GRAPH | NO GRAPH |
 | c-sharp | ok | NOT OFFERED (bare value does not parse) | ok | ok |
 | c | ok | ok | ok | ok |
 | c3 | ok | NOT OFFERED (no form) | ok | ok |
 | cairo | ok | NOT OFFERED (no form) | ok | ok |
-| chuck | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
+| chuck | ok | NOT OFFERED (no form) | ok | ok |
 | circom | ok | NOT OFFERED (no form) | ok | ok |
 | clarity | ok | ok | ok | PARSE ERROR (in source) |
 | clojure | ok | NOT OFFERED (no form) | ok | ok |
@@ -40,7 +40,7 @@ Languages: 138.
 | d | ok | NOT OFFERED (no form) | ok | ok |
 | dart | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | dhall | ok | ok | ok | PARSE ERROR (in ERROR) |
-| eiffel | PARSE ERROR (in entity_declaration_group) | NOT OFFERED (bare value does not parse) | PARSE ERROR (in loop) | MISSING (expected 4 boxes) |
+| eiffel | PARSE ERROR (in entity_declaration_group) | NOT OFFERED (bare value does not parse) | MISSING (gain) | ok |
 | elisp | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
 | elixir | NOT OFFERED | NOT OFFERED | NOT OFFERED | NOT OFFERED |
 | elm | ok | ok | ok | PARSE ERROR (in file) |
@@ -133,7 +133,7 @@ Languages: 138.
 | sway | ok | NOT OFFERED (no form) | ok | ok |
 | swift | ok | ok | PARSE ERROR (in statements) | ok |
 | systemtap | ok | NOT OFFERED (no form) | ok | ok |
-| systemverilog | MISSING (one more box with the same code) | NOT OFFERED (no box for the value) | NOT OFFERED (no call) | MISSING (expected 1 boxes) |
+| systemverilog | ok | NOT OFFERED (no form) | PARSE ERROR (in jump_statement) | ok |
 | tact | ok | NOT OFFERED (no form) | ok | ok |
 | tcl | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | teal | ok | NOT OFFERED (bare value does not parse) | ok | ok |
@@ -152,4 +152,4 @@ Languages: 138.
 | wgsl | ok | NOT OFFERED (bare value does not parse) | NOT OFFERED (no call) | ok |
 | zig | ok | NOT OFFERED (no form) | ok | ok |
 | zsh | ok | ok | ok | ok |
-| **ok / other** | 127 / 11 | 33 / 105 | 87 / 51 | 113 / 25 |
+| **ok / other** | 129 / 9 | 33 / 105 | 89 / 49 | 116 / 22 |

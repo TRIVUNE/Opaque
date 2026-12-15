@@ -146,7 +146,8 @@ export function isFunction(node: TreeSitter.Node, table: LanguageTable): boolean
 		// A node type that is a function and a block is a block in a body field (Groovy's closure after a method header).
 		return !(table.blocks.includes(node.type) && node.parent?.childForFieldName('body')?.id === node.id);
 	}
-	if (!table.writes.some(write => write.type === node.type)) {
+	// A write of its last operand (ChucK's value => target) does not name a function first.
+	if (!table.writes.some(write => write.type === node.type && !write.last)) {
 		return false;
 	}
 	const left = equationLeft(node);

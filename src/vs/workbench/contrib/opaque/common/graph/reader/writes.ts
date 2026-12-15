@@ -25,7 +25,12 @@ const TARGET_FIELDS = ['left', 'lhs', 'target', 'name', 'pattern', 'pat', 'decla
  * The targets of a write: the children in the table's field, or else its children of that node type (grammars without fields).
  * An entry without a field takes the node's first target field, else its first named child that holds a variable name.
  */
-function writeTargetNodes(node: TreeSitter.Node, field: string | undefined, table: LanguageTable): TreeSitter.Node[] {
+function writeTargetNodes(node: TreeSitter.Node, { field, last }: LanguageTable['writes'][number], table: LanguageTable): TreeSitter.Node[] {
+	if (last) {
+		// The target of value => target is the last operand, unless that is itself a write (ChucK's float sum).
+		const target = namedChildren(node).at(-1);
+		return target && !table.writes.some(write => write.type === target.type) ? [target] : [];
+	}
 	if (field === undefined) {
 		return guessedTargetNodes(node, table);
 	}
@@ -149,7 +154,7 @@ export function nodeWriteTargets(node: TreeSitter.Node, table: LanguageTable): T
 	}
 	const writes = table.writes.filter(write => write.type === node.type);
 	if (writes.length > 0) {
-		return writes.flatMap(write => writeTargetNodes(node, write.field, table));
+		return writes.flatMap(write => writeTargetNodes(node, write, table));
 	}
 	const operands = namedChildren(node).filter((_child, index) => node.fieldNameForNamedChild(index) !== 'operator');
 	const operator = node.childForFieldName('operator') ?? node.children.find(child => child !== null && !child.isNamed && child.startIndex >= operands[0]?.endIndex);
