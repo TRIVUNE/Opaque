@@ -69,7 +69,23 @@ So "one graph = one body" matches every tool found: a function, or the top level
 | Racket | same (2 of 2) | **query misses `sum` and `f`**: it only knows `(define (f x) ...)` and `lambda`, not `(define sum ...)` | **query misses `sum` and `f`** |
 | Pony | same (2 of 2) | **query finds no local variable at all**: its file marks types, fields, methods and parameters only | **query misses all but the parameters** |
 
-**Verdict on the method: the hybrid as "queries first" is disproved** for writes and reads. In 2 of 3 languages the query file knows less than today's reader, because it was written for highlighting. Queries only matched on parameters. Three languages are a small sample, but each failure is a concrete counterexample.
+**Retest on real files and with `tags.scm` (2026-12-15, the same day).** The first test used our own coverage samples, which the reader was tuned to pass, so it favoured the reader. Two more tests (scripts: `graph-unit/tags-test.mjs`, `graph-unit/real-files-test.mjs`):
+
+- **Finding functions, all 46 languages whose grammar ships `tags.scm`:** today's reader finds `mix` in 44, the tags query in 38. The query alone finds it only in Elixir (and in R, where the reader finds it but names the graph `function`). One query file fails to load (Common Lisp: a regular expression the runtime rejects).
+- **Real files, per function** (5 Python files from this repo, 3 TypeScript files of OPX, Racket's `list.rkt` and Pony's `collections/list.pony` fetched from their projects):
+
+| Language | Functions | Same parameters | Agreement on local writes | Agreement on local reads |
+| --- | --- | --- | --- | --- |
+| Python | 47 | 47 | 0.56 | 0.80 |
+| TypeScript | 139 | 81 (the query misses arrow-function parameters) | 0.81 | 0.54 |
+| Racket | 64 | 64 | 0.79 | 0.88 |
+| Pony | 22 | 22 | 0.77 | 0.86 |
+
+Agreement is the share of names both found. Part of the gap is how each counts: the reader puts loop variables in a loop box's inner graph and names unnamed function values `fn1`, `fn2`; the query does neither.
+
+**Verdict on the method (corrected):** the query files are **not better** than today's reader. They find fewer functions (38 against 44), miss arrow-function parameters, and miss some locals (Pony). They are also not much worse on real code. So: **no gain from replacing or leading with them.** Two uses remain: `tags.scm` for Elixir, where the reader misses `def`; and the query files as a **second opinion in a test**, where a disagreement with the reader on real code points at a reader bug to look at.
+
+**Earlier verdict, kept for the record:** on the coverage samples alone, the hybrid looked disproved for writes and reads. In 2 of 3 languages the query file knows less than today's reader, because it was written for highlighting. Queries only matched on parameters. Three languages are a small sample, but each failure is a concrete counterexample.
 
 **What follows:**
 - Keep today's reader (tables plus guessing) as the main method. It is not the weak point it looked like.
@@ -93,11 +109,11 @@ These are candidate units, not decisions. Each needs a grill with the user befor
 ## Answer to the user
 
 - **The function as the unit was not the wrong premise.** Every tool found draws one body per graph, and the script graph is the missing case, which is now covered.
-- **Reading the elements from Tree-sitter's query files looked better, and measured worse.** On Racket and Pony the query files miss most local variables; only parameters matched. Today's reader stays the main method, and query files can help only to find functions and parameters.
+- **Reading the elements from Tree-sitter's query files looked better, and measured no better.** On real files they mostly agree with today's reader, find fewer functions, and miss some parameters and locals. Today's reader stays the main method; the query files can serve as a second opinion in a test, and `tags.scm` can help Elixir.
 - **To read like Max or TouchDesigner,** the two largest gaps are an order line for statements with side effects, and state shown as its own box.
 
 ## Not proved
 
 - Every claim marked unverified in the three notes: LabVIEW, Enso, Sourcetrail, Pure Data's own wording, Node-RED link nodes, and the 1987 and 1991 papers themselves.
 - The 37 languages without query files, including Batch, CMake, Erlang, Perl, VHDL and WebAssembly text. They stay with tables or guessing.
-- The query test covered 3 languages. A language whose query file is written for navigation may do better; that is checked per language if it is ever used.
+- The query tests covered 46 languages for finding functions and 4 for locals, on 10 real files. Neither side is the truth; disagreements were sampled, not all judged by hand.
