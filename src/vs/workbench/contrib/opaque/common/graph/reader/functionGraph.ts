@@ -210,7 +210,8 @@ export function readStatements(statements: TreeSitter.Node[], table: LanguageTab
 			boxes.push({
 				id: boxes.length + 1,
 				label: callLabel,
-				...boxText(statementCall(call.node, table), callLabel),
+				// A property write has no cord name to show what it writes, so its box shows the whole statement.
+				...boxText(call === value && propertyInlets.length > 0 ? statement : statementCall(call.node, table), callLabel),
 				start: call.node.startIndex,
 				end: call.node.endIndex,
 				inlets,

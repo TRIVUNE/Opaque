@@ -843,6 +843,17 @@ func f(items []int) int {
 		});
 	});
 
+	test('shows the whole statement on a call box whose result is written to a property', async () => {
+		const source = 'function f(state, depth) {\n  this.state.path = this.state.path.slice(0, depth);\n  state.path = cut(depth);\n  const kept = cut(depth);\n}';
+		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
+
+		assert.deepStrictEqual(graph?.boxes.slice(1).map(box => box.text ?? box.label), [
+			'this.state.path = this.state.path.slice(0, depth);',
+			'state.path = cut(depth);',
+			'cut(depth)',
+		]);
+	});
+
 	test('puts a lambda in its own box with its body graph', async () => {
 		const source = 'function f(items, tax) { const prices = items.map(i => i.price * tax); return prices; }';
 		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
