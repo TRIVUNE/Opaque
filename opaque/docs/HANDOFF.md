@@ -46,7 +46,7 @@ Written 2026-12-09, updated 2026-12-10. Read this first when you resume on any m
 Follow `PLAN.md` Step 5.c, section "Order" (user, 2026-12-10: keep the plan's order):
 1. L0 (the `name` column), then the rest of L2 (create a group when there is none; open on `value1 = `), then L3 to L7.
 2. UI3 to UI6 alongside; SY1 to SY4 after track L.
-Work as pstack with Sonnet subagents (user, 2026-12-09); one unit per commit; Claude reviews, tests and commits.
+Work through the t_stack workflows with Sonnet subagents (user, 2026-12-09); one unit per commit; Claude reviews, tests and commits.
 
 Found, not acted on:
 - `src/vs/sessions/contrib/aquarium/browser/vscodeLogoPath.ts` draws the VS Code logo in the Agents window's aquarium.

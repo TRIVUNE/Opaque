@@ -95,7 +95,7 @@ Each box is one worker task, all inside `extensions/opaque-graph/` (no VS Code f
       breadcrumb back out (D3). *Check:* by hand.
 - Later: the outline/call-hierarchy fallback for languages without a grammar (D14).
 
-### Step 3.c: every language, every construct, typed ports (user, 2026-12-08; pstack, Claude subagents)
+### Step 3.c: every language, every construct, typed ports (user, 2026-12-08; t_stack, Claude subagents)
 Each unit ends in its check and its own commit. A and B touch disjoint files and run in parallel; C waits for both; D, E, F run in order after C.
 - [x] A. Split `reader.ts` (about 1,050 lines) into modules by concern; no behaviour change. *Check:* the 34 tests pass unchanged; no module over 400 lines.
 - [x] B. `grammars.json` + a fetch script run by `esbuild.mts`: every permissive Tree-sitter grammar that loads in VS Code's runtime (ABI 14–15), with file extensions; Lua and Haskell move into it and their `.wasm` leave git. *Check:* the script fetches and hash-checks all of them; a test loads every grammar; a `.kt` file with no Kotlin extension opens as a graph.
@@ -127,7 +127,7 @@ Each unit ends in its check and its own commit. A and B touch disjoint files and
 - [ ] C1. Code box in all 138 languages (user, 2026-12-09): see Step 5.c, track L.
 - [x] C2. Drag from a port into empty space: a menu of what fits that port (D25), the code box first, then the language's own completion items filtered by type. *Check:* by hand in TypeScript and Python. Done 2026-12-14: the list opens in about 100 ms with the names Tree-sitter reads (this file's functions, imported names), the language's own functions join it later, and the new line never goes above the box that makes the value. A drop from an inlet (C2b) adds the line that makes its value, before the box that reads it (`const w = ;` or `const w = f();`; a language with no assignment form gets a notice). A Lisp-like language gets `(f v)`; a function picked from an inlet opens the code box with the cursor inside its brackets; a faint dashed box marks the drop point while the list is open (the list can cover it). A value dropped on the port that names what a call box calls becomes an argument and never renames the callee; a shell language gets `f $v`. Not yet: filtering by type (waits for Step 3.c E and F). Adversary review 2026-12-14 (a Sonnet and an Opus run, each finding rerun): do not rank by the text of a parameter's type. The text differs for one type (`number|undefined`, `int* x` against `int *x`, aliases, quotes in Python), a class method ranks first though a bare call of it does not compile, an overload is read as one row, only 4 to 7 % of values in real code carry a written type, and the language server gives a type only after a resolve call per item, in a different format for each server. Build E (typed ports, one normal form of a type) first, skip `this`/`self`, and keep unknown types in source order.
 
-### Step 5.c: every language, Cursor's UI, systems graph (user, 2026-12-09; pstack, Sonnet subagents)
+### Step 5.c: every language, Cursor's UI, systems graph (user, 2026-12-09; t_stack, Sonnet subagents)
 The goal has three parts (user, 2026-12-09):
 - Every graph edit works in every language: "make sure all work".
 - OPX is full VS Code drawn with Cursor's UI, with the craft of the apple-design skill, and with no conflicts when VS Code updates.
@@ -136,7 +136,7 @@ The goal has three parts (user, 2026-12-09):
 Sources: `research/EDIT_COVERAGE.md`, `research/COVERAGE.md`, `research/apps/CURSOR_UI.md`, `research/apps/CURSOR.md` and `research/apps/WARP.md`.
 
 How we work:
-- Each unit is one pstack task (poteto-mode on Sonnet; the models are set in `~/.claude/rules/pstack-models.md`).
+- Each unit is one t_stack task (`trivune-mode` on Sonnet; the models are set in `~/.claude/rules/trivune-models.md`).
 - Each task names its exact files and a check.
 - Claude reviews the diff, runs the check and commits.
 - At most 2 units run at once, and only on disjoint files.
@@ -272,7 +272,7 @@ What a box shows: its name; a file box shows how many functions it holds; a func
   - Done 2026-12-11: `common/graph/plan.ts` reads a Markdown file through `marked.lexer`; the graph pane is read-only for Markdown (no box, port, cord or Tidy edits). A heading's group box holds only the items directly under it. Journey `plan-graph`: a 2-heading plan, and `PLAN.md` with 92 boxes, 44 marked done.
 
 #### Verification skill (V1)
-- [x] V1. A project skill, `opaque/.claude/skills/verify-opx/` (pstack create-verification-skill), that starts the dev build and drives the graph view as a user does: open a function as a graph, add a code box, set ports, drag cords. Every later unit ends with one of its journeys.
+- [x] V1. A project skill, `opaque/.claude/skills/verify-opx/` (t_stack create-verification-skill), that starts the dev build and drives the graph view as a user does: open a function as a graph, add a code box, set ports, drag cords. Every later unit ends with one of its journeys.
   - A clean profile: the launcher gets `--source-user-data-dir` set to a seed folder the skill makes, so a run never reads or copies the user's own dev profile (`~/.vscode-oss-dev`), and every run starts the same. The seed's settings turn off first-run screens.
   - Clean-up with the launcher's own `cleanup.ps1 -RunDir`, which stops only the processes of that run, never by name.
   - Journeys wait for what the user would see (an element, a tab title), not fixed pauses; they share one TypeScript helper module.
