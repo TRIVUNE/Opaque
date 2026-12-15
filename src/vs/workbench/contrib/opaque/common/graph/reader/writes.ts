@@ -155,7 +155,9 @@ export function nodeWriteTargets(node: TreeSitter.Node, table: LanguageTable): T
 	const operator = node.childForFieldName('operator') ?? node.children.find(child => child !== null && !child.isNamed && child.startIndex >= operands[0]?.endIndex);
 	// A tested = compares (Pascal's if X = 1 then), it does not write.
 	const tested = operator?.text === '=' && node.parent?.childForFieldName('condition')?.id === node.id;
-	return operands.length === 2 && operator && ASSIGNMENT_OPERATOR.test(operator.text) && !tested ? [operands[0]] : [];
+	// A statement can list its parts flat, with no node for the operation (FunC's sum += input.at(i) * gain): the operator then sits right after the target.
+	const fitsOperands = operands.length === 2 || (operands.length > 2 && STATEMENT_TYPE.test(node.type) && operator && operands[1].startIndex > operator.startIndex);
+	return fitsOperands && operator && ASSIGNMENT_OPERATOR.test(operator.text) && !tested ? [operands[0]] : [];
 }
 
 export function collectWrittenIdentifiers(node: TreeSitter.Node, table: LanguageTable): Set<number> {
@@ -192,6 +194,9 @@ export function collectReadInlets(node: TreeSitter.Node, table: LanguageTable, k
 	visit(node);
 	return inlets;
 }
+
+// Node types of one statement, whose parts may sit flat inside it.
+const STATEMENT_TYPE = /_statement$/;
 
 // An operator token that writes its left operand (Hack's $x = 1, R's x <- 1, Bash's (( x += 1 ))): =, :=, <-, <<- or a compound one.
 const ASSIGNMENT_OPERATOR = /^(=|:=|<-|<<-)$|^[^=:<>!]+=$|^(<<|>>|>>>)=$/;

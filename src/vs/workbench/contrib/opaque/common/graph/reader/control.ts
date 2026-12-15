@@ -12,6 +12,10 @@ import { collectReadInlets, collectWrittenIdentifiers } from './writes.js';
 // Node type names of statements that hold branches, matched generically in every language.
 const CONTROL_TYPES = /(^|_)(if|unless|for|foreach|each|while|until|do|loop|repeat|switch|match|case|select|try|begin|conditional|condition)(expr|exp)?(_|$)/; // Koka's ifexpr too
 
+// A conditional value (a ? b : c, Python's b if a else c) is a control box only as a whole statement (OpenSCAD's function body);
+// under a return or an expression statement it stays one box, and the return still leaves.
+const VALUE_CONDITIONAL_TYPES = /(^|_)(ternary|conditional)(_(expression|expr|exp))?$/;
+
 // Form roles that hold branches.
 const CONTROL_ROLES = new Set(['loop', 'when', 'if']);
 
@@ -44,7 +48,7 @@ const LOOP_VARIABLE_FIELDS = ['left', 'pattern', 'name', 'binding'];
 const DECLARATION_TYPES = /(^|_)(declaration|declarator|decl)(_|$)/;
 
 // Fields that hold the expression a control statement tests, not a loop variable binding.
-const TESTED_FIELDS = ['condition', 'value'];
+const TESTED_FIELDS = ['condition', 'value', 'iterable'];
 
 // Fields on a branch clause that hold its label, not its statements.
 const CLAUSE_LABEL_FIELDS = ['value', 'pattern', 'condition', 'parameter'];
@@ -64,7 +68,9 @@ export function controlNode(statement: TreeSitter.Node, table: LanguageTable): T
 		if (CONTROL_ROLES.has(formRole(candidate, table) ?? '')) {
 			return candidate;
 		}
-		if (CONTROL_TYPES.test(candidate.type) && (containsBranch(candidate, table) || looseStatements(candidate, table).length > 0)) {
+		const isValueConditional = VALUE_CONDITIONAL_TYPES.test(candidate.type);
+		const isControlType = candidate === statement ? CONTROL_TYPES.test(candidate.type) || isValueConditional : CONTROL_TYPES.test(candidate.type) && !isValueConditional;
+		if (isControlType && (containsBranch(candidate, table) || looseStatements(candidate, table).length > 0)) {
 			return candidate;
 		}
 	}
@@ -275,9 +281,13 @@ export function exitKind(statement: TreeSitter.Node, table: LanguageTable): Exit
 		}
 	}
 	// Some grammars wrap every exit in one node type and tell them apart by the keyword (PowerShell's flow_control_statement),
-	// or start a command with it (Tcl's return [clamp $sum], CMake's return()).
-	const keyword = statement.child(0);
-	const word = keyword && keyword.childCount === 0 ? keyword.text.toLowerCase() : '';
+	// or start a command with it (Tcl's return [clamp $sum], CMake's return(), Nushell's pipeline > command).
+	const isExitWord = (word: string) => Object.hasOwn(EXIT_KINDS, word) || EXIT_CALLS.has(word);
+	const firstWords = candidates.map(candidate => candidate.child(0)).map(keyword => keyword && keyword.childCount === 0 ? keyword.text.toLowerCase() : '');
+	// Haxe's block lists a return as a bare token before its value, which then stands as a statement of its own.
+	const before = statement.previousSibling;
+	const bareWord = before && !before.isNamed ? before.text.toLowerCase() : '';
+	const word = [...firstWords, bareWord].find(isExitWord) ?? '';
 	return Object.hasOwn(EXIT_KINDS, word) ? EXIT_KINDS[word] : EXIT_CALLS.has(word) ? 'return' : undefined;
 }
 

@@ -322,6 +322,15 @@ const guessOverrides: Record<string, Partial<LanguageTable>> = {
 	systemverilog: { functions: ['function_body_declaration', 'task_body_declaration'] },
 	// The parameters sit in an interface_list inside parameter_list_specification.
 	vhdl: { parameterLists: ['interface_list'] },
+	// A var statement writes the name node in its name field.
+	gdscript: {
+		identifiers: ['identifier', 'name'],
+		writes: [{ type: 'set_body' }, { type: 'assignment' }, { type: 'augmented_assignment' }, { type: 'variable_statement', field: 'name' }],
+	},
+	// A call names its function in the entity field, which Exit(x) needs to read as a return.
+	pascal: { callee: 'entity' },
+	// A def is a decl_def and a closure a val_closure; each holds its parameters in a list of its own.
+	nu: { functions: ['decl_def', 'val_closure'], parameterLists: ['parameter_bracks', 'parameter_pipes'] },
 };
 
 /** The part of a grammars.json entry that matches a file to its grammar. */

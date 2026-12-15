@@ -1333,6 +1333,72 @@ func f(items []int) int {
 		assert.deepStrictEqual(graph.boxes[0].outlets, ['input', 'gain']);
 	});
 
+	test('a statement that lists its parts flat still writes its first operand', async () => {
+		const source = 'int mix(int n, int gain) {\n    int sum = 0;\n    sum += n.at(1) * gain;\n    return sum;\n}\n';
+		const language = await loadLanguage(wasmDirs, 'func');
+		const graph = readGraph(source, language, tableFor('func', language), source.indexOf('sum'));
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes.map(box => ({ label: box.label, outlets: box.outlets })), [
+			{ label: 'in', outlets: ['n', 'gain'] },
+			{ label: 'int sum = 0;', outlets: ['sum'] },
+			{ label: '.at(1)', outlets: ['.at(1)'] },
+			{ label: 'sum += n.at(1) * gain;', outlets: ['sum'] },
+			{ label: 'return sum;', outlets: [] },
+		]);
+	});
+
+	test('a ternary at the end of a function is a control box with a branch for each side', async () => {
+		const source = 'function mix(sum, f, y) = sum > 1 ? clamp(sum) : f(y);\n';
+		const language = await loadLanguage(wasmDirs, 'openscad');
+		const graph = readGraph(source, language, tableFor('openscad', language), source.indexOf('sum'));
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes.map(box => ({ kind: box.kind, inlets: box.inlets })), [
+			{ kind: undefined, inlets: [] },
+			{ kind: 'control', inlets: ['sum', 'f', 'y'] },
+		]);
+	});
+
+	test('a conditional value under a return or an expression statement stays one box, and the return still leaves', async () => {
+		const boxes = async (id: string, source: string) => {
+			const language = await loadLanguage(wasmDirs, grammarFor(id));
+			return readGraph(source, language, tableFor(id, language), source.indexOf('main'))?.boxes.slice(1).map(box => ({ kind: box.kind, leaves: box.leaves }));
+		};
+		const leaves = [{ kind: undefined, leaves: true }];
+		assert.deepStrictEqual({
+			typescript: await boxes('typescript', 'function main(a: number) { return a ? 1 : 2; }'),
+			c: await boxes('c', 'int main(int a) { return a ? 1 : 2; }'),
+			python: await boxes('python', 'def main(a):\n    return 1 if a else 2\n'),
+		}, { typescript: leaves, c: leaves, python: leaves });
+	});
+
+	test('a return written as a bare token before its statement makes the branch leave', async () => {
+		const source = 'class Mixer {\n  public function mix(sum:Float):Float {\n    if (sum > 1) {\n      return clamp(sum);\n    }\n    return sum;\n  }\n}\n';
+		const language = await loadLanguage(wasmDirs, 'haxe');
+		const graph = readGraph(source, language, tableFor('haxe', language), source.indexOf('if'));
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes.map(box => ({ kind: box.kind, exits: box.exits })), [
+			{ kind: undefined, exits: undefined },
+			{ kind: 'control', exits: ['return'] },
+			{ kind: undefined, exits: undefined },
+		]);
+	});
+
+	test('a loop reads the variable it walks over, even when that variable node has a name field', async () => {
+		const source = 'def mix [input: list<float>] {\n  mut sum = 0.0\n  for s in $input {\n    $sum += $s\n  }\n}\n';
+		const language = await loadLanguage(wasmDirs, 'nu');
+		const graph = readGraph(source, language, tableFor('nu', language), source.indexOf('sum'));
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes.map(box => ({ kind: box.kind, inlets: box.inlets })), [
+			{ kind: undefined, inlets: [] },
+			{ kind: undefined, inlets: [] },
+			{ kind: 'control', inlets: ['input', 'sum'] },
+		]);
+	});
+
 	test('loads a grammar after a failed load of it', async () => {
 		// Zig is only in the grammars folder, so the first load fails; the second must not get the cached failure.
 		await assert.rejects(loadLanguage([vsCodeWasmDir], 'zig'));

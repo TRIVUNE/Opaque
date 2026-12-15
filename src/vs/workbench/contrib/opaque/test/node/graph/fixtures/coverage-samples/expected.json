@@ -1576,10 +1576,15 @@
 		}
 	},
 	"gaps": {
+		"batch": "the whole file is a flat list of statements and a :mix label is a bare label node, so the grammar has no node for the function and no graph is drawn; the body ends only at the next label or the end of the file, which no table rule can say",
+		"cmake": "params, loop and result: every name is an unquoted_argument word (set(sum 0), foreach(s IN LISTS input)) told apart from a keyword only by its command and position, and the name that set(...) or math(EXPR y ...) writes is one of its arguments, sometimes a ${result} reference; reading them needs a rule per command (over 20 lines)",
 		"elixir": "a def is an ordinary call (call target: def) and = is a binary_operator like +, so the grammar gives no node for a function, a write, a loop or a with; reading them needs a new table rule for calls that define (over 20 lines); a fold with a lambda is a call, which has no box kind of its own",
 		"erlang": "loop: lists:foldl(fun ...) is a call that takes a function value; the reader has no box kind for a fold, so no control or function box writes sum",
 		"fennel": "result: the let at the end of the function is a binding with its own expression, and the reader moves a binding that is a direct child of the function in front of the statements (as Haskells where), so the box that reads f and y is not last; keeping its place loses ok cells of EDIT_COVERAGE.md",
+		"gdscript": "result: f.call(y) is an attribute whose last child is an attribute_call, which holds only call(y); the call box takes y, so the last box reads f and call(y), not f and y",
+		"gdshader": "loop: the for statement holds only its header and its body is the next sibling, a compound_statement of the block, so no node holds a loop and its body; a box needs that sibling attached to the loop in the statement list (over 20 lines)",
 		"haskell-literate": "the grammar parses only the line structure (bird_line, prose_line); the Haskell of each line is one unparsed haskell_code token, so a graph needs the code parsed again as Haskell (an injection, not a table rule)",
+		"haxe": "property: the grammar parses this.last = sum; as three siblings of the block (a member_expression, an operator and an identifier), so there is no node for the write and no box can hold the target",
 		"jq": "loop, binding and result: reduce ... as $sum | rest and ... as $y | rest chain through the chained_binding fields of one query node; no node holds a binding and the expression after it, and reduce is no control node (needs over 20 lines)",
 		"nix": "loop: lib.foldl (acc: s: ...) is a call that takes a function value, so no control or function box writes sum; property and exit: Nix has no field to set and no early return (the facts in expected.json are not changed, but they do not apply to Nix)",
 		"picat": "lambda: lambda([X], X * Gain) is an ordinary function_call whose function is the atom lambda; the grammar has no node for a function value",

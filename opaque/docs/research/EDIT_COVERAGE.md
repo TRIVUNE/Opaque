@@ -56,7 +56,7 @@ Languages: 138.
 | fsharp | ok | ok | MISSING (gain) | PARSE ERROR (in file) |
 | func | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
 | gap | ok | NOT OFFERED (bare value does not parse) | ok | ok |
-| gdscript | ok | NOT OFFERED (no form) | ok | ok |
+| gdscript | ok | ok | ok | ok |
 | gdshader | ok | NOT OFFERED (no form) | ok | ok |
 | gleam | ok | NOT OFFERED (no form) | ok | ok |
 | glimmer-javascript | ok | NOT OFFERED (no form) | ok | ok |
@@ -94,7 +94,7 @@ Languages: 138.
 | nickel | ok | ok | ok | PARSE ERROR (in fun_expr) |
 | nix | ok | ok | ok | PARSE ERROR (in binding) |
 | nqc | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
-| nu | MISSING (one more box with the same code) | NOT OFFERED (no box for the value) | NOT OFFERED (no call) | ok |
+| nu | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | objc | ok | NOT OFFERED (no form) | ok | ok |
 | ocaml | ok | ok | MISSING (gain) | PARSE ERROR (missing value_name) |
 | odin | ok | NOT OFFERED (no form) | ok | ok |
@@ -152,4 +152,4 @@ Languages: 138.
 | wgsl | ok | NOT OFFERED (bare value does not parse) | NOT OFFERED (no call) | ok |
 | zig | ok | NOT OFFERED (no form) | ok | ok |
 | zsh | ok | ok | ok | ok |
-| **ok / other** | 126 / 12 | 32 / 106 | 87 / 51 | 113 / 25 |
+| **ok / other** | 127 / 11 | 33 / 105 | 87 / 51 | 113 / 25 |

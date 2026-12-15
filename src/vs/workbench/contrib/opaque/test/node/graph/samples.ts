@@ -74,10 +74,10 @@ export function collectCandidates(graph: Graph, isFunction: boolean): Candidate[
 }
 
 function variable(name: string): string {
-	return name.replace(/^[$@%&*]+/, '').toLowerCase();
+	return name.replace(/^([$@%&*]+|[abglstvw]:)/, '').toLowerCase();
 }
 
-/** Whether `names` include all of `wanted`, whatever the language's case and sigils: `Sum`, `$sum` and `@sum` all match `sum`. */
+/** Whether `names` include all of `wanted`, whatever the language's case and sigils: `Sum`, `$sum` and `@sum` all match `sum`; so does Vim's scope prefix, `a:sum`. */
 export function includesAll(names: string[], wanted: string[]): boolean {
 	const present = names.map(variable);
 	return wanted.every(name => present.includes(variable(name)));

@@ -52,9 +52,9 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | fortran | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | freebasic | Mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | fsharp | this.Mix | ok | ok | ok | ok | n/a | ok | ok | ok |
-| func | mix | ok | ok | MISSING (writes) | n/a | ok | n/a | ok | ok |
+| func | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | gap | Mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| gdscript | mix | ok | ok | ok | ok | ok | ok | MISSING (writes) | MISSING (reads) |
+| gdscript | mix | ok | ok | ok | ok | ok | ok | ok | MISSING (reads) |
 | gdshader | mix | ok | ok | MISSING (kind) | ok | ok | n/a | ok | ok |
 | gleam | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | glimmer-javascript | mix | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -67,7 +67,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | hare | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | haskell-literate | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
 | haskell | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
-| haxe | mix | ok | ok | n/a | MISSING (writes) | MISSING (exits) | n/a | ok | ok |
+| haxe | mix | ok | ok | n/a | MISSING (writes) | ok | n/a | ok | ok |
 | hlsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | idris | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | ispc | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
@@ -92,13 +92,13 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | nickel | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | nix | mix | ok | ok | MISSING (kind) | MISSING (writes) | MISSING (kind, exits) | ok | ok | ok |
 | nqc | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
-| nu | (anonymous) | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | MISSING (kind, reads) | MISSING (writes) | MISSING (reads) |
+| nu | (anonymous) | ok | ok | ok | n/a | ok | ok | ok | ok |
 | objc | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | ocaml | mix | ok | ok | ok | ok | n/a | ok | ok | ok |
 | odin | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | opencl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
-| openscad | mix | ok | ok | ok | n/a | n/a | ok | ok | MISSING (reads) |
-| pascal | TMixer.Mix | ok | ok | ok | ok | MISSING (exits) | ok | ok | ok |
+| openscad | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
+| pascal | TMixer.Mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | perl | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | php-only | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | php | mix | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -142,7 +142,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | unison | mix | ok | ok | ok | n/a | n/a | ok | ok | MISSING (reads) |
 | v | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | vhdl | mix | ok | ok | MISSING (reads) | n/a | ok | n/a | ok | ok |
-| vim | Mixer.Mix | ok | ok | MISSING (reads) | ok | ok | MISSING (reads) | ok | ok |
+| vim | Mixer.Mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | wast | $mix | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
 | wat | $mix | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | n/a | MISSING (kind, exits) | n/a | MISSING (writes) | MISSING (reads) |
 | wesl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
@@ -150,14 +150,19 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | wgsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | zig | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | zsh | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
-| **ok / MISSING / n/a** | | 127 / 11 / 0 | 130 / 7 / 1 | 112 / 22 / 4 | 80 / 4 / 54 | 91 / 9 / 38 | 82 / 7 / 49 | 128 / 9 / 1 | 121 / 16 / 1 |
+| **ok / MISSING / n/a** | | 128 / 10 / 0 | 131 / 6 / 1 | 115 / 19 / 4 | 80 / 4 / 54 | 94 / 6 / 38 | 84 / 5 / 49 | 130 / 7 / 1 | 123 / 14 / 1 |
 
 ## Known gaps
 
+- batch: the whole file is a flat list of statements and a :mix label is a bare label node, so the grammar has no node for the function and no graph is drawn; the body ends only at the next label or the end of the file, which no table rule can say
+- cmake: params, loop and result: every name is an unquoted_argument word (set(sum 0), foreach(s IN LISTS input)) told apart from a keyword only by its command and position, and the name that set(...) or math(EXPR y ...) writes is one of its arguments, sometimes a ${result} reference; reading them needs a rule per command (over 20 lines)
 - elixir: a def is an ordinary call (call target: def) and = is a binary_operator like +, so the grammar gives no node for a function, a write, a loop or a with; reading them needs a new table rule for calls that define (over 20 lines); a fold with a lambda is a call, which has no box kind of its own
 - erlang: loop: lists:foldl(fun ...) is a call that takes a function value; the reader has no box kind for a fold, so no control or function box writes sum
 - fennel: result: the let at the end of the function is a binding with its own expression, and the reader moves a binding that is a direct child of the function in front of the statements (as Haskells where), so the box that reads f and y is not last; keeping its place loses ok cells of EDIT_COVERAGE.md
+- gdscript: result: f.call(y) is an attribute whose last child is an attribute_call, which holds only call(y); the call box takes y, so the last box reads f and call(y), not f and y
+- gdshader: loop: the for statement holds only its header and its body is the next sibling, a compound_statement of the block, so no node holds a loop and its body; a box needs that sibling attached to the loop in the statement list (over 20 lines)
 - haskell-literate: the grammar parses only the line structure (bird_line, prose_line); the Haskell of each line is one unparsed haskell_code token, so a graph needs the code parsed again as Haskell (an injection, not a table rule)
+- haxe: property: the grammar parses this.last = sum; as three siblings of the block (a member_expression, an operator and an identifier), so there is no node for the write and no box can hold the target
 - jq: loop, binding and result: reduce ... as $sum | rest and ... as $y | rest chain through the chained_binding fields of one query node; no node holds a binding and the expression after it, and reduce is no control node (needs over 20 lines)
 - nix: loop: lib.foldl (acc: s: ...) is a call that takes a function value, so no control or function box writes sum; property and exit: Nix has no field to set and no early return (the facts in expected.json are not changed, but they do not apply to Nix)
 - picat: lambda: lambda([X], X * Gain) is an ordinary function_call whose function is the atom lambda; the grammar has no node for a function value
