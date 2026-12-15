@@ -190,12 +190,11 @@ function closeControlBoxes(graph: Graph): Set<Box> {
 			shown -= sizeOf(box) - 1;
 		}
 	};
-	// Only a box the pane can open again in full closes: opening shows the first branch, so one branch, reached through first branches.
-	const canClose = (box: Box): boolean => counts.has(box) && box.branches?.length === 1;
-	const firstBranchBoxes = (box: Box): Box[] => branchBoxes({ ...box, branches: box.branches?.slice(0, 1) });
-	const top = boxes.filter(box => counts.has(box));
-	closeLargest(top.flatMap(box => firstBranchBoxes(box).filter(canClose)), countOf);
-	closeLargest(top.filter(canClose), box => branchBoxes(box).reduce((sum, inner) => sum + (closed.has(inner) ? 1 : countOf(inner)), 1));
+	// Only a box drawn with its branches can close. Any number of branches: the pane opens a closed box again and switches between them.
+	const canClose = (box: Box): boolean => counts.has(box);
+	const top = boxes.filter(canClose);
+	closeLargest(top.flatMap(box => branchBoxes(box).filter(canClose)), countOf);
+	closeLargest(top, box => branchBoxes(box).reduce((sum, inner) => sum + (closed.has(inner) ? 1 : countOf(inner)), 1));
 	return closed;
 }
 

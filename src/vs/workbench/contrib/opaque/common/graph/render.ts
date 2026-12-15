@@ -4,6 +4,7 @@
 
 import { truncate } from '../../../../../base/common/strings.js';
 import type { Cord, Graph } from './graph.js';
+import { branchTitle } from './levels.js';
 import { CHAR_WIDTH, inletPoint, MAX_LABELLED_PORTS, outletPoint, type Layout } from './layout.js';
 import { curveEntersBox, routeCords, type Curve, type Point } from './route.js';
 
@@ -255,7 +256,7 @@ function stubNodes(stubs: Stub[], layout: Layout, data: (attributes: Record<stri
  * The cords and boxes of one graph. `inner` is true for a graph drawn inside a group box: its boxes get the class `inner`
  * and nothing carries a `data-*` attribute, so the pane cannot find or select them.
  */
-function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boolean, style: CordStyle, path: readonly number[] | null = []): SvgNode[] {
+function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boolean, style: CordStyle, path: readonly string[] = []): SvgNode[] {
 	const children: SvgNode[] = [];
 	const data = (attributes: Record<string, string>): Record<string, string> => inner ? {} : attributes;
 
@@ -326,8 +327,8 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 			const point = outletPoint(place, 0, 1);
 			parts.push({ tag: 'circle', attributes: { class: 'outlet unnamed', cx: String(point.x), cy: String(point.y), r: String(PORT_RADIUS), ...data({ 'data-box': String(box.id), 'data-name': '', 'data-side': 'out' }) } });
 		}
-		// The ids from the shown graph down to a box that hides its branches. The pane walks into first branches only, so a box in a later one has none.
-		const opens = box.branches?.length && !place.branches && path ? [...path, box.id] : undefined;
+		// The way from the shown graph down to a box that hides its branches: one token per box, with the branch to walk into when it is a later one.
+		const opens = box.branches?.length && !place.branches ? [...path, String(box.id)] : undefined;
 		if (opens) {
 			// The box says that it can be opened; the exit words keep the end of the line.
 			const exitsWidth = exits.length > 0 ? (exits.join(', ').length + 1) * CHAR_WIDTH : 0;
@@ -342,12 +343,13 @@ function renderContents(graph: Graph, layout: Layout, inner: boolean, route: boo
 			if (!branchGraph) {
 				continue;
 			}
+			const step = index === 0 ? String(box.id) : `${box.id}:${index}`;
 			parts.push({
 				tag: 'g',
 				attributes: { class: 'group', transform: `translate(${place.x + branch.dx} ${place.y + branch.dy})` },
 				children: [
-					{ tag: 'text', attributes: { class: 'branch-name', x: '0', y: String(-BRANCH_NAME_BASELINE) }, text: branch.name },
-					...renderContents(branchGraph, branch.layout, true, route, style, index === 0 && path ? [...path, box.id] : null),
+					{ tag: 'text', attributes: { class: 'branch-name', x: '0', y: String(-BRANCH_NAME_BASELINE) }, text: branchTitle(branch.name) },
+					...renderContents(branchGraph, branch.layout, true, route, style, [...path, step]),
 				],
 			});
 		}

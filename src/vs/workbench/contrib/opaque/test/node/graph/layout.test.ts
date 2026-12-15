@@ -398,11 +398,18 @@ suite('Opaque - Graph layout', () => {
 		assert.ok(!svg.includes('<b'));
 	});
 
-	test('never closes a box with two branches, because opening it would show only the first', () => {
+	test('closes a box with two branches, and a box inside its second branch first', () => {
 		const plain = (count: number): Graph => ({ name: 'b', cords: [], boxes: Array.from({ length: count }, (_value, index) => ({ id: index + 1, label: 'x', start: 0, end: 0, inlets: [], outlets: [] })) });
 		const control = (id: number, branches: Graph[]): Graph['boxes'][number] => ({ id, label: 'c', start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: branches.map(graph => ({ name: 'b', graph })) });
-		const graph: Graph = { name: 'f', cords: [], boxes: [control(1, [plain(40), plain(30)]), control(2, [plain(20)])] };
-		const layout = layoutGraph(graph);
-		assert.deepStrictEqual([!!layout.places.get(1)?.branches, !!layout.places.get(2)?.branches], [true, false]);
+		const twoBranches: Graph = { name: 'f', cords: [], boxes: [control(1, [plain(40), plain(30)]), control(2, [plain(20)])] };
+		const elseHoldsMost: Graph = { name: 'f', cords: [], boxes: [control(1, [plain(10), { name: 'b', cords: [], boxes: [control(1, [plain(45)])] }])] };
+		const whole = layoutGraph(twoBranches).places;
+		const outer = layoutGraph(elseHoldsMost).places.get(1);
+		assert.deepStrictEqual({
+			twoBranchesOpen: !!whole.get(1)?.branches,
+			oneBranchOpen: !!whole.get(2)?.branches,
+			outerOpen: !!outer?.branches,
+			innerOfSecondOpen: !!outer?.branches?.[1].layout.places.get(1)?.branches,
+		}, { twoBranchesOpen: false, oneBranchOpen: true, outerOpen: true, innerOfSecondOpen: false });
 	});
 });

@@ -59,7 +59,7 @@ import { fileGraph } from '../../common/graph/fileGraph.js';
 import { Box, Graph } from '../../common/graph/graph.js';
 import { LanguageTable, ModulePaths } from '../../common/graph/languages.js';
 import { layoutGraph, Layout, Place } from '../../common/graph/layout.js';
-import { folderBoxIds, GraphLevel, upStep } from '../../common/graph/levels.js';
+import { branchTitle, folderSteps, GraphLevel, openedSteps, OpenedStep, OpenStep, parseOpenSteps, stepKeyName, upStep } from '../../common/graph/levels.js';
 import { CORD_COLOURS, CordColour, cordKey, parseCordColours, withCordColour } from '../../common/graph/cordColours.js';
 import { boxKey, placeBoxes, Positions } from '../../common/graph/positions.js';
 import { readPlan } from '../../common/graph/plan.js';
@@ -90,7 +90,7 @@ export interface IGraphEditorOptions extends ITextEditorOptions {
 interface GraphState {
 	top: Graph;
 	version: number; // the model version the graph was read from
-	path: number[];  // ids of the opened boxes, outermost first
+	path: OpenStep[]; // the opened boxes and the branch shown of each, outermost first
 }
 
 /** The selected box or cord. */
@@ -289,12 +289,14 @@ export class GraphEditor extends EditorPane {
 		const graph = this._graph = append(root, $('.graph'));
 
 		this._register(addDisposableListener(title, EventType.CLICK, event => {
-			const crumb = event.target instanceof Element ? event.target.closest('[data-depth], [data-folder], [data-file]') : null;
+			const crumb = event.target instanceof Element ? event.target.closest('[data-depth], [data-folder], [data-file], [data-branch]') : null;
 			if (!crumb) {
 				return;
 			}
 			const folder = crumb.getAttribute('data-folder');
-			if (folder !== null) {
+			if (crumb.hasAttribute('data-branch')) {
+				this._showBranch(Number(crumb.getAttribute('data-branch')));
+			} else if (folder !== null) {
 				this._goToFolder(folder);
 			} else if (crumb.hasAttribute('data-file')) {
 				void this._replaceWithFile();
@@ -465,7 +467,7 @@ export class GraphEditor extends EditorPane {
 		super.setOptions(options);
 		const folder = (options as IGraphEditorOptions | undefined)?.folder;
 		if (this._state && folder !== undefined && this.input instanceof GraphEditorInput && this.input.level === 'repository') {
-			this._state.path = folderBoxIds(this._state.top, folder);
+			this._state.path = folderSteps(this._state.top, folder);
 			this._draw();
 			return;
 		}
@@ -564,7 +566,7 @@ export class GraphEditor extends EditorPane {
 			if (read !== this._reads || this.input !== input) {
 				return;
 			}
-			const path = isListed && this._state ? this._state.path : folderBoxIds(graph, this._pendingFolder ?? '');
+			const path = isListed && this._state ? this._state.path : folderSteps(graph, this._pendingFolder ?? '');
 			this._state = { top: graph, version: this._version(), path };
 			this._pendingFolder = undefined;
 			this._draw();
@@ -708,18 +710,18 @@ export class GraphEditor extends EditorPane {
 		this._paintSelection();
 	}
 
-	/** Draws the shown graph: the top graph, or the first branch of the last opened box. */
+	/** Draws the shown graph: the top graph, or the chosen branch of the last opened box. */
 	private _draw(): void {
 		const shown = this._shownGraph();
 		if (!shown || !this._title || !this._graph) {
 			return;
 		}
-		const layout = this._layoutShownGraph(shown.graph, shown.names);
+		const layout = this._layoutShownGraph(shown.graph, shown.key);
 		// Routing every cord on each pointer move makes a drag stutter: cords go around boxes again when the box is dropped.
 		const cordStyle: CordStyle = this._configurationService.getValue(CORD_STYLE_SETTING) === 'straight' ? 'straight' : 'curved';
 		const tree = renderTree(shown.graph, layout, !this._boxDrag?.moved, cordStyle);
 		const input = this.input instanceof GraphEditorInput ? this.input : undefined;
-		const drawn = JSON.stringify([input?.level, shown.names, tree]);
+		const drawn = JSON.stringify([input?.level, shown.key, tree]);
 		if (drawn === this._drawn) {
 			return;
 		}
@@ -745,6 +747,7 @@ export class GraphEditor extends EditorPane {
 			}
 			crumbs.push(depth < shown.names.length - 1 ? $('span.crumb', { 'data-depth': String(depth) }, name) : name);
 		}
+		crumbs.push(...this._branchCrumbs(shown.opened.at(-1)));
 		// An empty graph keeps its breadcrumb, so the levels above stay one click away.
 		if (shown.graph.boxes.length === 0) {
 			crumbs.push(' — ', localize('opaqueGraph.emptyGraph', "nothing to draw"));
@@ -824,17 +827,44 @@ export class GraphEditor extends EditorPane {
 		}
 	}
 
-	private _shownGraph(): { graph: Graph; names: string[]; key: string } | undefined {
+	/** The switch between the branches of the last opened box: one crumb per branch, the shown one marked. A box with one branch has none. */
+	private _branchCrumbs(last: OpenedStep | undefined): HTMLElement[] {
+		const branches = last?.box.branches ?? [];
+		if (!last || branches.length < 2) {
+			return [];
+		}
+		return branches.map((branch, index) => {
+			const isShown = index === last.branch;
+			const attributes = { 'data-branch': String(index), ...(isShown && { 'aria-current': 'true' }) };
+			return $(isShown ? 'span.crumb.branch-crumb.current' : 'span.crumb.branch-crumb', attributes, branchTitle(branch.name) || String(index + 1));
+		});
+	}
+
+	/** Shows another branch of the last opened box. */
+	private _showBranch(branch: number): void {
+		const state = this._state;
+		const last = state?.path.at(-1);
+		if (!state || !last || last.branch === branch) {
+			return;
+		}
+		state.path = [...state.path.slice(0, -1), { id: last.id, branch }];
+		this._selection = undefined; // the ids of the other graph mean other boxes
+		this._draw();
+		this._fit(FIT_ZOOM);
+	}
+
+	private _shownGraph(): { graph: Graph; opened: OpenedStep[]; names: string[]; key: string } | undefined {
 		const state = this._state;
 		const input = this.input;
 		if (!state || !(input instanceof GraphEditorInput)) {
 			return undefined;
 		}
-		const opened = openedBoxes(state.top, state.path);
-		state.path = opened.map(box => box.id);
-		const graph = shownGraph(state.top, opened);
-		const names = [state.top.name, ...opened.map(box => box.label)];
-		return { graph, names, key: this._graphKey(input, names) };
+		const opened = openedSteps(state.top, state.path);
+		state.path = opened.map(step => ({ id: step.box.id, branch: step.branch }));
+		const graph = opened.at(-1)?.graph ?? state.top;
+		const names = [state.top.name, ...opened.map(step => step.box.label)];
+		const keyNames = [state.top.name, ...opened.map(step => stepKeyName(step.box, step.branch))];
+		return { graph, opened, names, key: this._graphKey(input, keyNames) };
 	}
 
 	private _graphKey(input: GraphEditorInput, names: readonly string[]): string {
@@ -895,7 +925,7 @@ export class GraphEditor extends EditorPane {
 		if (!this._state) {
 			return;
 		}
-		const closedId = this._state.path[depth];
+		const closedId = this._state.path[depth]?.id;
 		this._state.path = this._state.path.slice(0, depth);
 		const place = closedId === undefined ? undefined : this._placeOfBox(closedId);
 		this._selection = undefined; // the ids of the other graph mean other boxes
@@ -965,14 +995,14 @@ export class GraphEditor extends EditorPane {
 		this._storageService.store(this._storageKey, JSON.stringify(all), StorageScope.WORKSPACE, StorageTarget.MACHINE);
 	}
 
-	private _layoutShownGraph(graph: Graph, names: readonly string[]): Layout {
+	private _layoutShownGraph(graph: Graph, graphKey: string): Layout {
 		const input = this.input;
 		// A row wider than the pane at 75 % zoom continues below, so the first view of a level stays readable.
 		const maxRowWidth = this._root ? Math.max(MIN_ROW_WIDTH, this._root.clientWidth / FIT_ZOOM) : undefined;
 		if (!(input instanceof GraphEditorInput)) {
 			return layoutGraph(graph, 1, maxRowWidth);
 		}
-		return placeBoxes(layoutGraph(graph, 1, maxRowWidth), graph, this._readPositions(this._graphKey(input, names)));
+		return placeBoxes(layoutGraph(graph, 1, maxRowWidth), graph, this._readPositions(graphKey));
 	}
 
 	private _onPointerDown(event: PointerEvent): void {
@@ -1029,7 +1059,7 @@ export class GraphEditor extends EditorPane {
 		if (!graph || !box) {
 			return;
 		}
-		const place = this._layoutShownGraph(graph.graph, graph.names).places.get(id);
+		const place = this._layoutShownGraph(graph.graph, graph.key).places.get(id);
 		if (!place) {
 			return;
 		}
@@ -1534,7 +1564,7 @@ export class GraphEditor extends EditorPane {
 		if (model.getVersionId() !== version || !shown) {
 			return;
 		}
-		const place = this._layoutShownGraph(shown.graph, shown.names).places.get(id);
+		const place = this._layoutShownGraph(shown.graph, shown.key).places.get(id);
 		const end = model.getPositionAt(range.end);
 		this._openCodeBoxEditor(model, {
 			firstLine: model.getPositionAt(range.start).lineNumber,
@@ -1554,7 +1584,7 @@ export class GraphEditor extends EditorPane {
 		// A box drawn closed opens, as its marker promises, also when it is drawn inside another box.
 		const closed = target.closest('g.box[data-opens]');
 		if (closed) {
-			this._openBranches((closed.getAttribute('data-opens') ?? '').split(' ').map(Number));
+			this._openBranches(parseOpenSteps(closed.getAttribute('data-opens') ?? ''));
 			return;
 		}
 		const box = target.closest('g.box[data-id]');
@@ -1646,12 +1676,12 @@ export class GraphEditor extends EditorPane {
 		if (!state || state.version !== this._version()) {
 			return undefined;
 		}
-		return shownGraph(state.top, openedBoxes(state.top, state.path)).boxes.find(box => box.id === id);
+		return this._shownGraph()?.graph.boxes.find(box => box.id === id);
 	}
 
 	/** The box a new box at `at` follows: the box whose bottom edge is nearest above the point, ties to the nearer one sideways; else the parameters box. */
-	private _anchorAt(graph: Graph, names: readonly string[], at: { x: number; y: number }): Box | undefined {
-		const places = this._layoutShownGraph(graph, names).places;
+	private _anchorAt(graph: Graph, graphKey: string, at: { x: number; y: number }): Box | undefined {
+		const places = this._layoutShownGraph(graph, graphKey).places;
 		let above: { box: Box; bottom: number; sideways: number } | undefined;
 		for (const box of graph.boxes) {
 			const place = places.get(box.id);
@@ -1682,11 +1712,14 @@ export class GraphEditor extends EditorPane {
 		if (state.version !== model.getVersionId() || textModel.isReadonly() || this._isReadOnlyGraph()) {
 			return;
 		}
-		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
-		const names = [state.top.name, ...openedBoxes(state.top, state.path).map(box => box.label)];
+		const shownState = this._shownGraph();
+		if (!shownState) {
+			return;
+		}
+		const { graph: shown, key: graphKey } = shownState;
 		const selection = this._selection;
 		const selected = selection?.kind === 'box' ? shown.boxes.find(box => box.id === selection.id) : undefined;
-		const anchor = at ? this._anchorAt(shown, names, at) : selected ?? defaultAnchor(shown.boxes);
+		const anchor = at ? this._anchorAt(shown, graphKey, at) : selected ?? defaultAnchor(shown.boxes);
 		if (!anchor) {
 			return;
 		}
@@ -1709,7 +1742,7 @@ export class GraphEditor extends EditorPane {
 		}
 		const position = model.getPositionAt(insertion.cursor);
 		const insertedLine = insertedLineText(insertion.edit, insertion.cursor);
-		const place = this._layoutShownGraph(shown, names).places.get(after.id);
+		const place = this._layoutShownGraph(shown, graphKey).places.get(after.id);
 		const origin = at ?? (place && { x: place.x, y: place.y + place.height + NEW_BOX_GAP_BELOW });
 		const openBox = (cursor: Position): void => this._openCodeBoxEditor(model, {
 			firstLine: position.lineNumber,
@@ -1882,7 +1915,10 @@ export class GraphEditor extends EditorPane {
 		if (!sender || !receiver || !model || !state || this._isReadOnlyGraph()) {
 			return;
 		}
-		const shown = shownGraph(state.top, openedBoxes(state.top, state.path));
+		const shown = this._shownGraph();
+		if (!shown) {
+			return;
+		}
 		const source = model.getValue();
 		const input = this.input;
 		if (!(input instanceof GraphEditorInput)) {
@@ -1890,7 +1926,7 @@ export class GraphEditor extends EditorPane {
 		}
 		// Every identifier of the file counts: a name in a nested block or outside the function must not be taken again.
 		const fileNames = await this._graphLanguageService.withTree(source, model.getLanguageId(), basename(input.resource), (root, table) => this._identifierNames(root, table)) ?? [];
-		const shownNames = shown.boxes.flatMap(box => [...box.inlets, ...box.outlets]);
+		const shownNames = shown.graph.boxes.flatMap(box => [...box.inlets, ...box.outlets]);
 		const usedNames = [...fileNames, ...shownNames];
 		const name = await this._quickInputService.input({
 			value: freeValueName(usedNames),
@@ -2111,14 +2147,14 @@ export class GraphEditor extends EditorPane {
 		applyTextEdits(model, [{ start: lineStart - breakLength, end: lineStart + insertedLine.length, text: '' }]);
 	}
 
-	/** Shows the inside of the box that `ids` leads to: a box of the shown graph, then a box in its first branch, and so on. */
-	private _openBranches(ids: readonly number[]): void {
+	/** Shows the inside of the box that `steps` leads to: a box of the shown graph, then a box in that step's branch, and so on. */
+	private _openBranches(steps: readonly OpenStep[]): void {
 		const state = this._state;
 		if (!state) {
 			return;
 		}
-		const place = this._placeOfBox(ids[0]);
-		state.path = [...state.path, ...ids];
+		const place = this._placeOfBox(steps[0].id);
+		state.path = [...state.path, ...steps];
 		this._selection = undefined; // the ids of the other graph mean other boxes
 		this._draw();
 		this._fit(FIT_ZOOM);
@@ -2138,7 +2174,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		if (!reveal && box.branches?.length) {
-			this._openBranches([box.id]);
+			this._openBranches([{ id: box.id, branch: 0 }]);
 			return;
 		}
 		if (input.level === 'repository') {
@@ -2181,7 +2217,7 @@ export class GraphEditor extends EditorPane {
 	/** Where the box with this id sits in the graph shown now. */
 	private _placeOfBox(id: number): Place | undefined {
 		const shown = this._shownGraph();
-		return shown && this._layoutShownGraph(shown.graph, shown.names).places.get(id);
+		return shown && this._layoutShownGraph(shown.graph, shown.key).places.get(id);
 	}
 
 	/** Plays the CSS animation `animation` on the drawing, growing from the centre of `place` (a box's place in the graph the drawing replaced, at zoom 1). */
@@ -2243,27 +2279,6 @@ export class GraphEditor extends EditorPane {
 /** The box's label for a message: without the `;` that ends a statement, since the message goes on after it. */
 function labelOf(box: Box): string {
 	return box.label.replace(/;\s*$/, '');
-}
-
-/** The boxes opened along `ids`, outermost first. Stops at the first id that is no box with branches. */
-function openedBoxes(top: Graph, ids: readonly number[]): Box[] {
-	const opened: Box[] = [];
-	let graph = top;
-	for (const id of ids) {
-		const box = graph.boxes.find(entry => entry.id === id);
-		const next = box?.branches?.[0]?.graph;
-		if (!box || !next) {
-			break;
-		}
-		opened.push(box);
-		graph = next;
-	}
-	return opened;
-}
-
-/** The graph the pane shows: the top graph, or the first branch of the last opened box. */
-function shownGraph(top: Graph, opened: readonly Box[]): Graph {
-	return opened.at(-1)?.branches?.[0]?.graph ?? top;
 }
 
 /** Options of the code editor for a new line: a plain editor with no gutter, minimap or line numbers. */

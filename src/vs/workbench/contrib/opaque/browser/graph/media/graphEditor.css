@@ -121,6 +121,20 @@
 	text-decoration: underline;
 }
 
+.opaque-graph-editor .crumb.branch-crumb {
+	margin-left: 6px;
+	padding: 0 6px;
+	border-radius: 4px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.opaque-graph-editor .crumb.branch-crumb[aria-current] {
+	cursor: default;
+	text-decoration: none;
+	color: var(--vscode-foreground);
+	background-color: var(--vscode-toolbar-hoverBackground);
+}
+
 /* A box is a dark patcher object with plugdata's corner radius (2.75 px); only its selection takes the accent. */
 .opaque-graph-editor .box-rect {
 	fill: var(--opx-patch-box);

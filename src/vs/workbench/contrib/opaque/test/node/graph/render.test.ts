@@ -60,13 +60,13 @@ suite('Opaque - Graph render', () => {
 		assert.strictEqual(renderGraph(importBox, layoutGraph(importBox)).includes('class="outlet unnamed"'), false);
 	});
 
-	test('gives a closed box inside a first branch the way to open it, and promises nothing in a later branch', () => {
+	test('gives a closed box the way to open it, with the branch it lies in when that is a later one', () => {
 		const loop = (id: number): Graph['boxes'][number] => ({ id, label: 'for x', start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: [{ name: 'body', graph: { name: 'body', boxes: [], cords: [] } }] });
 		const first = loop(2);
 		const later = loop(3);
 		const graph: Graph = { name: 'f', cords: [], boxes: [{ id: 1, label: 'if x', start: 0, end: 0, inlets: [], outlets: [], kind: 'control', branches: [{ name: 'then', graph: { name: 'then', boxes: [first], cords: [] } }, { name: 'else', graph: { name: 'else', boxes: [later], cords: [] } }] }] };
 		const svg = renderGraph(graph, layoutGraph(graph, 1, MAX_ROW_WIDTH, new Set([first, later])));
-		assert.deepStrictEqual({ markers: svg.match(/class="opens"/g)?.length, ways: [...svg.matchAll(/data-opens="([^"]*)"/g)].map(match => match[1]) }, { markers: 1, ways: ['1 2'] });
+		assert.deepStrictEqual({ markers: svg.match(/class="opens"/g)?.length, ways: [...svg.matchAll(/data-opens="([^"]*)"/g)].map(match => match[1]) }, { markers: 2, ways: ['1 2', '1:1 3'] });
 	});
 
 	test('draws the branches of a control box inside it, with nothing in them for the pane to find', () => {
