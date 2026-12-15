@@ -6,6 +6,7 @@
 import './graph/graph.contribution.js';
 import './start/start.contribution.js';
 import './look/look.contribution.js';
+import './look/copilot.contribution.js';
 import './look/look.css';
 import './look/tokens.css';
 import './look/titleBar.css';
@@ -25,3 +26,4 @@ import './look/dialogs.css';
 import './look/debug.css';
 import './look/views.css';
 import './look/motion.css';
+import './look/copilot.css';
