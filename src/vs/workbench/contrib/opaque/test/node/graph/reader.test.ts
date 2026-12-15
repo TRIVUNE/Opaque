@@ -1301,6 +1301,38 @@ func f(items []int) int {
 		]);
 	});
 
+	test('reads an if and a return whose node types end in expr, even when other nodes wrap them', async () => {
+		const source = 'fun mix(input : float64) : float64\n  if input > 1.0 then return clamp(input)\n  input\n';
+		const language = await loadLanguage(wasmDirs, 'koka');
+		const graph = readGraph(source, language, tableFor('koka', language), 0);
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes.map(box => ({ label: box.label, kind: box.kind, exits: box.exits })), [
+			{ label: 'in', kind: undefined, exits: undefined },
+			{ label: 'if input > 1.0 then return clamp(input)', kind: 'control', exits: ['return'] },
+			{ label: 'input', kind: undefined, exits: undefined },
+		]);
+	});
+
+	test('a value definition does not take the parameters of the lambda inside it', async () => {
+		const source = 'mix : Double -> Double\nmix input = f\n  where\n    sum : Double\n    sum = foldl (\\acc, s => acc + s) 0 input\n    f : Double\n    f = sum\n';
+		const language = await loadLanguage(wasmDirs, 'idris');
+		const graph = readGraph(source, language, tableFor('idris', language), 0);
+		assert.ok(graph);
+
+		const where = graph.boxes.find(box => box.kind === 'binding')?.branches?.[0].graph;
+		assert.deepStrictEqual(where?.boxes.filter(box => box.kind === undefined && box.outlets.includes('sum')).map(box => box.label), ['sum = foldl (\\acc, s => acc + s) 0 input']);
+	});
+
+	test('a parameter node type does not make the name of the function a parameter', async () => {
+		const source = '---- MODULE Mixer ----\nMix(input, gain) ==\n    LET f(x) == x * gain\n    IN f(input)\n====\n';
+		const language = await loadLanguage(wasmDirs, 'tlaplus');
+		const graph = readGraph(source, language, tableFor('tlaplus', language), 0);
+		assert.ok(graph);
+
+		assert.deepStrictEqual(graph.boxes[0].outlets, ['input', 'gain']);
+	});
+
 	test('loads a grammar after a failed load of it', async () => {
 		// Zig is only in the grammars folder, so the first load fails; the second must not get the cached failure.
 		await assert.rejects(loadLanguage([vsCodeWasmDir], 'zig'));

@@ -10,13 +10,13 @@ import { callCallee } from './calls.js';
 import { collectReadInlets, collectWrittenIdentifiers } from './writes.js';
 
 // Node type names of statements that hold branches, matched generically in every language.
-const CONTROL_TYPES = /(^|_)(if|unless|for|foreach|each|while|until|do|loop|repeat|switch|match|case|select|try|begin|conditional|condition)(_|$)/;
+const CONTROL_TYPES = /(^|_)(if|unless|for|foreach|each|while|until|do|loop|repeat|switch|match|case|select|try|begin|conditional|condition)(expr|exp)?(_|$)/; // Koka's ifexpr too
 
 // Form roles that hold branches.
 const CONTROL_ROLES = new Set(['loop', 'when', 'if']);
 
 // Node type names of statements that leave the current place early.
-const EXIT_TYPES = /^(return|throw|raise|break|continue|next)(_statement|_expression)?$/;
+const EXIT_TYPES = /^(return|throw|raise|break|continue|next)(_statement|_expression|expr|_exp)?$/;
 
 // Exit kind for each exit type prefix; raise and next are other languages' spellings.
 const EXIT_KINDS: Record<string, ExitKind> = {
@@ -49,9 +49,17 @@ const TESTED_FIELDS = ['condition', 'value'];
 // Fields on a branch clause that hold its label, not its statements.
 const CLAUSE_LABEL_FIELDS = ['value', 'pattern', 'condition', 'parameter'];
 
+/** The statement and the nodes it wraps one inside the other: Koka's statement > basicexpr > ifexpr. */
+function wrapped(statement: TreeSitter.Node): TreeSitter.Node[] {
+	const candidates = [statement];
+	for (let children = namedChildren(statement); children.length === 1; children = namedChildren(children[0])) {
+		candidates.push(children[0]);
+	}
+	return candidates;
+}
+
 export function controlNode(statement: TreeSitter.Node, table: LanguageTable): TreeSitter.Node | undefined {
-	const children = namedChildren(statement);
-	const candidates = children.length === 1 ? [statement, children[0]] : [statement];
+	const candidates = wrapped(statement);
 	for (const candidate of candidates) {
 		if (CONTROL_ROLES.has(formRole(candidate, table) ?? '')) {
 			return candidate;
@@ -251,8 +259,7 @@ export function holdsNoValue(statement: TreeSitter.Node): boolean {
 }
 
 export function exitKind(statement: TreeSitter.Node, table: LanguageTable): ExitKind | undefined {
-	const children = namedChildren(statement);
-	const candidates = children.length === 1 ? [statement, children[0]] : [statement];
+	const candidates = wrapped(statement);
 	for (const candidate of candidates) {
 		if (formRole(candidate, table) === 'exit') {
 			return 'return';

@@ -23,7 +23,8 @@ export function findParameterList(fn: TreeSitter.Node, body: TreeSitter.Node | n
 	let result: TreeSitter.Node | undefined;
 	const visit = (node: TreeSitter.Node): void => {
 		for (const child of namedChildren(node)) {
-			if (result || child.id === body?.id) {
+			// A function deeper in (Idris's lambda in sum = foldl (\acc, s => ...)) has its own parameters; a direct child is a header (Pascal's declProc).
+			if (result || child.id === body?.id || (node.id !== fn.id && table.functions.includes(child.type))) {
 				continue;
 			}
 			if (table.parameterLists.includes(child.type)) {
@@ -91,9 +92,9 @@ function flaggedParameters(fn: TreeSitter.Node, table: LanguageTable): string[] 
 /** The nodes that hold a function's parameters when it has no parameter list: parameter nodes outside its body, else an equation's left side. */
 export function looseParameterNodes(fn: TreeSitter.Node, body: TreeSitter.Node | null, table: LanguageTable): TreeSitter.Node[] {
 	const own: TreeSitter.Node[] = [];
-	// In the function or its signature (Clarity's function_signature > function_parameter).
+	// In the function or its signature (Clarity's function_signature > function_parameter); a name that has a parameter's node type is no parameter (TLA+'s identifier).
 	const visit = (node: TreeSitter.Node): void => namedChildren(node).forEach((child, index) => {
-		if (isParameterField(node.fieldNameForNamedChild(index)) || table.parameterTypes?.includes(child.type)) {
+		if (isParameterField(node.fieldNameForNamedChild(index)) || (table.parameterTypes?.includes(child.type) && node.fieldNameForNamedChild(index) !== 'name')) {
 			own.push(child);
 		} else if (child.id !== body?.id && !isFunction(child, table) && !table.blocks.includes(child.type)) {
 			visit(child);

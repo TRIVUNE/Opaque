@@ -296,6 +296,22 @@ const guessOverrides: Record<string, Partial<LanguageTable>> = {
 	eiffel: { functions: ['conversion_procedure'], blocks: ['attribute_or_routine', 'feature_body', 'quantifier_loop_body', 'loop_body'], bodyWrappers: ['effective_routine', 'internal'] },
 	// A closure { ... } is also every body: of a method, a loop, an if.
 	groovy: { blocks: ['switch_block', 'closure'] },
+	// A function is a function_clause whose name and args are fields; a match is match_expr; a name is a var; a call names its function in expr.
+	erlang: { functions: ['function_clause', 'anonymous_fun', 'fun_clause'], identifiers: ['var'], writes: [{ type: 'match_expr', field: 'lhs' }], calls: ['call'], callee: 'expr', parameterLists: ['expr_args'] },
+	// A funbody holds the parameters and the body of a declared function and of a fn; a decl is a val.
+	koka: { functions: ['funbody'], parameterLists: ['pparameters'], identifiers: ['id'] },
+	// A method has its parameters in a repeat_pattern; a let ... in is a declaration_expression whose in: holds the rest, as a sequential_expression.
+	fsharp: {
+		functions: ['method_or_prop_defn', 'fun_expression'],
+		parameterLists: ['repeat_pattern', 'argument_patterns'],
+		writes: [{ type: 'mutate_expression', field: 'assignee' }, { type: 'function_or_value_defn' }],
+		bindings: ['declaration_expression'],
+		bodyWrappers: ['sequential_expression'],
+	},
+	// A name used is an identifier_ref; an operator applied to arguments is a bound_op.
+	tlaplus: { body: 'definition', parameterTypes: ['identifier'], identifiers: ['identifier', 'identifier_ref'], calls: ['bound_op'], callee: 'name' },
+	// The goals are joined as nested conjunctive_goals; the function_rule holds them in its goal field.
+	picat: { body: 'goal', blocks: ['conjunctive_goal'], bodyWrappers: ['conjunctive_goal'] },
 	// The parameters are a funcdefargs list.
 	jq: { parameterLists: ['funcdefargs'] },
 	// The method is a signature and a function_body side by side; no node holds both.

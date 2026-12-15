@@ -44,14 +44,14 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | elm | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | elvish | mix | ok | ok | ok | n/a | ok | ok | ok | ok |
 | enforce | Mix | ok | ok | ok | ok | ok | n/a | ok | ok |
-| erlang | mix | MISSING (writes) | MISSING (writes) | MISSING (reads, writes) | n/a | n/a | MISSING (reads) | MISSING (writes) | MISSING (reads) |
+| erlang | mix | ok | ok | MISSING (writes) | n/a | n/a | ok | ok | ok |
 | faust | mix | ok | ok | n/a | n/a | n/a | ok | ok | ok |
 | fennel | mix | ok | ok | ok | ok | n/a | ok | ok | MISSING (reads) |
 | fish | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | forth | NO GRAPH | MISSING (no graph) | n/a | MISSING (no graph) | n/a | MISSING (no graph) | n/a | n/a | n/a |
 | fortran | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | freebasic | Mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
-| fsharp | sum | MISSING (writes) | MISSING (writes) | MISSING (kind, reads, writes) | MISSING (writes) | n/a | MISSING (kind, reads) | MISSING (writes) | MISSING (reads) |
+| fsharp | this.Mix | ok | ok | ok | ok | n/a | ok | ok | ok |
 | func | mix | ok | ok | MISSING (writes) | n/a | ok | n/a | ok | ok |
 | gap | Mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | gdscript | mix | ok | ok | ok | ok | ok | ok | MISSING (writes) | MISSING (reads) |
@@ -69,7 +69,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | haskell | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | haxe | mix | ok | ok | n/a | MISSING (writes) | MISSING (exits) | n/a | ok | ok |
 | hlsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
-| idris | mix | ok | MISSING (writes) | ok | n/a | n/a | ok | ok | ok |
+| idris | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | ispc | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | janet-simple | mix | ok | ok | ok | ok | n/a | ok | ok | ok |
 | java | mix | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -78,7 +78,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | jsonnet | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | julia | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | kcl | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
-| koka | NO GRAPH | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | n/a | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) | MISSING (no graph) |
+| koka | mix | ok | ok | ok | n/a | ok | ok | ok | ok |
 | kotlin | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | koto | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | leo | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
@@ -102,7 +102,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | perl | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | php-only | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | php | mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| picat | mix | ok | ok | MISSING (kind) | n/a | n/a | MISSING (kind) | ok | MISSING (reads) |
+| picat | mix | ok | ok | ok | n/a | n/a | MISSING (kind) | ok | ok |
 | pkl | mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | pony | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | powershell | Mix | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -135,7 +135,7 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | tact | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | tcl | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
 | teal | Mixer:mix | ok | ok | ok | ok | ok | ok | ok | ok |
-| tlaplus | Mix | ok | ok | MISSING (reads) | n/a | n/a | MISSING (reads) | ok | MISSING (reads) |
+| tlaplus | Mix | ok | ok | ok | n/a | n/a | ok | ok | ok |
 | tolk | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | tsx | mix | ok | ok | ok | ok | ok | ok | ok | ok |
 | typescript | mix | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -150,4 +150,17 @@ Languages: 138. Grammars skipped as not programming languages (listed by reason 
 | wgsl | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | zig | mix | ok | ok | ok | ok | ok | n/a | ok | ok |
 | zsh | mix | ok | ok | ok | n/a | ok | n/a | ok | ok |
-| **ok / MISSING / n/a** | | 124 / 14 / 0 | 126 / 11 / 1 | 108 / 26 / 4 | 79 / 5 / 54 | 90 / 10 / 38 | 78 / 11 / 49 | 125 / 12 / 1 | 116 / 21 / 1 |
+| **ok / MISSING / n/a** | | 127 / 11 / 0 | 130 / 7 / 1 | 112 / 22 / 4 | 80 / 4 / 54 | 91 / 9 / 38 | 82 / 7 / 49 | 128 / 9 / 1 | 121 / 16 / 1 |
+
+## Known gaps
+
+- elixir: a def is an ordinary call (call target: def) and = is a binary_operator like +, so the grammar gives no node for a function, a write, a loop or a with; reading them needs a new table rule for calls that define (over 20 lines); a fold with a lambda is a call, which has no box kind of its own
+- erlang: loop: lists:foldl(fun ...) is a call that takes a function value; the reader has no box kind for a fold, so no control or function box writes sum
+- fennel: result: the let at the end of the function is a binding with its own expression, and the reader moves a binding that is a direct child of the function in front of the statements (as Haskells where), so the box that reads f and y is not last; keeping its place loses ok cells of EDIT_COVERAGE.md
+- haskell-literate: the grammar parses only the line structure (bird_line, prose_line); the Haskell of each line is one unparsed haskell_code token, so a graph needs the code parsed again as Haskell (an injection, not a table rule)
+- jq: loop, binding and result: reduce ... as $sum | rest and ... as $y | rest chain through the chained_binding fields of one query node; no node holds a binding and the expression after it, and reduce is no control node (needs over 20 lines)
+- nix: loop: lib.foldl (acc: s: ...) is a call that takes a function value, so no control or function box writes sum; property and exit: Nix has no field to set and no early return (the facts in expected.json are not changed, but they do not apply to Nix)
+- picat: lambda: lambda([X], X * Gain) is an ordinary function_call whose function is the atom lambda; the grammar has no node for a function value
+- racket: loop: (define sum (for/fold ...)) is a write whose value is the loop; a box is either that statement (local) or that loop, and one box cannot be both
+- sml: params, loop, lambda and result: reading fun and fn as functions (fmrule, mrule) draws the graph, but then the edits add and delete of EDIT_COVERAGE.md, ok today on the unread graph, turn MISSING, because a valbind node holds no val keyword (needs a binding granularity change in the edit code)
+- unison: result: the application f y is two loose regular_identifier nodes side by side, with no application node, so no box reads f and y together

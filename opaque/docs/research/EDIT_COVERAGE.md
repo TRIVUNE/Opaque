@@ -46,14 +46,14 @@ Languages: 138.
 | elm | ok | ok | ok | PARSE ERROR (in file) |
 | elvish | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | enforce | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
-| erlang | ok | NOT OFFERED (no line) | MISSING (gain) | PARSE ERROR (in clause_body) |
+| erlang | ok | NOT OFFERED (no form) | MISSING (gain) | PARSE ERROR (in clause_body) |
 | faust | ok | ok | ok | PARSE ERROR (in program) |
 | fennel | ok | ok | ok | ok |
 | fish | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | forth | NO GRAPH | NO GRAPH | NO GRAPH | NO GRAPH |
 | fortran | ok | NOT OFFERED (bare value does not parse) | ok | ok |
 | freebasic | ok | NOT OFFERED (bare value does not parse) | MISSING (gain) | ok |
-| fsharp | MISSING (one more box with the same code) | NOT OFFERED (no line) | NOT OFFERED (no call) | PARSE ERROR (missing identifier) |
+| fsharp | ok | ok | MISSING (gain) | PARSE ERROR (in file) |
 | func | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
 | gap | ok | NOT OFFERED (bare value does not parse) | ok | ok |
 | gdscript | ok | NOT OFFERED (no form) | ok | ok |
@@ -80,7 +80,7 @@ Languages: 138.
 | jsonnet | ok | ok | NOT OFFERED (no call) | PARSE ERROR (in ERROR) |
 | julia | ok | ok | ok | ok |
 | kcl | ok | NOT OFFERED (no form) | ok | ok |
-| koka | NO GRAPH | NO GRAPH | NO GRAPH | NO GRAPH |
+| koka | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | kotlin | ok | ok | PARSE ERROR (in statements) | ok |
 | koto | ok | NOT OFFERED (no form) | ok | ok |
 | leo | ok | NOT OFFERED (no form) | ok | ok |
@@ -104,7 +104,7 @@ Languages: 138.
 | perl | ok | NOT OFFERED (no form) | PARSE ERROR (in scalar) | ok |
 | php-only | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
 | php | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
-| picat | PARSE ERROR (in function_rule) | NOT OFFERED (bare value does not parse) | MISSING (gain) | PARSE ERROR (in predicate_rule) |
+| picat | ok | NOT OFFERED (no form) | MISSING (gain) | PARSE ERROR (in function_rule) |
 | pkl | ok | NOT OFFERED (bare value does not parse) | NOT OFFERED (no call) | PARSE ERROR (in module) |
 | pony | ok | NOT OFFERED (no form) | ok | ok |
 | powershell | ok | NOT OFFERED (no form) | MISSING (gain) | ok |
@@ -137,7 +137,7 @@ Languages: 138.
 | tact | ok | NOT OFFERED (no form) | ok | ok |
 | tcl | ok | NOT OFFERED (no form) | NOT OFFERED (no call) | ok |
 | teal | ok | NOT OFFERED (bare value does not parse) | ok | ok |
-| tlaplus | ok | ok | NOT OFFERED (no call) | PARSE ERROR (in ERROR) |
+| tlaplus | ok | ok | ok | PARSE ERROR (in ERROR) |
 | tolk | ok | NOT OFFERED (no form) | ok | ok |
 | tsx | ok | ok | ok | ok |
 | typescript | ok | ok | ok | ok |
@@ -152,4 +152,4 @@ Languages: 138.
 | wgsl | ok | NOT OFFERED (bare value does not parse) | NOT OFFERED (no call) | ok |
 | zig | ok | NOT OFFERED (no form) | ok | ok |
 | zsh | ok | ok | ok | ok |
-| **ok / other** | 123 / 15 | 31 / 107 | 86 / 52 | 112 / 26 |
+| **ok / other** | 126 / 12 | 32 / 106 | 87 / 51 | 113 / 25 |

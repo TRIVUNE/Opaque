@@ -55,6 +55,7 @@ type Expectation = Fact | string;
 interface Expectations {
 	skip: Record<string, string[]>;                                  // reason → grammars that are not programming languages
 	languages: Record<string, Partial<Record<Feature, Expectation>>>; // grammar → overrides of the default facts
+	gaps?: Record<string, string>;                                   // grammar → why a MISSING cell stays MISSING
 }
 
 /** The names of the conditions of `fact` that the candidate fails; empty when it satisfies them all. */
@@ -158,6 +159,7 @@ async function renderCoverage(): Promise<string> {
 		...rows.map(row => `| ${row.join(' | ')} |`),
 		`| **ok / MISSING / n/a** | | ${totals.join(' | ')} |`,
 		'',
+		...Object.keys(expectations.gaps ?? {}).length > 0 ? ['## Known gaps', '', ...Object.entries(expectations.gaps ?? {}).map(([grammar, reason]) => `- ${grammar}: ${reason}`), ''] : [],
 	];
 	return lines.join('\n');
 }
