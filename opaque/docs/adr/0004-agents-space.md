@@ -1,6 +1,6 @@
 # 0004: The Agents space is an extension that drives the user's own agent programs
 
-Status: accepted (user, 2026-12-16: "just do it the way T3 does it"). Research: `opaque/docs/research/AGENTS_SPACE.md`.
+Status: decisions 1, 3 and 5 replaced by ADR 0005 the same day (user, 2026-12-16: T3 Code itself, so the phone and other machines work). Accepted before that (user: "just do it the way T3 does it"). Research: `opaque/docs/research/AGENTS_SPACE.md`.
 
 ## Decisions
 

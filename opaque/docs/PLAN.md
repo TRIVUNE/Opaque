@@ -305,6 +305,13 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 - [x] Build `opaque-terminal` with the other built-in extensions, so a fresh checkout and a release include it. Done 2026-12-11 (user allowed one upstream line): `build/lib/extensions.ts` lists its `esbuild.mts` with the extensions' esbuilt media, so `build-fast` and `compile-extension-media` write `dist/`; a release already bundles every extension that has an `esbuild.mts`.
 
 ### Step 5.d: Agents space (user, 2026-12-16; D31)
+**Changed 2026-12-16 (user; ADR 0005): the Agents space is T3 Code's own server in OPX's browser tab, so the phone and other machines work.** T1 to T5 come first. They replace AG2 to AG2e, AG3b and the chat part of AG3. AG4 to AG7 are checked again after T3.
+- [ ] T1. T3 Code runs in the background on this PC, reachable through Tailscale with HTTPS. *Check:* its page opens on the laptop at the machine's Tailscale address, and not from a device outside the user's Tailscale network.
+- [ ] T2. OPX opens it: Open Agents, to the side, in several tabs; starts it when nothing answers; pairs the tab by itself. *Check:* unit tests; in the dev build an answer from Claude on the plan.
+- [ ] T3. A second machine and the phone: set up, paired once, used from both. *Check:* by hand, a thread started on the laptop is approved on the phone.
+- [ ] T4. Neovim look for all of OPX and for T3 Code's page: one palette, the editor font, OPX's logo. The user picks from pictures first. *Check:* screenshots.
+- [ ] T5. Code to agent: send the file, the selection or a graph box to a thread. *Check:* unit tests; by hand.
+
 Read `research/AGENTS_SPACE_CODE.md` before each unit: what the code of T3 Code, Warp, Ghostty, Neovim and VSCodeVim does, and the rule it gives OPX.
 - [x] AG0. VS Code's chat is called Copilot, with the Copilot icon, without a change to VS Code's files (`look/copilot.contribution.ts`, `look/copilot.css`). *Check:* dev build: the panel title, its tab, the title bar button and the empty chat. Done 2026-12-16. Command names still say Chat.
 - [x] AG1. The features (user, 2026-12-16: the suggested ones): P1 P2 P3 P4 P6, L1 to L5, C1 to C7 and C10, S1 to S4, G1 to G4 and G6 to G8, T1 T2 T4, N1 to N5. Added the same day after the full check of the five programs (`research/AGENTS_SPACE_COVERAGE.md`; user: "grab everything that is best"): P8 P9 L9 C16 to C21 C23 T7 T8 N7 to N10; and, after the user's correction and a reading of T3 Code's provider code, S5 S6 C12. The rest of `research/AGENTS_SPACE.md` waits. Built T3 Code's way: OPX starts the user's own agent program (ADR 0004).
