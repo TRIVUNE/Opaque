@@ -65,3 +65,15 @@ Ghidra analysed `rex.exe` in full on the second try (51,293 functions; the first
 - `Sessions.Activity` is only a count used for shutting an idle server down (`activityTracker.enableIdleShutdown`), not the "needs you" order.
 
 For OPX: hc already repaints a viewer that is more than 4 MiB behind; if many idle agent terminals ever cost too much memory, Rex's suspend-to-snapshot is the idea to copy.
+
+## Rex's screen, from the Mac app's own files (2026-12-16)
+
+Read: the design-token file (`themes.json`: 41 themes, 73 tokens each), the interface texts and the names of the screen parts in the app binary, and one screenshot. No image, icon, theme or code copied. Exact sizes (gaps, radii) are not in these files.
+
+- **Surfaces are steps of one dark colour**, not boxes drawn with lines. In a near-black theme: window 10, pane 14, sidebar 16, raised 25, border 44, strong border 64 (of 255); text 237, secondary 129, tertiary 101; hover and selection are the text colour at about 5 and 8 %.
+- **Panes** (comfortable or compact): small gap, thin border, "ambient light at the edge of tabs, panes and windows". The active pane has an edge highlight with its own colour and opacity that fades or glides to the next pane; inactive panes dim their content and their surface separately. A header with a small icon, a bold title and the folder, shown always, on hover or never; its buttons appear on hover.
+- **State** sits in small capsules: in a pane's corner ("Exited"), in a tab (`TabStateCapsule`, `TabActivityMessageCapsule`: the tab carries the waiting program's message), with per-state switches for tab mark, notification, Dock badge and sound.
+- **Tabs** above or below the panes, or in a sidebar (sessions with their tabs, `PaneRow`, filter by activity). Motion is "Snappy", "Natural" or off, and off with Reduce Motion.
+- "Autobalance": panes even out when one opens or closes, but a divider the user dragged stays.
+
+For OPX: layered surfaces instead of lines; focus by a lighter edge and surface, not a red box; red only for "needs you"; state capsules; both tab places prototyped in `.workers/proto-agents/rex.html`.
