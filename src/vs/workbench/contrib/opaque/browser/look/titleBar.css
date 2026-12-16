@@ -38,16 +38,18 @@ body .monaco-workbench .menubar .toolbar-toggle-more {
 }
 
 /*
- * The switch "Code | Multiplexer" (windowSwitch.contribution.ts): two toolbar items drawn as one pill, 26px high.
- * Both keep their icon and text at every window width.
+ * The switch "Code | Multiplexer" (windowSwitch.contribution.ts): two icon buttons in one small track; the window you
+ * are in is the raised one.
  */
 body .monaco-workbench .part.titlebar .action-item.opaque-window-switch {
 	flex: none;
-	height: 26px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 24px;
 	margin: 0;
-	background-color: rgba(245, 245, 245, 0.05);
-	border-radius: 0;
-	font-size: 12px;
+	background-color: rgba(245, 245, 245, 0.06);
 }
 
 body .monaco-workbench .part.titlebar .action-item.opaque-window-switch.first {
@@ -61,28 +63,22 @@ body .monaco-workbench .part.titlebar .action-item.opaque-window-switch.last {
 	border-radius: 0 7px 7px 0;
 }
 
-body .monaco-workbench .part.titlebar .action-item.opaque-window-switch:has(.action-label.checked) {
-	background-color: rgba(245, 245, 245, 0.12);
-}
-
 body .monaco-workbench .part.titlebar .action-item.opaque-window-switch > .action-label {
 	display: flex;
 	align-items: center;
-	height: 100%;
-	padding: 0 10px 0 6px;
-	border-radius: inherit;
-	line-height: 26px;
-	white-space: nowrap;
-	opacity: 0.7;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 26px;
+	height: 20px;
+	padding: 0;
+	border-radius: 5px;
+	font-size: 14px;
+	opacity: 0.55;
+	transition: background-color 120ms ease-out, opacity 120ms ease-out;
 }
 
 body .monaco-workbench .part.titlebar .action-item.opaque-window-switch > .action-label.checked {
+	background-color: rgba(245, 245, 245, 0.16);
+	outline: none;
 	opacity: 1;
-	background: none;
-}
-
-body .monaco-workbench .part.titlebar .action-item.opaque-window-switch > .codicon {
-	align-self: center;
-	margin-left: 10px;
-	font-size: 14px;
 }

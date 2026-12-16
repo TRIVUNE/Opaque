@@ -5,8 +5,9 @@
 // One terminal pane can show a Claude Code chat of the session running in it. This module finds that session and
 // opens the chat; it has no `vscode` import, so its rules are tested with injected dependencies.
 
+import * as path from 'node:path';
 import type { BridgeConnection } from './bridge.ts';
-import { findClaudeSession, type SessionReaders } from './claudeSessions.ts';
+import { findClaudeSession, type ClaudeSession, type SessionReaders } from './claudeSessions.ts';
 
 /** The session and folder remembered for one pane. */
 interface Remembered {
@@ -19,6 +20,8 @@ export interface FacesDependencies extends SessionReaders {
 	readonly connection: Pick<BridgeConnection, 'call'>;
 	/** The Claude config folder, from the environment and home of the extension host. */
 	readonly folder: string;
+	/** Whether a file exists. */
+	exists(file: string): Promise<boolean>;
 	addProject(folder: string): Promise<void>;
 	nextUrl(again: boolean): Promise<string | undefined>;
 }
@@ -42,18 +45,25 @@ export class Faces {
 	 * @param paneId The pane that asked.
 	 * @param address The terminal address chosen by the extension.
 	 */
-	async find(paneId: string, address: string): Promise<{ readonly session: string | null; readonly busy: boolean }> {
+	async find(paneId: string, address: string): Promise<{ readonly session: string | null; readonly busy: boolean; readonly saved: boolean }> {
 		const info = await this.dependencies.connection.call<{ readonly foreground?: { readonly pid?: unknown } | null }>('terminal.get', { terminal: address });
 		const pid = info.foreground?.pid;
 		if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) {
-			return { session: null, busy: false };
+			return { session: null, busy: false, saved: false };
 		}
 		const found = await findClaudeSession(this.dependencies.folder, pid, this.dependencies);
 		if (found === undefined) {
-			return { session: null, busy: false };
+			return { session: null, busy: false, saved: false };
 		}
 		this.remembered.set(paneId, { sessionId: found.sessionId, cwd: found.cwd });
-		return { session: found.sessionId, busy: found.status === 'busy' };
+		return { session: found.sessionId, busy: found.status === 'busy', saved: await this.isSaved(found) };
+	}
+
+	/** Whether Claude Code wrote the conversation down. It does so with the first message, and only a saved one can be opened or resumed. */
+	private async isSaved(session: ClaudeSession): Promise<boolean> {
+		const projectFolder = session.cwd.replace(/[^a-zA-Z0-9]/gu, '-');
+		const file = path.join(this.dependencies.folder, 'projects', projectFolder, `${session.sessionId}.jsonl`);
+		return this.dependencies.exists(file);
 	}
 
 	/**

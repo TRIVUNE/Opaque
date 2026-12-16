@@ -11,6 +11,8 @@ import { isMoving, nextFace, type Face, type FaceEvent } from './face.ts';
 export interface FaceFindResult {
 	readonly session: string | null;
 	readonly busy: boolean;
+	/** The conversation is on disk: it has at least one message. */
+	readonly saved: boolean;
 }
 
 /** The answer to a faceOpen request. */
@@ -93,6 +95,10 @@ export class FaceSwitch {
 			}
 			if (found.busy) {
 				this.fail('Claude is working. Switch when it is done.');
+				return;
+			}
+			if (!found.saved) {
+				this.fail('Send Claude a message first, then switch.');
 				return;
 			}
 			const session = found.session;

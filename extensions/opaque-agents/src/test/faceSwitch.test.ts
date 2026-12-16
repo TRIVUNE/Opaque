@@ -39,7 +39,7 @@ function setup() {
 			if (findError !== undefined) {
 				throw new Error(findError);
 			}
-			return answers.shift() ?? { session: null, busy: false };
+			return answers.shift() ?? { session: null, busy: false, saved: true };
 		},
 		open: async (_paneId, session, again) => {
 			log.push(`open ${session} ${again}`);
@@ -77,7 +77,7 @@ function setup() {
 type Setup = ReturnType<typeof setup>;
 
 async function openChat(context: Setup): Promise<void> {
-	context.answers.push({ session: first, busy: false }, { session: first, busy: false }, { session: null, busy: false });
+	context.answers.push({ session: first, busy: false, saved: true }, { session: first, busy: false, saved: true }, { session: null, busy: false, saved: true });
 	const pending = context.switcher.toChat();
 	await tick();
 	await context.clock.advance(400);
@@ -95,15 +95,23 @@ describe('FaceSwitch toChat', () => {
 
 	test('refuses to switch while Claude is busy', async () => {
 		const context = setup();
-		context.answers.push({ session: first, busy: true });
+		context.answers.push({ session: first, busy: true, saved: true });
 		await context.switcher.toChat();
 		assert.deepEqual(context.log, ['find', 'notice Claude is working. Switch when it is done.']);
 		assert.deepEqual(context.faces, ['ending', 'failed', 'terminal']);
 	});
 
+	test('does not stop Claude before it has a saved conversation', async () => {
+		const context = setup();
+		context.answers.push({ session: first, busy: false, saved: false });
+		await context.switcher.toChat();
+		assert.deepEqual(context.log, ['find', 'notice Send Claude a message first, then switch.']);
+		assert.equal(context.switcher.face.kind, 'terminal');
+	});
+
 	test('stops Claude, waits for it to go, then shows the chat', async () => {
 		const context = setup();
-		context.answers.push({ session: first, busy: false }, { session: first, busy: false }, { session: null, busy: false });
+		context.answers.push({ session: first, busy: false, saved: true }, { session: first, busy: false, saved: true }, { session: null, busy: false, saved: true });
 		const pending = context.switcher.toChat();
 		await tick();
 		assert.deepEqual(context.log, ['find', stop]);
@@ -118,7 +126,7 @@ describe('FaceSwitch toChat', () => {
 
 	test('gives up after sixteen polls that still see Claude', async () => {
 		const context = setup();
-		context.answers.push({ session: first, busy: false }, ...Array.from({ length: 16 }, () => ({ session: first, busy: false })));
+		context.answers.push({ session: first, busy: false, saved: true }, ...Array.from({ length: 16 }, () => ({ session: first, busy: false, saved: true })));
 		const pending = context.switcher.toChat();
 		await tick();
 		await context.clock.advance(400);
@@ -145,7 +153,7 @@ describe('FaceSwitch toChat', () => {
 
 	test('dismisses back to the terminal when opening fails', async () => {
 		const context = setup();
-		context.answers.push({ session: first, busy: false }, { session: first, busy: false }, { session: null, busy: false });
+		context.answers.push({ session: first, busy: false, saved: true }, { session: first, busy: false, saved: true }, { session: null, busy: false, saved: true });
 		context.breakOpen('the chat did not start');
 		const pending = context.switcher.toChat();
 		await tick();
@@ -158,7 +166,7 @@ describe('FaceSwitch toChat', () => {
 
 	test('a second click while moving does nothing', async () => {
 		const context = setup();
-		context.answers.push({ session: first, busy: false }, { session: first, busy: false }, { session: null, busy: false });
+		context.answers.push({ session: first, busy: false, saved: true }, { session: first, busy: false, saved: true }, { session: null, busy: false, saved: true });
 		const pending = context.switcher.toChat();
 		await context.switcher.toChat();
 		await tick();
@@ -171,7 +179,7 @@ describe('FaceSwitch toChat', () => {
 
 	test('a disposed switcher does nothing after a wait', async () => {
 		const context = setup();
-		context.answers.push({ session: first, busy: false });
+		context.answers.push({ session: first, busy: false, saved: true });
 		const pending = context.switcher.toChat();
 		await tick();
 		context.switcher.dispose();

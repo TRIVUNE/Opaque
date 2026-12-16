@@ -1546,6 +1546,59 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
       }),
     );
 
+    it.effect("finds a named Claude session that started after the first listing", () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const nowMs = Date.parse("2026-08-24T12:00:00.000Z");
+        yield* TestClock.setTime(nowMs);
+        const claudeHomePath = yield* makeTempDir("t3code-late-session-claude-");
+        const codexHomePath = yield* makeTempDir("t3code-late-session-codex-");
+        const workspace = yield* makeTempDir("t3code-late-session-workspace-");
+        const write = (sessionId: string) =>
+          writeTranscript({
+            filePath: path.join(
+              claudeHomePath,
+              "projects",
+              path.resolve(workspace).replace(/[^a-zA-Z0-9]/g, "-"),
+              `${sessionId}.jsonl`,
+            ),
+            contents: [
+              {
+                type: "user",
+                cwd: workspace,
+                sessionId,
+                timestamp: "2026-08-24T10:00:00.000Z",
+                message: { role: "user", content: "Fix the project" },
+              },
+              {
+                type: "assistant",
+                sessionId,
+                timestamp: "2026-08-24T10:01:00.000Z",
+                message: { role: "assistant", content: [{ type: "text", text: "Done" }] },
+              },
+            ]
+              .map((record) => encodeTranscriptRecord(record))
+              .join("\n"),
+            mtimeMs: nowMs - 60 * 1000,
+          });
+
+        yield* write("early-session");
+        const found = yield* Effect.gen(function* () {
+          const scanner = yield* AgentSessionScanner.AgentSessionScanner;
+          yield* scanner.recentThreads(workspace).pipe(Stream.runDrain);
+          yield* write("late-session");
+          const outcomes = yield* scanner
+            .recentThreads(workspace, [], "late-session")
+            .pipe(Stream.runCollect);
+          return Array.from(outcomes).flatMap((outcome) =>
+            outcome._tag === "Importable" ? [outcome.thread.providerSessionId] : [],
+          );
+        }).pipe(Effect.provide(layerScannerTest({ claudeHomePath, codexHomePath })));
+
+        expect(found).toEqual(["late-session"]);
+      }),
+    );
+
     it.effect("repeated imports reach older transcripts behind already-imported ones", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;

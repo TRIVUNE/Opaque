@@ -191,6 +191,7 @@ export class Workspace {
 			notice: text => this.showNotice(text),
 			faceFind: paneId => this.host.faceFind(paneId),
 			faceOpen: (paneId, session, again) => this.host.faceOpen(paneId, session, again),
+			faceChanged: () => this.updateNames(),
 			pageUrl: this.host.pageUrl,
 			isDragging: () => this.dragging,
 			beforeKey: event => !this.handleKey(event),

@@ -2226,6 +2226,60 @@ export const make = Effect.gen(function* () {
     };
   });
 
+  /**
+   * The transcript of one Claude session, looked up by its file name in the folder Claude Code keeps for
+   * the workspace. A terminal asks for its session moments after it was written, so the cached listing
+   * does not have it, and listing every conversation again takes far too long.
+   */
+  const findNamedClaudeSession = Effect.fn("AgentSessionScanner.findNamedClaudeSession")(function* (
+    root: string,
+    providerSessionId: string,
+  ) {
+    const found: Array<RawCandidate> = [];
+    if (!/^[\w-]+$/.test(providerSessionId)) return found;
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-settings", cause })),
+    );
+    const instances = Object.entries(settings.providerInstances).filter(
+      ([, instance]) =>
+        instance.driver === "claudeAgent" && resolveProviderInstanceEnabled(instance),
+    );
+    const projectDirectory = root.replace(/[^a-zA-Z0-9]/g, "-");
+    for (const [instanceId, instance] of instances) {
+      const config = decodeClaudeSettings(instance.config ?? {});
+      if (Option.isNone(config)) continue;
+      const configured = instance.environment?.findLast(
+        (variable) => variable.name === "CLAUDE_CONFIG_DIR",
+      )?.value;
+      const homePath = resolveClaudeConfigDir(
+        config.value.homePath,
+        typeof configured === "string" ? configured : hostEnvironment.CLAUDE_CONFIG_DIR,
+      );
+      const filePath = path.join(
+        homePath,
+        "projects",
+        projectDirectory,
+        `${providerSessionId}.jsonl`,
+      );
+      const stats = yield* statOption(filePath);
+      if (Option.isNone(stats) || stats.value.type !== "File") continue;
+      const mtimeMs = Option.match(stats.value.mtime, {
+        onNone: () => null,
+        onSome: (date) => date.getTime(),
+      });
+      found.push({
+        cwd: root,
+        source: "claudeAgent",
+        providerInstanceId: ProviderInstanceId.make(instanceId),
+        homePath,
+        threadCount: 1,
+        lastActiveAtMs: mtimeMs,
+        transcripts: [{ filePath, mtimeMs }],
+      });
+    }
+    return found;
+  });
+
   const prepareRecentThreads = Effect.fn("AgentSessionScanner.prepareRecentThreads")(function* (
     workspaceRoot: string,
     completedSources: ReadonlyArray<AgentSessionImportSource>,
@@ -2240,11 +2294,21 @@ export const make = Effect.gen(function* () {
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
     const cutoffMs = nowMs - RECENT_THREAD_WINDOW_MS;
 
-    // Imports recorded since a budget-truncated collection can free budget for transcripts it cut off.
-    if (cachedCandidates === null || cachedCandidates.metadataTruncated) {
-      cachedCandidates = yield* collectCandidates();
+    const namedSession =
+      providerSessionId === undefined ? [] : yield* findNamedClaudeSession(root, providerSessionId);
+    let candidates: ReadonlyArray<RawCandidate> = namedSession;
+    if (namedSession.length === 0) {
+      // Imports recorded since a budget-truncated collection can free budget for transcripts it cut off.
+      // A session asked for by name may be newer than the cached listing.
+      if (
+        cachedCandidates === null ||
+        cachedCandidates.metadataTruncated ||
+        providerSessionId !== undefined
+      ) {
+        cachedCandidates = yield* collectCandidates();
+      }
+      candidates = cachedCandidates.candidates;
     }
-    const { candidates } = cachedCandidates;
 
     // The scan counts a linked worktree's sessions toward its main checkout, so import them with it.
     const candidateDirectories = candidates.flatMap((candidate) => {

@@ -65,6 +65,8 @@ export interface TerminalPaneEvents {
 	split(paneId: string, direction: 'right' | 'below'): void;
 	zoom(paneId: string): void;
 	headerPointerDown(pane: TerminalPane, event: PointerEvent): void;
+	/** The pane switched face, so its name and program line changed. */
+	faceChanged(): void;
 }
 
 /** A terminal of `hc` in the workspace. */
@@ -98,6 +100,8 @@ export class TerminalPane implements Pane {
 	private readonly terminalButton: HTMLButtonElement;
 	private readonly chatButton: HTMLButtonElement;
 	private switchFace: FaceSwitch;
+	/** The title when the pane left its terminal: the chat keeps it while the shell sets its own. */
+	private faceTitle?: string;
 	private chatFrame?: HTMLIFrameElement;
 	private chatListener?: (event: MessageEvent) => void;
 	private surface?: GhosttyTerminalSurface;
@@ -163,7 +167,13 @@ export class TerminalPane implements Pane {
 			removeChat: () => this.removeChat(),
 			notice: text => this.events.notice(text),
 			wait: ms => new Promise<void>(resolve => { window.setTimeout(resolve, ms); }),
-			changed: () => this.paintFaces(),
+			changed: face => {
+				if (face.kind === 'ending') {
+					this.faceTitle = this.title;
+				}
+				this.paintFaces();
+				this.events.faceChanged();
+			},
 		});
 	}
 
@@ -172,6 +182,11 @@ export class TerminalPane implements Pane {
 		const kind = this.switchFace.face.kind;
 		this.terminalButton.classList.toggle('on', kind === 'terminal');
 		this.chatButton.classList.toggle('on', kind === 'chat');
+	}
+
+	/** The program the pane is about: in its chat face it is Claude's, although the terminal holds only the shell. */
+	private get shownProgram(): string | undefined {
+		return this.switchFace.face.kind === 'terminal' ? this.program : 'claude';
 	}
 
 	/** Shows the chat in a frame over the terminal, with the name the page needs before it loads the url. */
@@ -214,7 +229,7 @@ export class TerminalPane implements Pane {
 
 	/** The name of the pane before duplicates are numbered. */
 	displayName(): string {
-		return paneName({ userName: this.userName, title: this.title, folder: folderName(this.cwd), number: this.number });
+		return paneName({ userName: this.userName, title: this.switchFace.face.kind === 'terminal' ? this.title : this.faceTitle, folder: folderName(this.cwd), number: this.number });
 	}
 
 	/** Writes the header: the name (numbered by the workspace when automatic names repeat), the program and folder, and the status. */
@@ -228,7 +243,7 @@ export class TerminalPane implements Pane {
 	/** The program and the folder, as "program  folder"; each is left out when it is the name. */
 	subtitle(name: string): string {
 		const folder = folderName(this.cwd);
-		const program = programName(this.program);
+		const program = programName(this.shownProgram);
 		return [program !== name ? program : '', folder !== undefined && folder !== name && folder !== withoutNumber(name) ? folder : ''].filter(part => part !== '').join('  ');
 	}
 
@@ -239,13 +254,13 @@ export class TerminalPane implements Pane {
 
 	/** What the lists show of this pane. */
 	summary(): PaneSummary {
-		return { id: this.id, name: this.shownName, subtitle: this.subtitle(this.shownName), state: this.state, status: this.status, program: programName(this.program), programKey: this.program, folder: folderName(this.cwd) };
+		return { id: this.id, name: this.shownName, subtitle: this.subtitle(this.shownName), state: this.state, status: this.status, program: programName(this.shownProgram), programKey: this.shownProgram, folder: folderName(this.cwd) };
 	}
 
 	/** The program's icon and the capsule: the capsule only for a program that needs the user, and for a done status not seen yet. */
 	private paintStatus(): void {
 		const state = this.state;
-		paintProgramIcon(this.iconElement, programIcon(this.program, this.status?.app));
+		paintProgramIcon(this.iconElement, programIcon(this.shownProgram, this.status?.app));
 		const loud = state === 'blocked' || state === 'error' || state === 'done';
 		this.capsule.hidden = !loud || this.status === undefined;
 		this.capsule.classList.toggle('need', state === 'blocked' || state === 'error');

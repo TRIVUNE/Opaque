@@ -9,7 +9,7 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
@@ -354,6 +354,7 @@ export function activate(context: vscode.ExtensionContext): void {
 					connection: opened,
 					folder: claudeFolder(process.env, homedir()),
 					readFile: readSessionFile,
+					exists: file => access(file).then(() => true, () => false),
 					children: childProcesses,
 					addProject: async cwd => {
 						await engine.start();

@@ -234,7 +234,7 @@ export class Navigation {
 			row.setAttribute('aria-current', 'true');
 		}
 		const name = element('span', 'nm', pane.name);
-		const close = element('button', 'rx');
+		const close = element('button', 'b rx');
 		close.title = 'Close';
 		close.setAttribute('aria-label', 'Close');
 		close.append(icon(icons.close));
