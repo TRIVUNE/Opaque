@@ -38,6 +38,7 @@ export function icon(shapes: readonly IconShape[]): SVGSVGElement {
 export const icons = {
 	terminal: [['path', { d: 'M2 4l3 3-3 3' }], ['path', { d: 'M6.5 10.5h5.5' }]],
 	chat: [['path', { d: 'M2 2.5h10v7H6L3.5 12V9.5H2z' }], ['path', { d: 'M4.5 6h5' }]],
+	tools: [['rect', { x: '1.5', y: '2', width: '11', height: '10', rx: '1.5' }], ['path', { d: 'M9 2v10' }]],
 	splitRight: [['rect', { x: '1.5', y: '2', width: '11', height: '10', rx: '1.5' }], ['path', { d: 'M7 2v10' }]],
 	splitBelow: [['rect', { x: '1.5', y: '2', width: '11', height: '10', rx: '1.5' }], ['path', { d: 'M1.5 7h11' }]],
 	zoom: [['path', { d: 'M8.5 2H12v3.5M5.5 12H2V8.5M12 2 8 6M2 12l4-4' }]],

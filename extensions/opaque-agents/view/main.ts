@@ -9,9 +9,14 @@
 import type { ExtensionMessage, WebviewMessage } from '../src/bridge.ts';
 import type { FaceFindResult, FaceOpenResult } from './faceSwitch.ts';
 import { assetUrls } from './ghostty/compat.ts';
-import { Workspace, type WorkspaceHost } from './workspace.ts';
+import { Workspace, type ToolsOpenResult, type WorkspaceHost } from './workspace.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: WebviewMessage): void; getState(): unknown; setState(state: unknown): void };
+
+interface ViewState {
+	readonly place?: unknown;
+	readonly toolsWidth?: unknown;
+}
 
 const vscode = acquireVsCodeApi();
 const app = document.getElementById('app') as HTMLElement;
@@ -23,6 +28,11 @@ const pageUrl = app.dataset.page ?? '';
 let workspace: Workspace | undefined;
 let nextCall = 1;
 const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+
+/** Reads the persisted webview state. */
+function readState(): ViewState {
+	return (vscode.getState() as ViewState | undefined) ?? {};
+}
 
 /** Answers of the extension to the calls this page made. */
 function settle(id: number, value: unknown, error: string | undefined): void {
@@ -48,13 +58,20 @@ const host: WorkspaceHost = {
 	send: message => vscode.postMessage(message),
 	newTerminal: (paneId, cwd) => ask<{ address: string }>(id => ({ type: 'newTerminal', id, paneId, cwd })).then(value => value.address),
 	loadPlace: () => {
-		const place = (vscode.getState() as { place?: unknown } | undefined)?.place;
+		const place = readState().place;
 		return place === 'sidebar' || place === 'top' ? place : undefined;
 	},
-	savePlace: place => vscode.setState({ ...(vscode.getState() as object | undefined), place }),
+	savePlace: place => vscode.setState({ ...readState(), place }),
 	call: <T>(method: string, params: object) => ask<T>(id => ({ type: 'call', id, method, params })),
 	faceFind: paneId => ask<FaceFindResult>(id => ({ type: 'faceFind', id, paneId })),
 	faceOpen: (paneId, session, again) => ask<FaceOpenResult>(id => ({ type: 'faceOpen', id, paneId, session, again })),
+	toolsOpen: paneId => ask<ToolsOpenResult>(id => ({ type: 'toolsOpen', id, paneId })),
+	openBrowser: () => vscode.postMessage({ type: 'openBrowser' }),
+	loadToolsWidth: () => {
+		const width = readState().toolsWidth;
+		return typeof width === 'number' && Number.isFinite(width) ? width : undefined;
+	},
+	saveToolsWidth: width => vscode.setState({ ...readState(), toolsWidth: width }),
 	pageUrl,
 };
 

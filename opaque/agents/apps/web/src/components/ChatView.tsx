@@ -3976,7 +3976,8 @@ export default function ChatView(props: ChatViewProps) {
 		/>
 	);
 	const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
-	const panelLayoutControls = (
+	// The tools pane is only the panel: OPX itself opens, closes and sizes it.
+	const panelLayoutControls = isToolsPane ? null : (
 		<WorkspaceTitlebarControls
 			showMaximizeControl={!shouldUsePlanSidebarSheet}
 			rightPanelOpen={rightPanelOpen}

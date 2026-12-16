@@ -95,4 +95,23 @@ export class Faces {
 		void this.dependencies.addProject(remembered.cwd).catch(() => undefined);
 		return { url, name: JSON.stringify({ opx: 'chat', folder: remembered.cwd, session }) };
 	}
+
+	/**
+	 * Opens the tools view for the folder of the terminal. The folder comes from `hc`, never from the webview.
+	 * @param address The terminal address chosen by the extension.
+	 */
+	async tools(address: string): Promise<{ readonly url: string; readonly name: string; readonly folder: string }> {
+		const info = await this.dependencies.connection.call<{ readonly cwd?: unknown; readonly foreground?: { readonly cwd?: unknown } | null }>('terminal.get', { terminal: address });
+		// The terminal's `cwd` is where it started; the foreground program's is where it is now.
+		const cwd = info.foreground?.cwd ?? info.cwd;
+		if (typeof cwd !== 'string' || cwd === '') {
+			throw new Error('The pane has no folder.');
+		}
+		const url = await this.dependencies.nextUrl(false);
+		if (url === undefined) {
+			throw new Error('The tools did not start.');
+		}
+		void this.dependencies.addProject(cwd).catch(() => undefined);
+		return { url, name: JSON.stringify({ opx: 'tools', folder: cwd }), folder: cwd };
+	}
 }

@@ -364,7 +364,7 @@ export function activate(context: vscode.ExtensionContext): void {
 					},
 					nextUrl,
 				});
-				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]), folder?.scheme === 'file' ? folder.fsPath : undefined, faces);
+				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]), folder?.scheme === 'file' ? folder.fsPath : undefined, faces, () => { void vscode.commands.executeCommand('workbench.action.browser.open'); });
 				opened.onClose(() => {
 					if (mine === generation) {
 						post({ type: 'failed', text: vscode.l10n.t('The connection to the Multiplexer server closed.') });

@@ -17,7 +17,15 @@ import { Navigation, type NavigationHost, type Place } from './navigation.ts';
 import { showRenameBox } from './rename.ts';
 import { equalize, focusDirection, focusPane, holds, insert, layoutDividers, layoutRects, neighbour, remove, toggleZoom, split, type Divider, type TerminalTab } from './splitTree.ts';
 import { nameLabel, TerminalPane, type TerminalPaneEvents } from './terminalPane.ts';
+import { ToolsBar } from './toolsBar.ts';
 import { closedLabel, staleClosed, UndoStack, type ClosedItem } from './undo.ts';
+
+/** The result of opening the tools view for a pane. */
+export interface ToolsOpenResult {
+	readonly url: string;
+	readonly name: string;
+	readonly folder: string;
+}
 
 /** What the workspace needs of the page around it. */
 export interface WorkspaceHost {
@@ -29,11 +37,18 @@ export interface WorkspaceHost {
 	faceFind(paneId: string): Promise<FaceFindResult>;
 	/** Opens the page's chat of a session found for a pane. */
 	faceOpen(paneId: string, session: string, again: boolean): Promise<FaceOpenResult>;
+	/** Opens the tools view for the folder of a pane's terminal. */
+	toolsOpen(paneId: string): Promise<ToolsOpenResult>;
+	/** Asks the extension to open the browser. */
+	openBrowser(): void;
 	/** The chat page's origin, which the webview allows as a frame. */
 	readonly pageUrl: string;
 	/** The place of the tabs the user chose last time. */
 	loadPlace(): Place | undefined;
 	savePlace(place: Place): void;
+	/** The width of the tools bar the user chose last time. */
+	loadToolsWidth(): number | undefined;
+	saveToolsWidth(width: number): void;
 }
 
 /** Most terminals the start-up sweep reads. */
@@ -46,6 +61,7 @@ export class Workspace {
 	private readonly root: HTMLElement;
 	private readonly nav: Navigation;
 	private readonly stage: HTMLElement;
+	private readonly tools: ToolsBar;
 	private readonly dropIndicator: HTMLElement;
 	private readonly dividerLayer: HTMLElement;
 	private readonly emptyElement: HTMLElement;
@@ -94,6 +110,14 @@ export class Workspace {
 		this.stage = element('div', 'stage');
 		frame.append(this.stage);
 		main.append(this.nav.strip, frame);
+		this.tools = new ToolsBar({
+			open: paneId => this.host.toolsOpen(paneId),
+			openBrowser: () => this.host.openBrowser(),
+			loadWidth: () => this.host.loadToolsWidth(),
+			saveWidth: width => this.host.saveToolsWidth(width),
+			notice: text => this.showNotice(text),
+			pageUrl: this.host.pageUrl,
+		});
 		this.dropIndicator = element('div', 'drop');
 		this.dropIndicator.hidden = true;
 		this.dividerLayer = element('div', 'dividers');
@@ -101,7 +125,7 @@ export class Workspace {
 		this.stage.append(this.dividerLayer, this.dropIndicator, this.emptyElement);
 		this.noticeElement = element('div', 'notice');
 		this.noticeElement.hidden = true;
-		this.root.append(this.nav.sidebar, main, this.noticeElement);
+		this.root.append(this.nav.sidebar, main, this.tools.element, this.noticeElement);
 		parent.replaceChildren(this.root);
 		this.dragger = new Dragger(this.dragHost());
 		const pane = this.makePane(first.paneId, first.address);
@@ -124,6 +148,7 @@ export class Workspace {
 	dispose(): void {
 		this.disposed = true;
 		this.dragger.cancel();
+		this.tools.dispose();
 		window.removeEventListener('keydown', this.onWindowKey);
 		window.removeEventListener('blur', this.onWindowBlur);
 		window.removeEventListener('focus', this.onWindowFocus);
@@ -200,6 +225,7 @@ export class Workspace {
 			close: paneId => this.closePane(paneId),
 			rename: pane => this.startRename(pane),
 			split: (paneId, direction) => { void this.splitFocused(direction, paneId); },
+			toggleTools: () => this.toggleTools(),
 			zoom: paneId => {
 				const tab = this.tabs.find(candidate => holds(candidate, paneId));
 				if (tab !== undefined) {
@@ -231,7 +257,8 @@ export class Workspace {
 	/** Redraws the names and statuses of all panes and the lists: automatic names that repeat are numbered, in the order of the tabs and panes. */
 	private updateNames(): void {
 		this.markSeen();
-		this.lastCwd = (this.activeTab === undefined ? undefined : this.panes.get(this.activeTab.focused)?.cwd) ?? this.lastCwd;
+		const focused = this.activeTab === undefined ? undefined : this.panes.get(this.activeTab.focused);
+		this.lastCwd = focused?.cwd ?? this.lastCwd;
 		const ordered: TerminalPane[] = [];
 		for (const tab of this.tabs) {
 			for (const id of layoutRects({ ...tab, zoomed: undefined }, 1, 1).keys()) {
@@ -248,7 +275,11 @@ export class Workspace {
 		}
 		const names = numberDuplicates(ordered.map(pane => ({ name: pane.displayName(), automatic: (pane.userName ?? '').trim() === '' })));
 		ordered.forEach((pane, index) => pane.setNames(names[index]));
+		for (const pane of this.panes.values()) {
+			pane.setToolsShown(this.tools.isShown);
+		}
 		this.nav.render();
+		this.tools.follow(focused?.id ?? '', focused?.cwd);
 	}
 
 	/** Reads the folder, title and user name of a terminal that already exists. */
@@ -430,6 +461,7 @@ export class Workspace {
 			case 'rename': { const pane = this.panes.get(tab.focused); if (pane !== undefined) { this.startRename(pane); } break; }
 			case 'newTab': void this.newTab(); break;
 			case 'equalize': this.replaceTab(equalize(tab)); break;
+			case 'toggleTools': this.toggleTools(); break;
 			default: {
 				const index = Number(action.slice('gotoTab'.length)) - 1;
 				if (this.tabs[index] !== undefined) {
@@ -552,6 +584,12 @@ export class Workspace {
 		this.tabs = [...this.tabs, tab];
 		this.activeTabId = tab.id;
 		this.render();
+	}
+
+	/** Shows or hides the tools bar, marks the headers, and points the bar at the focused pane. */
+	private toggleTools(): void {
+		this.tools.toggle();
+		this.updateNames();
 	}
 
 	/** A new tab for the empty state: one at a time, however often it is asked for. */

@@ -63,6 +63,8 @@ export interface TerminalPaneEvents {
 	rename(pane: TerminalPane): void;
 	/** A header button: split this pane, on its right or below it. */
 	split(paneId: string, direction: 'right' | 'below'): void;
+	/** A header button: show or hide the tools bar. It is about the focused pane, which a press on a header makes this one. */
+	toggleTools(): void;
 	zoom(paneId: string): void;
 	headerPointerDown(pane: TerminalPane, event: PointerEvent): void;
 	/** The pane switched face, so its name and program line changed. */
@@ -99,6 +101,7 @@ export class TerminalPane implements Pane {
 	private readonly events: TerminalPaneEvents;
 	private readonly terminalButton: HTMLButtonElement;
 	private readonly chatButton: HTMLButtonElement;
+	private readonly toolsButton: HTMLButtonElement;
 	private switchFace: FaceSwitch;
 	/** The title when the pane left its terminal: the chat keeps it while the shell sets its own. */
 	private faceTitle?: string;
@@ -140,6 +143,7 @@ export class TerminalPane implements Pane {
 		};
 		this.terminalButton = addButton('Show Terminal', icons.terminal, () => void this.switchFace.toTerminal());
 		this.chatButton = addButton('Show Chat', icons.chat, () => void this.switchFace.toChat());
+		this.toolsButton = addButton('Show Tools', icons.tools, () => events.toggleTools());
 		addButton('Split Right', icons.splitRight, () => events.split(id, 'right'));
 		addButton('Split Below', icons.splitBelow, () => events.split(id, 'below'));
 		addButton('Zoom', icons.zoom, () => events.zoom(id));
@@ -182,6 +186,11 @@ export class TerminalPane implements Pane {
 		const kind = this.switchFace.face.kind;
 		this.terminalButton.classList.toggle('on', kind === 'terminal');
 		this.chatButton.classList.toggle('on', kind === 'chat');
+	}
+
+	/** Marks the tools button while the tools bar is shown. */
+	setToolsShown(shown: boolean): void {
+		this.toolsButton.classList.toggle('on', shown);
 	}
 
 	/** The program the pane is about: in its chat face it is Claude's, although the terminal holds only the shell. */
@@ -282,7 +291,8 @@ export class TerminalPane implements Pane {
 	/** Takes what `terminal.get` knows, except the fields an event set since `beginInfo`. */
 	applyInfo(info: { cwd?: string; title?: string; labels?: Record<string, string>; status?: unknown; status_ms?: unknown; foreground?: { name?: unknown; cwd?: unknown } | null }): void {
 		if (!this.touched.has('foreground')) {
-			this.cwd = info.cwd ?? this.cwd;
+			// The terminal's `cwd` is where it started; the foreground program's is where it is now.
+			this.cwd = (typeof info.foreground?.cwd === 'string' ? info.foreground.cwd : info.cwd) ?? this.cwd;
 			this.program = typeof info.foreground?.name === 'string' ? info.foreground.name : this.program;
 		}
 		if (!this.touched.has('status')) {

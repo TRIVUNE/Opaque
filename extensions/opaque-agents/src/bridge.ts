@@ -24,6 +24,10 @@ export type WebviewMessage =
 	| { readonly type: 'faceFind'; readonly id: number; readonly paneId: string }
 	/** Opens a chat of a session the extension found for a pane. */
 	| { readonly type: 'faceOpen'; readonly id: number; readonly paneId: string; readonly session: string; readonly again: boolean }
+	/** Opens the tools view for the folder of a pane's terminal. */
+	| { readonly type: 'toolsOpen'; readonly id: number; readonly paneId: string }
+	/** Asks the extension to open the browser. */
+	| { readonly type: 'openBrowser' }
 	| { readonly type: 'retry' };
 
 /** Messages from the extension to the webview. */
@@ -97,7 +101,9 @@ export class Bridge {
 	private readonly connection: BridgeConnection;
 	private readonly post: (message: ExtensionMessage) => void;
 	/** Finds and opens the Claude session of a pane, when the extension host provided it. */
-	private readonly faces?: Pick<Faces, 'find' | 'open'>;
+	private readonly faces?: Pick<Faces, 'find' | 'open' | 'tools'>;
+	/** Opens the browser when the page asks. */
+	private readonly openBrowser?: () => void;
 
 	/** Terminals that the webview may attach: pane id to address, both chosen by the extension. */
 	private readonly allowed: Map<string, string>;
@@ -107,8 +113,9 @@ export class Bridge {
 	/** The folder a new terminal starts in when the view names none. */
 	private readonly defaultCwd?: string;
 
-	constructor(connection: BridgeConnection, post: (message: ExtensionMessage) => void, allowed: ReadonlyMap<string, string>, defaultCwd?: string, faces?: Pick<Faces, 'find' | 'open'>) {
+	constructor(connection: BridgeConnection, post: (message: ExtensionMessage) => void, allowed: ReadonlyMap<string, string>, defaultCwd?: string, faces?: Pick<Faces, 'find' | 'open' | 'tools'>, openBrowser?: () => void) {
 		this.faces = faces;
+		this.openBrowser = openBrowser;
 		this.defaultCwd = defaultCwd;
 		this.allowed = new Map(allowed);
 		this.connection = connection;
@@ -146,6 +153,10 @@ export class Bridge {
 			case 'faceOpen':
 				return this.faces !== undefined && typeof value.id === 'number' && typeof value.paneId === 'string' && this.allowed.has(value.paneId)
 					&& typeof value.session === 'string' && sessionPattern.test(value.session) && typeof value.again === 'boolean';
+			case 'toolsOpen':
+				return this.faces !== undefined && typeof value.id === 'number' && typeof value.paneId === 'string' && this.allowed.has(value.paneId);
+			case 'openBrowser':
+				return true;
 			default:
 				return false;
 		}
@@ -168,7 +179,7 @@ export class Bridge {
 	/** A refused request that waits for an answer gets an error, so the view never waits forever. */
 	private refuse(message: unknown): void {
 		const { type, id } = (typeof message === 'object' && message !== null ? message : {}) as { type?: unknown; id?: unknown };
-		if ((type === 'newTerminal' || type === 'call' || type === 'faceFind' || type === 'faceOpen') && typeof id === 'number') {
+		if ((type === 'newTerminal' || type === 'call' || type === 'faceFind' || type === 'faceOpen' || type === 'toolsOpen') && typeof id === 'number') {
 			this.post({ type: 'result', id, error: 'The request was refused' });
 		}
 	}
@@ -218,6 +229,17 @@ export class Bridge {
 				}
 				break;
 			}
+			case 'toolsOpen': {
+				const faces = this.faces;
+				const address = this.allowed.get(message.paneId);
+				if (faces !== undefined && address !== undefined) {
+					this.answer(message.id, () => faces.tools(address));
+				}
+				break;
+			}
+			case 'openBrowser':
+				this.openBrowser?.();
+				break;
 		}
 	}
 

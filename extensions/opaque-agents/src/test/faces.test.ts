@@ -138,3 +138,74 @@ describe('Faces.open', () => {
 		await assert.rejects(faces.open('p1', first, false), /The chat did not start\./u);
 	});
 });
+
+function setupTools() {
+	const log: string[] = [];
+	const dependencies: FacesDependencies = {
+		connection: {
+			call: async <T>(method: string, params?: object): Promise<T> => {
+				log.push(`${method} ${JSON.stringify(params ?? {})}`);
+				return { cwd: 'C:/work/folder' } as T;
+			},
+		},
+		folder: '/cfg',
+		readFile: async () => undefined,
+		children: async () => [],
+		exists: async () => true,
+		addProject: async (folder: string) => { log.push(`add ${folder}`); },
+		nextUrl: async (again: boolean) => { log.push(`url ${again}`); return 'http://page'; },
+	};
+	return { faces: new Faces(dependencies), log };
+}
+
+describe('Faces.tools', () => {
+	test('reads the folder from hc and opens the tools view', async () => {
+		const { faces, log } = setupTools();
+		const result = await faces.tools('t1');
+		assert.deepEqual(result, { url: 'http://page', name: JSON.stringify({ opx: 'tools', folder: 'C:/work/folder' }), folder: 'C:/work/folder' });
+		assert.deepEqual(log, ['terminal.get {"terminal":"t1"}', 'url false', 'add C:/work/folder']);
+	});
+
+	test('takes the folder the shell is in now, not the one it started in', async () => {
+		const faces = new Faces({
+			connection: { call: async <T>(): Promise<T> => ({ cwd: 'C:/work', foreground: { cwd: 'C:/work/sub' } }) as T },
+			folder: '/cfg',
+			readFile: async () => undefined,
+			children: async () => [],
+			exists: async () => true,
+			addProject: async () => undefined,
+			nextUrl: async () => 'http://page',
+		});
+		assert.equal((await faces.tools('t1')).folder, 'C:/work/sub');
+	});
+
+	test('refuses when the pane has no folder', async () => {
+		const log: string[] = [];
+		const faces = new Faces({
+			connection: { call: async <T>(): Promise<T> => ({ cwd: '' }) as T },
+			folder: '/cfg',
+			readFile: async () => undefined,
+			children: async () => [],
+			exists: async () => true,
+			addProject: async (folder: string) => { log.push(`add ${folder}`); },
+			nextUrl: async () => 'http://page',
+		});
+		await assert.rejects(faces.tools('t1'), /The pane has no folder\./u);
+		assert.deepEqual(log, []);
+	});
+
+	test('fails when the page did not start', async () => {
+		const log: string[] = [];
+		const faces = new Faces({
+			connection: { call: async <T>(): Promise<T> => ({ cwd: 'C:/work' }) as T },
+			folder: '/cfg',
+			readFile: async () => undefined,
+			children: async () => [],
+			exists: async () => true,
+			addProject: async (folder: string) => { log.push(`add ${folder}`); },
+			nextUrl: async () => undefined,
+		});
+		await assert.rejects(faces.tools('t1'), /The tools did not start\./u);
+		assert.deepEqual(log, []);
+	});
+});

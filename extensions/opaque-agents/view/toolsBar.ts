@@ -1,0 +1,162 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+// The tools side bar: the agents page's tools view (files, diff, pull request, terminal) for the folder of the pane
+// that has the keyboard. Each folder has its own frame, hidden while another folder shows.
+
+import { element } from './dom.ts';
+import { clampToolsWidth, keepRecent, maxToolsPages } from './toolsBarModel.ts';
+
+/** What the tools bar needs of the page around it. */
+export interface ToolsBarEffects {
+	/** The address and frame name of the tools view for the folder of a pane's terminal. */
+	open(paneId: string): Promise<{ readonly url: string; readonly name: string }>;
+	openBrowser(): void;
+	loadWidth(): number | undefined;
+	saveWidth(width: number): void;
+	notice(text: string): void;
+	/** The page's origin: only messages from its frames are trusted. */
+	readonly pageUrl: string;
+}
+
+/** A side bar that shows the tools page for the focused pane's folder. */
+export class ToolsBar {
+	readonly element: HTMLElement;
+	private readonly effects: ToolsBarEffects;
+	private readonly frameHost: HTMLElement;
+	/** One frame per folder, the one used longest ago first. */
+	private readonly frames = new Map<string, HTMLIFrameElement>();
+	/** The folders whose address is on its way. */
+	private readonly loading = new Set<string>();
+	/** The folder the bar is about, while it is shown. */
+	private folder: string | undefined;
+	private shown = false;
+	private width: number;
+
+	/**
+	 * @param effects The injected effects.
+	 */
+	constructor(effects: ToolsBarEffects) {
+		this.effects = effects;
+		this.width = effects.loadWidth() ?? 420;
+		this.element = element('div', 'tools');
+		this.element.hidden = true;
+		const handle = element('div', 'tools-handle');
+		this.frameHost = element('div', 'tools-frames');
+		this.element.append(handle, this.frameHost);
+		handle.addEventListener('pointerdown', event => this.drag(handle, event));
+		window.addEventListener('message', this.onMessage);
+	}
+
+	/** Whether the bar is shown. */
+	get isShown(): boolean {
+		return this.shown;
+	}
+
+	/** Shows or hides the bar. `follow` then says which folder it is about. */
+	toggle(): void {
+		this.shown = !this.shown;
+		this.element.hidden = !this.shown;
+		this.folder = undefined;
+		this.resize(this.width);
+	}
+
+	/**
+	 * Shows the tools of the focused pane's folder. It is called often, and does nothing until the folder changes.
+	 * @param paneId The focused pane.
+	 * @param cwd The pane's folder.
+	 */
+	follow(paneId: string, cwd: string | undefined): void {
+		if (!this.shown || !cwd || cwd === this.folder) {
+			return;
+		}
+		this.folder = cwd;
+		const frame = this.frames.get(cwd);
+		if (frame !== undefined) {
+			this.show(cwd, frame);
+		} else {
+			this.hideFrames();
+			void this.load(paneId, cwd);
+		}
+	}
+
+	/** Stops listening. The element goes with the workspace. */
+	dispose(): void {
+		window.removeEventListener('message', this.onMessage);
+	}
+
+	private async load(paneId: string, folder: string): Promise<void> {
+		if (this.loading.has(folder)) {
+			return;
+		}
+		this.loading.add(folder);
+		try {
+			const { url, name } = await this.effects.open(paneId);
+			const frame = document.createElement('iframe');
+			frame.className = 'tools-frame';
+			frame.title = 'Tools';
+			frame.setAttribute('allow', 'clipboard-read; clipboard-write');
+			// The page reads its name as it starts, so the name comes before the address.
+			frame.setAttribute('name', name);
+			frame.src = url;
+			frame.hidden = true;
+			this.frameHost.append(frame);
+			keepRecent(this.frames, folder, frame, maxToolsPages).forEach(dropped => dropped.remove());
+			// Another pane may have the keyboard by now.
+			if (this.folder === folder) {
+				this.show(folder, frame);
+			}
+		} catch (error) {
+			this.effects.notice(error instanceof Error ? error.message : String(error));
+		} finally {
+			this.loading.delete(folder);
+		}
+	}
+
+	private show(folder: string, frame: HTMLIFrameElement): void {
+		this.hideFrames();
+		frame.hidden = false;
+		keepRecent(this.frames, folder, frame, maxToolsPages);
+	}
+
+	private hideFrames(): void {
+		for (const frame of this.frames.values()) {
+			frame.hidden = true;
+		}
+	}
+
+	private readonly onMessage = (event: MessageEvent): void => {
+		const fromFrame = event.origin === this.effects.pageUrl && [...this.frames.values()].some(frame => event.source === frame.contentWindow);
+		const data = event.data as { readonly type?: unknown; readonly command?: unknown } | null;
+		if (fromFrame && data?.type === 'opx:command' && data.command === 'openBrowser') {
+			this.effects.openBrowser();
+		}
+	};
+
+	private resize(width: number): void {
+		this.width = clampToolsWidth(width, window.innerWidth);
+		this.element.style.width = `${this.width}px`;
+	}
+
+	/** Follows the handle until it is let go, then remembers the width. */
+	private drag(handle: HTMLElement, start: PointerEvent): void {
+		if (start.button !== 0) {
+			return;
+		}
+		start.preventDefault();
+		handle.setPointerCapture(start.pointerId);
+		// The frames would take the pointer as soon as it is over them.
+		this.frameHost.classList.add('dragging');
+		const startWidth = this.width;
+		const move = (event: PointerEvent): void => this.resize(startWidth + start.clientX - event.clientX);
+		const end = (): void => {
+			handle.removeEventListener('pointermove', move);
+			handle.removeEventListener('lostpointercapture', end);
+			this.frameHost.classList.remove('dragging');
+			this.effects.saveWidth(this.width);
+		};
+		handle.addEventListener('pointermove', move);
+		handle.addEventListener('lostpointercapture', end);
+	}
+}

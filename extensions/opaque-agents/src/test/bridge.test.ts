@@ -274,23 +274,24 @@ test('a new terminal without a folder starts in the default folder of the extens
 describe('Bridge face messages', () => {
 	const session = '11111111-1111-1111-1111-111111111111';
 
-	function faces(): { readonly fake: Pick<Faces, 'find' | 'open'>; readonly log: string[] } {
+	function faces(): { readonly fake: Pick<Faces, 'find' | 'open' | 'tools'>; readonly log: string[] } {
 		const log: string[] = [];
-		const fake: Pick<Faces, 'find' | 'open'> = {
+		const fake: Pick<Faces, 'find' | 'open' | 'tools'> = {
+			tools: async address => { log.push(`tools ${address}`); return { url: 'http://tools', name: 'tools', folder: 'C:/work' }; },
 			find: async (paneId, address) => { log.push(`find ${paneId} ${address}`); return { session, busy: false, saved: true, atPrompt: false }; },
 			open: async (paneId, id, again) => { log.push(`open ${paneId} ${id} ${again}`); return { url: 'http://chat', name: 'chat' }; },
 		};
 		return { fake, log };
 	}
 
-	function bridgeWith(fake: Pick<Faces, 'find' | 'open'>) {
+	function bridgeWith(fake: Pick<Faces, 'find' | 'open' | 'tools'>, openBrowser?: () => void) {
 		const posted: ExtensionMessage[] = [];
 		const connection: BridgeConnection = {
 			call: async <T>() => ({}) as T,
 			onEvent: () => ({ dispose() { } }),
 			attach: async () => { throw new Error('unused'); },
 		};
-		return { bridge: new Bridge(connection, message => posted.push(message), allowed, undefined, fake), posted };
+		return { bridge: new Bridge(connection, message => posted.push(message), allowed, undefined, fake, openBrowser), posted };
 	}
 
 	test('answers find and open with the address the extension allowed', async () => {
@@ -338,5 +339,25 @@ describe('Bridge face messages', () => {
 			console.warn = warn;
 		}
 		assert.deepEqual(posted.map(message => (message as { error?: string }).error), ['The request was refused', 'The request was refused']);
+	});
+
+	test('opens the tools of the allowed terminal, and the browser when asked', async () => {
+		const { fake, log } = faces();
+		const { bridge, posted } = bridgeWith(fake, () => { log.push('browser'); });
+		const warn = console.warn;
+		console.warn = () => { };
+		try {
+			bridge.handle({ type: 'toolsOpen', id: 1, paneId: 'p1' });
+			bridge.handle({ type: 'toolsOpen', id: 2, paneId: 'other' });
+			bridge.handle({ type: 'openBrowser' });
+			await tick();
+		} finally {
+			console.warn = warn;
+		}
+		assert.deepEqual(log, ['tools t1', 'browser']);
+		assert.deepEqual(posted, [
+			{ type: 'result', id: 2, error: 'The request was refused' },
+			{ type: 'result', id: 1, value: { url: 'http://tools', name: 'tools', folder: 'C:/work' } },
+		]);
 	});
 });
