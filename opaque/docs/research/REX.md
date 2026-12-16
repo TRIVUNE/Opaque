@@ -56,3 +56,12 @@ Read from the Go server's own function and package names (Go keeps them in the b
 - **Skill file**: a stub `SKILL.md` that runs `rex __internal skill` and follows the guide the installed version prints, so the guide always matches the installed program.
 
 What it means for OPX: names come from the agent itself (a hook asks it to name its session), not from guessing; one hook gives the agent its pane id and the commands to arrange panes; the guide comes from the installed program so it never goes stale.
+
+## Under the hood: decompiling the server (2026-12-16)
+
+Ghidra analysed `rex.exe` in full on the second try (51,293 functions; the first run stopped at 40 minutes). It did not use Go's own name table, so a small script read that table (54,720 names) and matched names to addresses. Decompiled code of Go programs is close to unreadable and adds little; the names are the useful part, so it stopped there. No code copied.
+
+- The terminal multiplexer (`blocks/terminal/internal/mux`) treats terminals by how they are used: a viewer that falls behind is **paused** (`pauseOutputLocked`, `checkPausedClientsBehindLocked`) and caught up with a repaint (`resumeOutputIfCaughtUpLocked`); a terminal nobody looks at is **parked** and later **suspended** (`idleTimerFired`, `suspendLocked`: its screen is kept as a compressed snapshot and its caches dropped, `dropIdleCachesLocked`) and comes back from the snapshot (`resumeFromSnapshotLocked`). So many idle terminals cost little memory.
+- `Sessions.Activity` is only a count used for shutting an idle server down (`activityTracker.enableIdleShutdown`), not the "needs you" order.
+
+For OPX: hc already repaints a viewer that is more than 4 MiB behind; if many idle agent terminals ever cost too much memory, Rex's suspend-to-snapshot is the idea to copy.
