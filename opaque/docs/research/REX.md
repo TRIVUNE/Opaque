@@ -77,3 +77,42 @@ Read: the design-token file (`themes.json`: 41 themes, 73 tokens each), the inte
 - "Autobalance": panes even out when one opens or closes, but a divider the user dragged stays.
 
 For OPX: layered surfaces instead of lines; focus by a lighter edge and surface, not a red box; red only for "needs you"; state capsules; both tab places prototyped in `.workers/proto-agents/rex.html`.
+
+## How Rex works in use: docs, videos, the Mac app's types (2026-12-16)
+
+Ideas only: no Rex code, text or art enters OPX.
+
+Sources: Rex's complete docs (`superlogical.com/rex/docs`), the type and field names in the Mac app 1.0.1 (5,328 types), pictures in [A deep dive into Rex](https://flaviocopes.com/rex/), and written summaries of two video reviews: [AICodeKing](https://youtube.com/watch?v=8GtOKXm1meU) ([summary](https://openclawdatabase.com/news/videos/2026-11-16-rex-terminal-ghostty-creator-persistent-sessions-cli-agent-skill-setup/)) and [Drucial](https://youtube.com/watch?v=VYPiYvgz3Vw) ([summary](https://youtubesummary.com/summary/VYPiYvgz3Vw)). The videos themselves were not watched: only two frames of the second one were seen. The Mac app's code was not decompiled: names and fields show what exists, not how it behaves.
+
+**Places for the same things.** The tabs sit above, below, left or right of the panes. Hiding the sidebar (`cmd+/`) and moving the tabs to the top (`shift+cmd+s`) are two separate commands in Rex. OPX joins them: hiding the sidebar moves its content to the top bar (user, 2026-12-16).
+
+**Sidebar.** Host, then session (a project), then tabs. The title row holds the sidebar toggle, activity, command palette and new tab. The foot holds the filter, new session and add host. The activity view replaces the list and groups by session or by priority: blocked, failed, done, working, idle.
+
+**Top bar.** Tabs share one long track. A tab shows a small stack of its panes' icons (up to five), its name, and a dot when it wants you. While a program is blocked, its message scrolls through the tab in place of the name. At the right: activity, commands, new tab.
+
+**Activity popup.** One row per program: icon, name, session, age. A blocked row also shows the reason ("Waiting for permission") and the question itself. It has a filter field.
+
+**Pane.** The header has an icon, name and folder at the left, and five buttons at the right: split right, split below, float, zoom, close. Headers can show always, on hover or never. Unfocused panes fade in text and in surface, each adjustable. The focus edge fades, glides or switches at once.
+
+**Splits.** "Best fit" splits along the longer side. Panes even out on open and close, but a divider that the user dragged stays. Back and forward walk through the panes visited, as in a browser.
+
+**Status.** Rex reads the open signal OSC 7501: idle, working (with a percentage), blocked (permission, question or sign-in, with a message), done, error. "Done" stays until the user looks. Each state has its own switches for tab mark, system notification, badge and sound.
+
+**After a restart of the server.** Tabs, panes and names return. Claude Code returns in the same conversation, because its hook reports the command that resumes it. Other programs return as a shell in the same folder, unless a rule covers them.
+
+**What reviewers missed:** default layouts per project, git worktrees that carry ignored files along, and floating panes that toggle with one key.
+
+### What OPX takes
+
+| Idea | Where | Already there |
+| --- | --- | --- |
+| One key: sidebar, or the same content as top tabs | Look task | Tabs, splits, names |
+| Icons of a tab's panes, dot, header buttons, two-part fade, focus edge | Look task | Dimming, rename, zoom, close |
+| Split best fit; even out, but keep dragged dividers; back and forward | Look task or after | Split tree |
+| Status on panes and tabs, blocked message in the tab, activity list by priority | Plan 2 | `hc` reads OSC 7501 |
+| Agents name their pane; a short skill teaches them to split, run and read | Plan 2 | `hc run`, `send`, `read`, `wait`, `label` |
+| Claude Code returns to its conversation after a restart | Plan 3 | `hc keep`, parked terminals |
+| Keyboard copy mode with Neovim's motions | Later | |
+| Floating panes, default layout per project | Later | |
+
+Left out: other hosts, themes, Lua, cursor effects, sounds.
