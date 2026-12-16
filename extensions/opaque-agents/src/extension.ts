@@ -7,9 +7,11 @@
 // IDE window leaves it open, and OPX can run with the Agents window alone.
 
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { AgentsEngine, agentTerminalEnvironment, pageUrl } from './engine.ts';
+import { ensureHcRunning, findHc, stopHc } from './hc/server.ts';
 import { findAgentPrograms, type AgentProgram } from './tiles.ts';
 
 const windowViewType = 'opaqueAgents.window';
@@ -232,6 +234,28 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 	};
 
+	/** The `hc` program, or `undefined` with a message when it is not installed. */
+	const locateHc = (): string | undefined => {
+		const setting = vscode.workspace.getConfiguration('opaqueAgents').get<string>('hcPath');
+		const found = findHc(process.env, existsSync, setting);
+		if (found === undefined) {
+			void vscode.window.showErrorMessage(vscode.l10n.t('The hc program was not found. Install herdr-core, or set "opaqueAgents.hcPath".'));
+		}
+		return found;
+	};
+
+	/** Starts the `hc` server. It keeps running after OPX quits, so a second start finds it running. */
+	const startHc = async (): Promise<void> => {
+		const hcPath = locateHc();
+		if (hcPath !== undefined) {
+			try {
+				await ensureHcRunning(hcPath);
+			} catch (error) {
+				void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+			}
+		}
+	};
+
 	let hasPage = false;
 
 	/** Fills the Agents window with the page. The window stays while it has another tile. */
@@ -263,6 +287,17 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.commands.registerCommand('opaqueAgents.terminalRight', () => openTile('right')),
 		vscode.commands.registerCommand('opaqueAgents.terminalBelow', () => openTile('below')),
 		vscode.commands.registerCommand('opaqueAgents.newAgentTerminal', openAgentTile),
+		vscode.commands.registerCommand('opaqueAgents.stopServer', async () => {
+			const hcPath = locateHc();
+			if (hcPath !== undefined) {
+				try {
+					await stopHc(hcPath);
+					void vscode.window.showInformationMessage(vscode.l10n.t('The agents server stopped.'));
+				} catch (error) {
+					void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+				}
+			}
+		}),
 		vscode.commands.registerCommand('opaqueAgents.openWindow', async () => {
 			if (isAgentsWindow) {
 				if (!hasPage) {
@@ -280,6 +315,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
 	if (isAgentsWindow) {
 		void vscode.commands.executeCommand('setContext', 'opaqueAgents.isAgentsWindow', true);
+		void startHc();
 		const fill = (restored?: vscode.WebviewPanel) => {
 			if (!hasPage) {
 				void fillAgentsWindow(restored);

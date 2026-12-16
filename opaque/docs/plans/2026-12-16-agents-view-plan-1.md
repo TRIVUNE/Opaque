@@ -39,7 +39,7 @@
 **Interfaces:**
 - Produces: `findHc(env: NodeJS.ProcessEnv, exists: (path: string) => boolean): string | undefined` (order: setting `opaqueAgents.hcPath`, `%LOCALAPPDATA%\Programs\herdr-core\hc.exe`, `PATH`); `ensureHcRunning(hcPath: string): Promise<void>` (runs `hc server start` when `hc server status` reports none); `stopHc(hcPath: string): Promise<void>` (`hc server stop`).
 
-- [ ] **Step 1:** Install herdr-core on this PC with its own installer (`distribution/install.ps1` from the herdr-core release, after the user's yes) and record `hc --version` in this plan.
+- [x] **Step 1:** Install herdr-core on this PC with its own installer (`distribution/install.ps1`). Done 2026-12-16: `hc 0.1.23` in `%LOCALAPPDATA%\Programs\herdr-core`.
 - [ ] **Step 2:** Write tests `finds hc in LOCALAPPDATA`, `prefers the setting`, `reports a missing binary` (returns `undefined`).
 - [ ] **Step 3:** Run `node --test extensions/opaque-agents/src/test/hcServer.test.ts`: FAIL.
 - [ ] **Step 4:** Implement the three functions; no process is killed by name, only through `hc server stop`.

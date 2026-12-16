@@ -3,6 +3,8 @@
   "description": "Agents on your own subscriptions, in a window of their own and in a pane beside the code.",
   "command.openWindow": "Open Agents Window",
   "view.agents": "Agents",
+  "command.stopServer": "Stop Agents Server",
+  "config.hcPath": "Full path of the `hc` program (herdr-core). Empty: look in its install folder, then on PATH.",
   "command.newChat": "New Chat",
   "command.history": "Chat History",
   "command.terminalRight": "New Terminal to the Right",

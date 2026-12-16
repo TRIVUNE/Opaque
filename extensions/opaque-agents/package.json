@@ -40,6 +40,11 @@
         }
       },
       {
+        "command": "opaqueAgents.stopServer",
+        "title": "%command.stopServer%",
+        "category": "Opaque"
+      },
+      {
         "command": "opaqueAgents.newChat",
         "title": "%command.newChat%",
         "category": "Opaque",
@@ -70,6 +75,17 @@
         "icon": "$(add)"
       }
     ],
+    "configuration": {
+      "title": "%displayName%",
+      "properties": {
+        "opaqueAgents.hcPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%config.hcPath%"
+        }
+      }
+    },
     "keybindings": [
       {
         "command": "opaqueAgents.openWindow",
