@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  type AgentSessionImportInput,
   type AgentSessionSource,
   type ServerSettingsError,
   EventId,
@@ -282,6 +283,8 @@ const makeImporter = Effect.fn(function* (
   const importer = Context.get(context, AgentSessionImporter.AgentSessionImporter);
   return {
     run: importer.importRecentAgentThreads({ projectId }),
+    runWith: (input: Omit<AgentSessionImportInput, "projectId">) =>
+      importer.importRecentAgentThreads({ projectId, ...input }),
     importNativeHistory: importer.importNativeHistory,
     published,
   };
@@ -962,5 +965,85 @@ it.effect("imports under a policy ceiling in the project's default, kept under t
     expect(Option.getOrThrow(yield* runtimes.getByThreadId({ threadId })).runtimeMode).toBe(
       "auto-accept-edits",
     );
+  }).pipe(Effect.scoped, Effect.provide(persistence)),
+);
+
+it("finds what a terminal added after the last turn the chat holds", () => {
+  const user = (text: string) => ({ role: "user", text });
+  const agent = (text: string) => ({ role: "assistant", text });
+  const chat = [user("Fix it"), agent("Run it?"), user("yes"), agent("Done. "), agent("Tested.")];
+  const transcript = [user("Fix it"), agent("Run it?"), user("yes"), agent("Done. Tested.")];
+  const added = [user("And now?"), agent("Commit?"), user("yes"), agent("Committed.")];
+  expect({
+    nothing: AgentSessionImporter.messagesAfterStored(chat, transcript),
+    added: AgentSessionImporter.messagesAfterStored(chat, [...transcript, ...added]),
+    // The transcript's window no longer reaches back to the first turn.
+    windowed: AgentSessionImporter.messagesAfterStored(chat, [...transcript.slice(2), ...added]),
+    unknown: AgentSessionImporter.messagesAfterStored([user("Other")], transcript),
+  }).toEqual({ nothing: [], added, windowed: added, unknown: null });
+});
+
+it.effect("imports one session for a chat: its permissions, its thread, the terminal's turns once", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const sink = yield* EventSink.EventSinkV2;
+    const sessionId = "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+    const first = candidate(CLAUDE_MODEL_SELECTION, sessionId, "claudeAgent");
+    const threadId = importId(first);
+    const asked = { providerSessionId: sessionId, runtimeMode: "approval-required" as const };
+    expect(yield* (yield* makeImporter([first])).runWith(asked)).toEqual({
+      importedCount: 1,
+      skippedCount: 0,
+      threadId,
+    });
+    const { thread } = yield* projections.getThreadRecords(threadId, []);
+    expect(thread.runtimeMode).toBe("approval-required");
+    yield* sink.write({
+      events: [
+        {
+          id: EventId.make(`${threadId}:run`),
+          type: "run.updated",
+          threadId,
+          occurredAt: now,
+          payload: {
+            id: RunId.make(`${threadId}:run`),
+            threadId,
+            ordinal: 1,
+            providerInstanceId: thread.providerInstanceId,
+            modelSelection: thread.modelSelection,
+            providerThreadId: null,
+            userMessageId: MessageId.make(`${threadId}:prompt`),
+            rootNodeId: null,
+            activeAttemptId: null,
+            status: "queued",
+            requestedAt: now,
+            startedAt: null,
+            completedAt: null,
+            checkpointId: null,
+            contextHandoffId: null,
+          },
+        },
+      ],
+    });
+    const continued = candidate(CLAUDE_MODEL_SELECTION, sessionId, "claudeAgent");
+    continued.source.size = 200;
+    continued.source.mtimeMs = 3;
+    continued.thread.messages.push(
+      { role: "user", text: "Continue in the terminal", createdAt: timestamp },
+      { role: "assistant", text: "Continued in the terminal", createdAt: timestamp },
+    );
+    const texts = Effect.map(projections.getThreadRecords(threadId, ["messages"]), (records) =>
+      records.messages.map((message) => message.text),
+    );
+    const all = ["Fix it", "Fixed", "Continue in the terminal", "Continued in the terminal"];
+    for (const mtimeMs of [3, 4]) {
+      continued.source.mtimeMs = mtimeMs;
+      expect(yield* (yield* makeImporter([continued])).runWith(asked)).toEqual({
+        importedCount: 0,
+        skippedCount: 0,
+        threadId,
+      });
+      expect(yield* texts).toEqual(all);
+    }
   }).pipe(Effect.scoped, Effect.provide(persistence)),
 );
