@@ -454,8 +454,9 @@ const make = Effect.gen(function* () {
             createdAt,
             updatedAt,
             archivedAt: null,
-            settledOverride: "settled",
-            settledAt: updatedAt,
+            // OPX: a session taken over by a chat is in use, not history.
+            settledOverride: input.providerSessionId === undefined ? "settled" : null,
+            settledAt: input.providerSessionId === undefined ? updatedAt : null,
             unsettledAt: null,
             snoozedUntil: null,
             snoozedAt: null,

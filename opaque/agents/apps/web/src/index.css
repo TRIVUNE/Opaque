@@ -2979,10 +2979,10 @@ svg.lucide {
 }
 
 /*
- * The pane of the IDE: only the conversation, with the box to write in at the bottom, at any width. Its buttons are in
- * the pane's title. The chat list, the headers, the side panel's buttons and the mode line belong to the Agents window.
+ * A part of an OPX window (the pane of the IDE, a chat or the tools of the Multiplexer): only the conversation, with the
+ * box to write in at the bottom, at any width, or only the tools. The lists, headers and buttons belong to the window.
  */
-html[data-opx="pane"] {
+html:is([data-opx="pane"], [data-opx="chat"], [data-opx="tools"]) {
   & [data-slot="sidebar"],
   & [data-chat-header],
   & [data-sidebar-control],

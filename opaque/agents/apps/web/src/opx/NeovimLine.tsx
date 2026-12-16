@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
 import { commandShortcuts, editorModeOf, normalKeys, pressShortcut, type EditorMode } from "./editorMode";
-import { ideCommandOf, isIdePane, opxView, tellOpx, tileCommandOf } from "./host";
+import { ideCommandOf, isIdePane, isPartOfWindow, opxView, tellOpx, tileCommandOf } from "./host";
 
 const modeColors: Readonly<Record<EditorMode, string>> = {
 	NORMAL: "bg-[#e0201b] text-white",
@@ -45,8 +45,15 @@ function listenForNeovimKeys() {
 			tellOpx({ type: "opx:command", command: ideCommand });
 			return;
 		}
-		// The pane of the IDE has no modes: what you type goes to the chat box.
-		if (isIdePane || event.ctrlKey || event.metaKey || event.altKey) return;
+		// In the Multiplexer its prefix works in every pane: it takes the keyboard back and reads the next key.
+		if (isPartOfWindow && !isIdePane && event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyW") {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			tellOpx({ type: "opx:prefix" });
+			return;
+		}
+		// A part of a window has no modes: what you type goes to the chat box.
+		if (isPartOfWindow || event.ctrlKey || event.metaKey || event.altKey) return;
 		const active = document.activeElement;
 		const mode = editorModeOf(active);
 		if (mode === "INSERT" && event.key === "Escape" && active instanceof HTMLElement) {
@@ -100,9 +107,9 @@ function Segment({ className, children }: { className?: string; children: ReactN
 	);
 }
 
-/** The line at the bottom of the Agents window. The pane of the IDE has the IDE's own line. */
+/** The line at the bottom of the page. A part of an OPX window has the window's own line. */
 export function NeovimLine() {
-	return isIdePane ? null : <ModeLine />;
+	return isPartOfWindow ? null : <ModeLine />;
 }
 
 /** The mode, where you are, and the keys that work now. */

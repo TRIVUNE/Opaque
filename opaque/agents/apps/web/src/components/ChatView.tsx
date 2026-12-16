@@ -345,7 +345,8 @@ import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
 } from "./chat/composerPromptHistory";
-import { isIdePane } from "../opx/host";
+import { isPartOfWindow, isToolsPane, tellOpx } from "../opx/host";
+import { useOpxChat, useOpxTools } from "../opx/useOpxPanes";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
@@ -2160,7 +2161,7 @@ export default function ChatView(props: ChatViewProps) {
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
     });
   // A new chat of the Agents window has one row over the box: project, machine, branch and permissions.
-  const showsContextAboveBox = isDraftHeroState && showComposerContextStrip && !isIdePane;
+  const showsContextAboveBox = isDraftHeroState && showComposerContextStrip && !isPartOfWindow;
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -2239,6 +2240,7 @@ export default function ChatView(props: ChatViewProps) {
     }
   };
   const onInterruptStable = useStableCallback(onInterrupt);
+  useOpxChat({ ready: activeThread !== undefined, working: isWorking, stop: onInterruptStable });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window listener for the desktop snapshot event that focuses the composer
   useEffect(
     () => (embedded || poppedOut ? undefined : subscribeSnapShotComposerFocus(focusComposerStable)),
@@ -2876,6 +2878,17 @@ export default function ChatView(props: ChatViewProps) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
+  });
+  useOpxTools({
+    threadRef: activeThreadRef,
+    isOpen: rightPanelOpen,
+    isMaximized: rightPanelMaximized,
+    open: {
+      files: addFilesSurfaceStable,
+      diff: addDiffSurfaceStable,
+      "pull-request": addPullRequestSurfaceStable,
+      terminal: addTerminalSurfaceStable,
+    },
   });
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
   const {
@@ -4739,7 +4752,7 @@ export default function ChatView(props: ChatViewProps) {
           getShortcutContext={getShortcutContextStable}
           maximized={rightPanelMaximized}
           layoutControls={
-            rightPanelOpen ? (
+            rightPanelOpen && !isToolsPane ? (
               <div className="mr-px flex items-center gap-1">
                 <RightPanelMaximizeControl
                   maximized={rightPanelMaximized}
@@ -4773,7 +4786,12 @@ export default function ChatView(props: ChatViewProps) {
           onCloseAllSurfaces={closeAllRightPanelSurfacesStable}
           onMoveSurfaces={moveRightPanelSurfacesStable}
           onCopyFilePath={copyRightPanelFilePathStable}
-          onAddBrowser={() => createBrowserSurface()}
+          onAddBrowser={() =>
+            // Beside terminals OPX opens its own browser, a real one.
+            isToolsPane
+              ? tellOpx({ type: "opx:command", command: "openBrowser" })
+              : createBrowserSurface()
+          }
           onAddBrowserInProfile={createBrowserSurfaceStable}
           onDuplicateBrowser={duplicateBrowserSurfaceStable}
           onAddTerminal={addTerminalSurfaceStable}
@@ -4784,7 +4802,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddDevice={addDeviceSurfaceStable}
           onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
-          browserAvailable={canOperatePreview && browserAvailable}
+          browserAvailable={isToolsPane || (canOperatePreview && browserAvailable)}
           terminalAvailable={activeProject !== null && canOperateTerminal}
           diffAvailable={diffAvailable}
           filesAvailable={activeProject !== null}

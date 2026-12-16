@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ideCommandOf, isSameFolder, readOpxView, tileCommandOf } from "./host";
+import { ideCommandOf, isSameFolder, isToolOffered, readOpxView, tileCommandOf } from "./host";
 
 const key = (code: string, modifiers: Partial<KeyboardEvent> = {}) => ({
   code,
@@ -18,7 +18,29 @@ describe("the OPX window around the page", () => {
       readOpxView('{"opx":"window"}'),
       readOpxView(""),
       readOpxView('{"opx":"other"}'),
-    ]).toEqual([{ view: "pane", folder: "C:\\code" }, { view: "window", folder: null }, null, null]);
+    ]).toEqual([
+      { view: "pane", folder: "C:\\code", session: null },
+      { view: "window", folder: null, session: null },
+      null,
+      null,
+    ]);
+  });
+
+  it("takes over only a session that is a real id", () => {
+    const id = "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+    const session = (value: string) => readOpxView(`{"opx":"chat","session":"${value}"}`)?.session;
+    expect([session(id), session("--help"), session(`${id} x`)]).toEqual([id, null, null]);
+  });
+
+  it("offers beside terminals only the tools that work there", () => {
+    expect(["B", "T", "F", "D", "P", "L", "M", "S"].filter((key) => isToolOffered(key, true))).toEqual([
+      "B",
+      "T",
+      "F",
+      "D",
+      "P",
+    ]);
+    expect(isToolOffered("M", false)).toBe(true);
   });
 
   it("knows the same folder in two spellings", () => {
