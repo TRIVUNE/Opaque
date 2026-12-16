@@ -126,3 +126,70 @@ Left out: other hosts, themes, Lua, cursor effects, sounds.
 ### Tried on our server
 
 Claude Code 2.1.348, started in an `hc` terminal, reports its status by itself: `hc get` gave `{"app": "claude-code", "state": "idle"}`. Only the idle state was seen.
+
+## Rex's screen elements, read from the Mac app's code (2026-12-16)
+
+How it was read: the app's own class and method tables name 855 classes. For each screen class, the numbers, texts, icon names and Mac calls were listed function by function. A number next to the call that uses it ("set corner radius") is sure. Where the meaning was worked out from the order of the calls, the text says "likely". Colours and the focus edge's line width come from settings at run time and were not read. Ideas and measurements only: no code, no pictures.
+
+### Measurements (points, the same as CSS pixels)
+
+| Element | What was found |
+| --- | --- |
+| Working mark | Three dots of 3.5 px with 2 px between them, in a 14 px box. They pulse one after the other: 1.2 s per round, each 0.2 s later. Fades in and out in 0.18 s |
+| Done or unread mark | One 9 px dot in the system blue |
+| State capsule in a tab | 16 px high, fully round, filled with 12 to 18% of the state's colour, text at 75% |
+| Message in a tab | Second line, 11.5 px text. A new message slides up and fades in over 0.35 s |
+| Top tab | Round ends up to 16.5 px radius, so 33 px high. Icon box 22 px, close button 22 px, title 11.5 px, text fades out at the end instead of "…" |
+| Sidebar row | Same 16.5 px radius. Program 13 px, second line 11.5 px, third 11 px. A row with two lines is 44 px high (likely) |
+| Sidebar | At least 167 px wide. Dragged under about 60% of that, it closes (likely). The window's content keeps at least 480 px |
+| Pane header | 36 px high, buttons 22 px, 2 px apart, round, 11 px icons. Title 13 px at 60% strength, 14 px program icon, 6 px between them |
+| Header button | 70% strength, 100% under the pointer, with an 8% round fill. 35% when it cannot be used |
+| Toolbar button | 24 to 28 px, 13 px icon, 7.5 to 8% fill under the pointer, 0.14 s fade |
+| Drop target while dragging | Accent colour at 25%, with a 2 px line 1 px inside the edge |
+| Tooltip | First one after about 0.5 s. While one is open, the next comes almost at once (likely). Fades in 0.1 s. Shows the keys as key caps, 18 px high |
+| Details card on a tab | Up to 280 px wide. Title 12 px, details 11 px: folder, message, place, and one line per pane with its state. Click a pane's line to go there |
+| Text strengths | Main 80 to 100%, second line 62 to 70%, third 42 to 50%, hover fill 5 to 8% |
+| Times | Hover 0.07 to 0.14 s, show and hide 0.12 to 0.18 s, larger moves 0.25 to 0.35 s. All moves stop when the system asks for less motion |
+
+### Icons: what each one stands for
+
+Rex uses Apple's SF Symbols for actions (licensed for Apple systems only) and its own set of 166 program icons. OPX takes neither. VS Code's icon font (codicons, already in OPX) covers every action, and has `claude`, `openai`, `copilot`, `python` and `ruby`. The Seti file icons (MIT, also in OPX) cover more tools.
+
+| Meaning | Rex shows | OPX codicon |
+| --- | --- | --- |
+| Show or hide the sidebar | Window with a filled side | `layout-sidebar-left`, `layout-sidebar-left-off` |
+| New tab | Plus in a circle | `add` |
+| Split right, split down | Window cut in two | `split-horizontal`, `split-vertical` |
+| Zoom, zoom back | Two arrows out, two arrows in | `screen-full`, `screen-normal` |
+| Floating pane | Window on a window | `multiple-windows` |
+| Activity list | Pulse line | `pulse` |
+| Waiting on you | Raised hand | `bell-dot` |
+| Permission, password or key, question | Shield, key, question mark | `shield`, `key`, `question` |
+| Failed | Warning triangle | `warning` |
+| Mute a tab, muted | Speaker, struck through | `mute`, `unmute` |
+| Close or restore a tab | Cross, curved arrow back | `close`, `discard` |
+| Fold a group | One arrow that turns 90° in 0.18 s | `chevron-down` |
+
+A tab with several panes stacks its program icons like cards. Rex draws each as a small rounded tile: the program's background colour, its glyph, a soft light at the top. Splitting or closing a pane adds or removes a card with a small spring. A card carries the state mark or a progress ring. A card bounces when its program needs the user.
+
+### Behaviour found in the code
+
+- **State words.** "Waiting for permission", "Waiting for an answer", "Waiting for a password", otherwise "Waiting for you". Ages are in minutes, hours, days, weeks.
+- **"Seen" is remembered per pane.** A finished mark goes away when the user looks at that pane, not when the window opens. A tab can be marked unread again, or muted.
+- **Closing asks only with a reason:** a program is working, waiting, finished but not looked at, marked by the user, or changed since the question opened. The question names that program, and the rest of the window dims around the tab.
+- **Four states have their own settings:** working, blocked, failed, done. Each: mark in tabs, notification, badge, sound.
+- **A tab being dragged** scrolls the bar near its ends. Over another tab it waits, pulses, then opens that tab, so a pane can be dropped into it.
+- **Tab menu:** new tab, move left or right, move into the current tab, move to another session, mute, mark read or unread, close.
+- **Back and forward:** press shortly for one step, hold 0.5 s for the list of places.
+- **The sidebar's filter** hides idle programs. An empty list explains itself: "No processes are reporting activity".
+- **A long title** that does not fit scrolls slowly in notices and fades at the edge in tabs.
+- **The focus edge** can jump with a fade or glide from pane to pane, and can have a glow behind it.
+
+### What OPX takes from this
+
+1. Into the look task: the working dots, the capsule, the header buttons with codicons, text strengths, fade times, reduced motion.
+2. Right after it: program icons from codicons, one per pane, stacked in the tab, with the state mark on the card. This replaces the earlier choice to show only a state mark per pane.
+3. With the status work of plan 2: "seen" per pane, close asks only with a reason, the details card, mute and mark unread.
+4. Later: opening a tab by hovering while dragging, a gliding focus edge.
+
+Left out: cards with light and shadow effects (OPX stays flat), scrolling titles, glow, sounds.
