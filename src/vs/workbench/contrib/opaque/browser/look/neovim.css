@@ -1,0 +1,12 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* The line at the bottom is one strip, as Neovim's status line, and the same as in the Agents window. */
+body .monaco-workbench .part.statusbar {
+	font-size: 12px;
+}
+
+body .monaco-workbench .part.statusbar > .items-container > .statusbar-item {
+	border-radius: 0;
+}

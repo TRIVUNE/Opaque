@@ -27,3 +27,4 @@ import './look/debug.css';
 import './look/views.css';
 import './look/motion.css';
 import './look/copilot.css';
+import './look/neovim.css';

@@ -1,5 +1,6 @@
 {
-	"displayName": "Opaque Classic Theme",
-	"description": "Opaque's default theme: flat dark greys with no borders.",
-	"opaqueClassicThemeLabel": "Opaque Classic"
+  "displayName": "Opaque Classic Theme",
+  "description": "Opaque's default theme: flat dark greys with no borders.",
+  "opaqueClassicThemeLabel": "Opaque Classic",
+  "opxNeovimThemeLabel": "OPX Neovim"
 }

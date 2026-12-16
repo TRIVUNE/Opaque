@@ -17,5 +17,5 @@ Built from source with OPX's X, name, greys and fonts; page and server. Claude a
 
 - Two packages it uses are not free to copy: `@cursor/sdk` (remove it) and `@anthropic-ai/claude-agent-sdk` (Claude runs through it; the user installs it, or our own engine in `.workers/old-agent-pane` replaces it).
 - Usage data goes to T3 Tools unless turned off: remove that code, and T3 Connect.
-- About 1.2 million lines: it gets its own repository beside this one.
+- About 1.2 million lines: it lives in `opaque/agents` (user, 2026-12-16: everything inside OPX).
 - A terminal group splits in one direction at a time; Warp mixes both.

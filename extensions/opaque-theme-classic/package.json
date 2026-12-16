@@ -15,6 +15,12 @@
   "contributes": {
     "themes": [
       {
+        "id": "OPX Neovim",
+        "label": "%opxNeovimThemeLabel%",
+        "uiTheme": "vs-dark",
+        "path": "./themes/opx-neovim.json"
+      },
+      {
         "id": "Opaque Classic",
         "label": "%opaqueClassicThemeLabel%",
         "uiTheme": "vs-dark",
@@ -22,14 +28,21 @@
       }
     ],
     "configurationDefaults": {
-      "workbench.colorTheme": "Opaque Classic",
-      "workbench.preferredDarkColorTheme": "Opaque Classic",
+      "workbench.colorTheme": "OPX Neovim",
+      "workbench.preferredDarkColorTheme": "OPX Neovim",
       "workbench.activityBar.location": "top",
       "editor.guides.indentation": false,
       "editor.guides.highlightActiveIndentation": false,
       "editor.minimap.enabled": false,
       "workbench.hover.delay": 250,
-      "workbench.experimental.modernUIUppercaseViewHeaders": true
+      "workbench.experimental.modernUIUppercaseViewHeaders": true,
+      "editor.fontFamily": "'Cascadia Mono', Menlo, Consolas, monospace",
+      "terminal.integrated.fontFamily": "'Cascadia Mono', Menlo, Consolas, monospace",
+      "editor.lineNumbers": "relative",
+      "editor.cursorStyle": "block",
+      "editor.cursorBlinking": "solid",
+      "editor.renderLineHighlight": "all",
+      "workbench.tree.indent": 12
     }
   }
 }

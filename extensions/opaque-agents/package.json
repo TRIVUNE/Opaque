@@ -1,0 +1,78 @@
+{
+  "name": "opaque-agents",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.0.1",
+  "publisher": "opaque",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "main": "./dist/extension",
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onWebviewPanel:opaqueAgents.window"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "extensionKind": [
+    "ui"
+  ],
+  "enabledApiProposals": [
+    "contribTitleBar"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "opaqueAgents.openWindow",
+        "title": "%command.openWindow%",
+        "category": "Opaque",
+        "icon": {
+          "light": "media/tab.svg",
+          "dark": "media/tab.svg"
+        }
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "opaqueAgents.openWindow",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a"
+      }
+    ],
+    "menus": {
+      "titleBar": [
+        {
+          "command": "opaqueAgents.openWindow",
+          "group": "navigation@1"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "opaqueAgents",
+          "title": "%view.agents%",
+          "icon": "media/agents.svg"
+        }
+      ]
+    },
+    "views": {
+      "opaqueAgents": [
+        {
+          "id": "opaqueAgents.pane",
+          "name": "%view.agents%",
+          "type": "webview",
+          "icon": "media/agents.svg"
+        }
+      ]
+    }
+  }
+}
