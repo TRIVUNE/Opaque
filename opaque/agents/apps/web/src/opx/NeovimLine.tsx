@@ -4,7 +4,7 @@ import { cn } from "../lib/utils";
 import { editorModeOf, normalKeys, type EditorMode, type Shortcut } from "./editorMode";
 
 const modeColors: Readonly<Record<EditorMode, string>> = {
-	NORMAL: "bg-[#a6dbff]",
+	NORMAL: "bg-[#e0201b] text-white",
 	INSERT: "bg-[#b3f6c0]",
 	TERMINAL: "bg-[#fce094]",
 	COMMAND: "bg-[#ffcaff]",
