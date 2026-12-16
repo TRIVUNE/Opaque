@@ -172,12 +172,6 @@
       }
     ],
     "menus": {
-      "titleBar": [
-        {
-          "command": "opaqueAgents.openWindow",
-          "group": "navigation@1"
-        }
-      ],
       "view/title": [
         {
           "command": "opaqueAgents.newChat",

@@ -7,6 +7,7 @@ import './graph/graph.contribution.js';
 import './start/start.contribution.js';
 import './look/look.contribution.js';
 import './look/copilot.contribution.js';
+import './look/windowSwitch.contribution.js';
 import './look/look.css';
 import './look/tokens.css';
 import './look/titleBar.css';

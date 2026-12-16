@@ -1,7 +1,11 @@
+@font-face { font-family: "OPX Codicon"; src: url("./codicon.ttf") format("truetype"); }
+@font-face { font-family: "OPX Nerd"; src: url("./SymbolsNerdFontMono-Regular.woff2") format("woff2"); }
+/* The colours of the states live here and nowhere else. */
 :root {
-	--win: #0c0c0c; --pane: #141414; --pane-on: #171717; --raised: #202020; --edge: #272727; --edge-on: #5c5c5c;
-	--fg: #e4e4e4; --mid: #a8a8a8; --low: #949494; --need: #ff5a36; --work: #a6dbff; --done: #b3f6c0; --idle: #6a6a6a;
-	--gap: 6px; --r: 9px;
+	--win: #141414; --pane: #141414; --raised: #202020; --edge: rgba(255, 255, 255, 0.08); --edge-on: #5c5c5c;
+	--fg: #e4e4e4; --mid: #a8a8a8; --low: #949494; --idle: #6a6a6a;
+	--need: #fce094; --fail: #ffc0b9; --work: #a6dbff; --done: #b3f6c0;
+	--selected: rgba(255, 255, 255, 0.06);
 	--ui: var(--vscode-font-family, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif);
 }
 * { box-sizing: border-box; }
@@ -15,14 +19,13 @@ button { font: inherit; color: inherit; }
 
 .workspace { position: absolute; inset: 0; display: flex; background: var(--win); }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.frame { flex: 1; min-height: 0; padding: calc(var(--gap) / 2); }
+.frame { flex: 1; min-height: 0; }
 
-/* Marks: the shape says the state, and only "needs you" is red */
-.mark { width: 8px; height: 8px; flex: none; display: inline-block; }
-.mark.work { border-radius: 50%; background: var(--work); }
-.mark.need { background: var(--need); transform: rotate(45deg); }
-.mark.done { border-radius: 50%; border: 2px solid var(--done); }
-.mark.idle { border-radius: 50%; background: var(--idle); width: 5px; height: 5px; margin: 0 1.5px; }
+/* The program icon: an SVG, or one glyph of the codicon font or of the symbols font */
+.pico { flex: none; width: 14px; height: 14px; display: inline-grid; place-items: center; color: var(--mid); line-height: 1; user-select: none; }
+.pico svg { width: 14px; height: 14px; }
+.pico.codicon { font: normal 14px/1 "OPX Codicon"; }
+.pico.nerd { font: normal 14px/1 "OPX Nerd"; }
 .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b { border: 0; background: none; padding: 0; cursor: pointer; width: 24px; height: 22px; display: grid; place-items: center; border-radius: 5px; color: var(--mid); transition: color 120ms ease-out, background-color 120ms ease-out; }
 .b:hover { background: #2c2c2c; color: #fff; }
@@ -30,22 +33,29 @@ button { font: inherit; color: inherit; }
 .b svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.3; }
 
 /* The sidebar: tabs as headings, panes as rows */
-.sidebar { flex: none; width: 232px; display: flex; flex-direction: column; background: var(--win); }
+.sidebar { flex: none; width: 232px; display: flex; flex-direction: column; background: var(--win); border-right: 1px solid var(--edge); }
 .sidehead { flex: none; height: 38px; display: flex; align-items: center; padding: 0 8px 0 14px; }
 .list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 12px; }
 .grp { display: flex; align-items: center; color: var(--low); font-size: 12px; padding: 14px 8px 5px; user-select: none; }
 .grp.tabhead { cursor: pointer; }
 .grp.on { color: var(--fg); }
 .grp.tabhead:hover { color: var(--fg); }
-.row { position: relative; transition: background-color 120ms ease-out; display: grid; grid-template-columns: 8px 1fr auto; gap: 0 10px; align-items: center; padding: 6px 8px; border-radius: 7px; cursor: pointer; user-select: none; }
-.row:hover { background: #171717; }
-.row.on { background: #222; color: var(--fg); }
-.row .tm { color: var(--low); font-size: 12px; font-variant-numeric: tabular-nums; }
-.row .say { grid-column: 2 / 4; color: var(--low); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-.row.need .say { color: var(--need); }
-.row .rx { position: absolute; right: 4px; top: 4px; opacity: 0; background: #222; }
+.row { position: relative; transition: background-color 120ms ease-out; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 8px; cursor: pointer; user-select: none; }
+.row:hover { background: rgba(255, 255, 255, 0.03); }
+.row.on { background: var(--selected); color: var(--fg); }
+.row .nm { color: var(--fg); font-size: 13px; padding-right: 22px; }
+.row .l1, .row .l3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; min-width: 0; }
+.row .fd, .row .say { color: var(--low); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.row .st { flex: none; color: var(--low); font-variant-numeric: tabular-nums; }
+.row .st.need, .tab .msg, .row.need .say { color: var(--need); }
+.row .st.fail { color: var(--fail); }
+.row .st.work { color: var(--work); }
+.row .st.done { color: var(--done); }
+/* Working: three dots that pulse; with reduced motion they stand still, and the word says the state. */
+.st.work::after { content: ""; display: inline-block; width: 3px; height: 3px; margin: 0 9px 1px 4px; border-radius: 50%; background: currentColor; box-shadow: 6px 0 currentColor, 12px 0 currentColor; animation: working 1.2s ease-in-out infinite; }
+@keyframes working { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.row .rx { position: absolute; right: 6px; top: 50%; margin-top: -11px; opacity: 0; background: #222; }
 .row:hover .rx, .row .rx:focus-visible { opacity: 1; }
-.row:hover .tm { visibility: hidden; }
 .sidebar .add { display: block; width: 100%; border: 0; background: none; text-align: left; color: var(--low); padding: 14px 8px; cursor: pointer; }
 .sidebar .add:hover { color: var(--fg); }
 
@@ -53,10 +63,10 @@ button { font: inherit; color: inherit; }
 .strip { position: relative; z-index: 5; flex: none; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px 0 14px; }
 .tabs { display: flex; gap: 4px; min-width: 0; }
 .tab { display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 12px; border-radius: 8px; color: var(--mid); min-width: 0; cursor: pointer; user-select: none; transition: color 120ms ease-out, background-color 120ms ease-out; }
-.tab:hover { color: var(--fg); background: #171717; }
-.tab.on { background: #232323; color: #fff; box-shadow: inset 0 1px 0 #383838; }
+.tab:hover { color: var(--fg); background: rgba(255, 255, 255, 0.03); }
+.tab.on { background: var(--selected); color: #fff; }
 .tab .marks { display: flex; align-items: center; gap: 4px; }
-.tab .msg { color: var(--need); font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .msg { font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip .add { border: 0; background: none; color: var(--low); padding: 0 8px; height: 28px; cursor: pointer; border-radius: 8px; }
 .strip .add:hover { color: var(--fg); }
 .sp { flex: 1; }
@@ -69,11 +79,10 @@ button { font: inherit; color: inherit; }
 .pop .row.on { background: #2c2c2c; }
 .pop .row .rx { background: #2c2c2c; }
 
-/* The stage and its panes: a gap of 6 px between them, from insetting each pane's rectangle */
+/* The stage and its panes: flat and touching, one 1 px line between them (the dividers draw it) */
 .stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
-.pane { position: absolute; background: var(--pane); border-radius: var(--r); overflow: hidden; transition: background-color 140ms ease-out; }
-.pane.focused { background: var(--pane-on); }
-.header { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 8px 0 13px; font-size: 12px; color: var(--low); white-space: nowrap; overflow: hidden; user-select: none; cursor: default; transition: color 140ms ease-out; }
+.pane { position: absolute; background: var(--pane); overflow: hidden; }
+.header { display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 8px 0 13px; font-size: 12px; color: var(--low); white-space: nowrap; overflow: hidden; user-select: none; cursor: default; transition: color 140ms ease-out; }
 .pane.focused .header { color: var(--mid); }
 .header .name { font-weight: 600; color: var(--mid); overflow: hidden; text-overflow: ellipsis; transition: color 140ms ease-out; }
 .pane.focused .header .name { color: #fff; }
@@ -84,23 +93,22 @@ button { font: inherit; color: inherit; }
 .rename:focus { border-color: var(--edge-on); }
 .body { position: relative; width: 100%; padding: 0 10px 6px; transition: opacity 140ms ease-out; }
 .term { width: 100%; height: 100%; }
-.pane:not(.focused) .body { opacity: 0.78; }
-.edge { position: absolute; inset: 0; pointer-events: none; border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 #333; transition: box-shadow 140ms ease-out; }
-.pane.focused .edge { box-shadow: inset 0 0 0 1px var(--edge-on), inset 0 1px 0 #8a8a8a; }
-.cap { position: absolute; right: 12px; bottom: 12px; max-width: 70%; padding: 4px 11px; border-radius: 99px; background: var(--raised); box-shadow: inset 0 0 0 1px #343434; font-size: 12px; color: var(--mid); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-.cap.need { color: var(--need); box-shadow: inset 0 0 0 1px rgba(255, 90, 54, 0.55); }
+.pane:not(.focused) .body { opacity: 0.72; }
+.cap { position: absolute; right: 12px; bottom: 12px; max-width: 70%; padding: 4px 11px; border-radius: 99px; background: var(--raised); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); font-size: 12px; color: var(--mid); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.cap.need { color: var(--need); box-shadow: inset 0 0 0 1px rgba(252, 224, 148, 0.35); }
 @media (prefers-reduced-motion: reduce) {
-	.pane, .header, .header .name, .acts, .body, .edge, .b, .tab, .row, .drop { transition: none; }
+	.pane, .header, .header .name, .acts, .body, .b, .tab, .row, .drop { transition: none; }
+	.st.work::after { animation: none; opacity: 0.7; }
 }
 
-/* Dividers: the grab area is the gap; a line shows on hover and during a drag */
+/* Dividers: the line is 1 px; the grab area is 6 px wide, centred on it */
 .dividers { position: absolute; inset: 0; pointer-events: none; }
 .divider { position: absolute; pointer-events: auto; }
-.divider::after { content: ""; position: absolute; background: transparent; border-radius: 1px; }
+.divider::after { content: ""; position: absolute; background: var(--edge); }
 .divider.x { cursor: col-resize; }
-.divider.x::after { left: 2px; width: 2px; top: 0; bottom: 0; }
+.divider.x::after { left: calc(50% - 0.5px); width: 1px; top: 0; bottom: 0; }
 .divider.y { cursor: row-resize; }
-.divider.y::after { top: 2px; height: 2px; left: 0; right: 0; }
+.divider.y::after { top: calc(50% - 0.5px); height: 1px; left: 0; right: 0; }
 .divider:hover::after, .stage.dragging .divider::after { background: var(--edge-on); }
 .stage.dragging .body { pointer-events: none; }
 .stage.dragging { user-select: none; }

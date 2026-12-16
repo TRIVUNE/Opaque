@@ -63,7 +63,7 @@ interface PageView {
 const agentsWorkspace = {
 	folders: [],
 	settings: {
-		'window.title': 'Agents',
+		'window.title': 'Multiplexer',
 		'workbench.activityBar.location': 'hidden',
 		'workbench.statusBar.visible': false,
 		// Nothing of VS Code around the view but the title bar: no editor tabs or actions, no side bars.
@@ -320,7 +320,7 @@ export function activate(context: vscode.ExtensionContext): void {
 				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]), folder?.scheme === 'file' ? folder.fsPath : undefined);
 				opened.onClose(() => {
 					if (mine === generation) {
-						post({ type: 'failed', text: vscode.l10n.t('The connection to the agents server closed.') });
+						post({ type: 'failed', text: vscode.l10n.t('The connection to the Multiplexer server closed.') });
 					}
 				});
 				post({ type: 'start', address, paneId: agentsTerminalName });
@@ -342,9 +342,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
 	let hasPage = false;
 
-	/** Fills the Agents window with the `hc` terminal. The window stays while it has another tile. */
+	/** Fills the Multiplexer window with the `hc` terminal. The window stays while it has another tile. */
 	const fillAgentsWindow = async (restored?: vscode.WebviewPanel): Promise<void> => {
-		const panel = restored ?? vscode.window.createWebviewPanel(windowViewType, vscode.l10n.t('Agents'), vscode.ViewColumn.One, { enableScripts: true, retainContextWhenHidden: true });
+		const panel = restored ?? vscode.window.createWebviewPanel(windowViewType, vscode.l10n.t('Multiplexer'), vscode.ViewColumn.One, { enableScripts: true, retainContextWhenHidden: true });
 		hasPage = true;
 		const terminal = showTerminal(panel.webview);
 		panel.onDidDispose(() => {
@@ -380,12 +380,14 @@ export function activate(context: vscode.ExtensionContext): void {
 			if (hcPath !== undefined) {
 				try {
 					await stopHc(hcPath);
-					void vscode.window.showInformationMessage(vscode.l10n.t('The agents server stopped.'));
+					void vscode.window.showInformationMessage(vscode.l10n.t('The Multiplexer server stopped.'));
 				} catch (error) {
 					void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
 				}
 			}
 		}),
+		// The Code side of the title bar's switch (windowSwitch.contribution.ts); the other side is openWindow.
+		vscode.commands.registerCommand('opaqueAgents.openIde', openIde),
 		vscode.commands.registerCommand('opaqueAgents.openWindow', async () => {
 			if (isAgentsWindow) {
 				if (!hasPage) {

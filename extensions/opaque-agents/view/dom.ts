@@ -4,6 +4,8 @@
 
 // Small helpers for building the page's elements. Text always goes in through `textContent`.
 
+import type { ProgramIcon } from './programIcons.ts';
+
 /** Makes an element with a class and, when given, text. */
 export function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
 	const created = document.createElement(tag);
@@ -40,3 +42,24 @@ export const icons = {
 	close: [['path', { d: 'm3 3 8 8M11 3l-8 8' }]],
 	sidebar: [['rect', { x: '1.5', y: '2', width: '11', height: '10', rx: '1.5' }], ['path', { d: 'M5.5 2v10' }]],
 } as const satisfies Record<string, readonly IconShape[]>;
+
+/** Draws the icon of a program into `target` (replacing what it held). An SVG without a colour takes the text colour. */
+export function paintProgramIcon(target: HTMLElement, shown: ProgramIcon): void {
+	if (shown.kind === 'glyph') {
+		target.className = `pico ${shown.font}`;
+		target.replaceChildren(document.createTextNode(shown.code));
+		return;
+	}
+	target.className = 'pico svg';
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	svg.setAttribute('viewBox', shown.viewBox);
+	svg.setAttribute('aria-hidden', 'true');
+	const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+	path.setAttribute('d', shown.path);
+	path.setAttribute('fill', shown.color ?? 'currentColor');
+	if (shown.evenOdd === true) {
+		path.setAttribute('fill-rule', 'evenodd');
+	}
+	svg.append(path);
+	target.replaceChildren(svg);
+}

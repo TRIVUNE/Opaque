@@ -7,19 +7,20 @@
 // surface only stops drawing. A pane that is released (closed, waiting for undo) lets go of its surface and stream.
 
 import type { WebviewMessage } from '../src/bridge.ts';
-import { element, icon, icons, type IconShape } from './dom.ts';
+import { element, icon, icons, paintProgramIcon, type IconShape } from './dom.ts';
 import { GhosttyTerminalSurface } from './ghostty/surface.ts';
 import { encodeWin32Input, Win32ModeTracker } from './ghostty/win32Input.ts';
 import { folderName, paneName, withoutNumber } from './names.ts';
 import type { Pane } from './pane.ts';
+import { programIcon } from './programIcons.ts';
 import type { Rect } from './splitTree.ts';
-import { effectiveState, markClass, parseStatus, programName, statusWords, type PaneStatus, type PaneSummary, type StatusState } from './status.ts';
+import { effectiveState, parseStatus, programName, statusWords, type PaneStatus, type PaneSummary, type StatusState } from './status.ts';
 import { buildTheme } from './theme.ts';
 
 /** The height of a pane's header. */
-export const headerHeight = 32;
+export const headerHeight = 34;
 /** The space between panes and around the stage: each pane gives up half of it on every side. */
-export const paneGap = 6;
+export const paneGap = 0;
 /** The font of the terminals. */
 const terminalFont = { family: 'Cascadia Mono, Cascadia Code, Consolas, monospace', size: 13 };
 const minCols = 2;
@@ -83,7 +84,7 @@ export class TerminalPane implements Pane {
 	/** The fields an event set since the last `beginInfo`. */
 	private readonly touched = new Set<'status' | 'foreground' | 'title' | 'labels'>();
 	private readonly subElement: HTMLElement;
-	private readonly markElement: HTMLElement;
+	private readonly iconElement: HTMLElement;
 	private readonly capsule: HTMLElement;
 	private readonly body: HTMLElement;
 	/** The surface's mount: the body, less the space between the text and the pane's edge. */
@@ -109,7 +110,7 @@ export class TerminalPane implements Pane {
 		this.events = events;
 		this.element = element('div', 'pane');
 		const header = element('div', 'header');
-		this.markElement = element('span', 'mark idle');
+		this.iconElement = element('span', 'pico');
 		this.nameElement = element('span', 'name');
 		this.subElement = element('span', 'sub');
 		const actions = element('span', 'acts');
@@ -128,14 +129,13 @@ export class TerminalPane implements Pane {
 			button.addEventListener('pointerdown', event => event.stopPropagation());
 			actions.append(button);
 		}
-		header.append(this.markElement, this.nameElement, this.subElement, actions);
+		header.append(this.iconElement, this.nameElement, this.subElement, actions);
 		this.body = element('div', 'body');
 		this.mount = element('div', 'term');
 		this.body.append(this.mount);
-		const edge = element('div', 'edge');
 		this.capsule = element('div', 'cap');
 		this.capsule.hidden = true;
-		this.element.append(header, this.body, edge, this.capsule);
+		this.element.append(header, this.body, this.capsule);
 		header.addEventListener('dblclick', event => { if ((event.target as HTMLElement).closest('button') === null) { events.rename(this); } });
 		header.addEventListener('pointerdown', event => events.headerPointerDown(this, event));
 		this.element.addEventListener('pointerdown', () => events.activate(id), true);
@@ -159,10 +159,11 @@ export class TerminalPane implements Pane {
 		this.paintStatus();
 	}
 
-	/** The program and the folder, as "program  folder"; the folder is left out when it is the name. */
+	/** The program and the folder, as "program  folder"; each is left out when it is the name. */
 	subtitle(name: string): string {
 		const folder = folderName(this.cwd);
-		return [programName(this.program), folder !== undefined && folder !== name && folder !== withoutNumber(name) ? folder : ''].filter(part => part !== '').join('  ');
+		const program = programName(this.program);
+		return [program !== name ? program : '', folder !== undefined && folder !== name && folder !== withoutNumber(name) ? folder : ''].filter(part => part !== '').join('  ');
 	}
 
 	/** The state to show: a done status the user has seen counts as idle. */
@@ -172,13 +173,13 @@ export class TerminalPane implements Pane {
 
 	/** What the lists show of this pane. */
 	summary(): PaneSummary {
-		return { id: this.id, name: this.shownName, subtitle: this.subtitle(this.shownName), state: this.state, status: this.status };
+		return { id: this.id, name: this.shownName, subtitle: this.subtitle(this.shownName), state: this.state, status: this.status, program: programName(this.program), programKey: this.program, folder: folderName(this.cwd) };
 	}
 
-	/** The mark and the capsule: the capsule only for a program that needs the user, and for a done status not seen yet. */
+	/** The program's icon and the capsule: the capsule only for a program that needs the user, and for a done status not seen yet. */
 	private paintStatus(): void {
 		const state = this.state;
-		this.markElement.className = `mark ${markClass(state)}`;
+		paintProgramIcon(this.iconElement, programIcon(this.program, this.status?.app));
 		const loud = state === 'blocked' || state === 'error' || state === 'done';
 		this.capsule.hidden = !loud || this.status === undefined;
 		this.capsule.classList.toggle('need', state === 'blocked' || state === 'error');

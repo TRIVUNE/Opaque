@@ -6,9 +6,10 @@
 // panes as rows) or a strip of tabs on top with an activity list that opens on demand. The workspace owns the model;
 // this file only draws it and tells the workspace what the user chose.
 
-import { element, icon, icons } from './dom.ts';
+import { element, icon, icons, paintProgramIcon } from './dom.ts';
+import { programIcon } from './programIcons.ts';
 import { layoutRects, type TerminalTab } from './splitTree.ts';
-import { activityGroups, countsText, firstWaiting, groupOf, markClass, rowTime, statusWords, type PaneSummary, type StatusGroup } from './status.ts';
+import { activityGroups, countsText, firstWaiting, groupOf, rowLine, rowState, rowTime, statusWords, type PaneSummary, type StatusGroup } from './status.ts';
 
 /** Where the tabs are drawn. */
 export type Place = 'sidebar' | 'top';
@@ -34,19 +35,17 @@ export interface NavigationHost {
 /** Most pane marks one tab shows in the strip. */
 const maxMarks = 4;
 
-/** The line under a pane's name: the words of a program that needs the user or is done, else the message, else "program  folder". */
-function sayText(pane: PaneSummary): string {
-	const { state, status } = pane;
-	if (status !== undefined && (groupOf(state) === 'waiting' || state === 'done')) {
-		return statusWords(status);
-	}
-	return state === 'working' && status?.msg ? status.msg : pane.subtitle;
-}
-
 interface TabEntry {
 	readonly tab: TerminalTab;
 	readonly label: string;
 	readonly panes: PaneSummary[];
+}
+
+/** The icon of a pane's program, in a new element. */
+function programMark(pane: PaneSummary): HTMLElement {
+	const mark = element('span', 'pico');
+	paintProgramIcon(mark, programIcon(pane.programKey, pane.status?.app));
+	return mark;
 }
 
 /** The sidebar and the strip, and the activity list. */
@@ -199,7 +198,7 @@ export class Navigation {
 		const waiting = activityGroups(entries.flatMap(entry => entry.panes)).find(entry => entry.group === 'waiting');
 		if (waiting !== undefined) {
 			// The focused pane is highlighted under its tab only.
-			nodes.push(element('div', 'grp', 'Waiting on you'), ...waiting.panes.map(pane => this.row(pane, this.tabOf(entries, pane.id), now, false)));
+			nodes.push(element('div', 'grp', 'Waiting for you'), ...waiting.panes.map(pane => this.row(pane, this.tabOf(entries, pane.id), now, false)));
 		}
 		for (const entry of entries) {
 			const active = entry.tab.id === this.host.activeTabId();
@@ -221,7 +220,10 @@ export class Navigation {
 		return (entries.find(entry => entry.panes.some(pane => pane.id === paneId)) ?? entries[0]).tab;
 	}
 
-	/** One pane as a row: mark, name, age, and the line under it. */
+	/**
+	 * One pane as a row, laid out as T3's: the folder and the state word, the pane's name, and the program (or the agent's
+	 * message) with the program's icon. The branch joins the third line later: it goes between `line3`'s children.
+	 */
 	private row(pane: PaneSummary, tab: TerminalTab, now: number, highlight = true): HTMLElement {
 		const focused = highlight && tab.id === this.host.activeTabId() && tab.focused === pane.id;
 		const waiting = groupOf(pane.state) === 'waiting';
@@ -236,7 +238,12 @@ export class Navigation {
 		close.title = 'Close';
 		close.setAttribute('aria-label', 'Close');
 		close.append(icon(icons.close));
-		row.append(element('span', `mark ${markClass(pane.state)}`), name, element('span', 'tm', rowTime(pane, now)), element('span', 'say', sayText(pane)), close);
+		const state = rowState(pane, now);
+		const line1 = element('div', 'l1');
+		line1.append(element('span', 'fd', pane.folder ?? ''), element('span', `st ${state.tone}`, state.text));
+		const line3 = element('div', 'l3');
+		line3.append(element('span', 'say', rowLine(pane)), programMark(pane));
+		row.append(line1, name, line3, close);
 		const go = () => {
 			this.closeActivity();
 			this.host.goto(tab.id, pane.id);
@@ -264,7 +271,7 @@ export class Navigation {
 		for (const entry of entries) {
 			const tab = element('div', entry.tab.id === this.host.activeTabId() ? 'tab on' : 'tab');
 			const marks = element('span', 'marks');
-			marks.append(...entry.panes.slice(0, maxMarks).map(pane => element('span', `mark ${markClass(pane.state)}`)));
+			marks.append(...entry.panes.slice(0, maxMarks).map(programMark));
 			const label = element('span', 'nm', entry.label);
 			tab.append(marks, label);
 			const blocked = firstWaiting(entry.panes);

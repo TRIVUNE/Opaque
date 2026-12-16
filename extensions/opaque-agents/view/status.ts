@@ -145,10 +145,16 @@ export interface PaneSummary {
 	/** The state to show: a done status the user has seen is idle. */
 	readonly state: StatusState;
 	readonly status?: PaneStatus;
+	/** The foreground program as people write it ("Claude Code"). */
+	readonly program?: string;
+	/** The foreground program as the terminal names it, for its icon. */
+	readonly programKey?: string;
+	/** The last part of the working folder. */
+	readonly folder?: string;
 }
 
 const groupTitles: ReadonlyArray<readonly [StatusGroup, string]> = [
-	['waiting', 'Waiting on you'], ['working', 'Working'], ['done', 'Done'], ['idle', 'Idle'],
+	['waiting', 'Waiting for you'], ['working', 'Working'], ['done', 'Done'], ['idle', 'Idle'],
 ];
 
 /** The panes by group, in the order of the groups. A group keeps the order given; "Waiting on you" shows blocked before error. */
@@ -170,4 +176,37 @@ export function firstWaiting(panes: readonly PaneSummary[]): PaneSummary | undef
 export function rowTime(pane: PaneSummary, now: number): string {
 	const progress = pane.status?.progress;
 	return pane.state === 'working' && progress !== undefined ? `${Math.round(progress)}%` : ageText(pane.status?.statusMs, now);
+}
+
+/** The words at the right of a row's first line, and the tone that colours them. */
+export interface RowState {
+	readonly text: string;
+	readonly tone: 'need' | 'fail' | 'work' | 'done' | 'age';
+}
+
+/** The state word of a row: "Waiting for you", "Failed", "Working" (with a percentage when there is one), "Done", else the age. */
+export function rowState(pane: PaneSummary, now: number): RowState {
+	switch (pane.state) {
+		case 'blocked': return { text: 'Waiting for you', tone: 'need' };
+		case 'error': return { text: 'Failed', tone: 'fail' };
+		case 'working': {
+			const progress = pane.status?.progress;
+			return { text: progress === undefined ? 'Working' : `Working ${Math.round(progress)}%`, tone: 'work' };
+		}
+		case 'done': return { text: 'Done', tone: 'done' };
+		default: return { text: ageText(pane.status?.statusMs, now), tone: 'age' };
+	}
+}
+
+/** The third line of a row, left side: the agent's message while it waits or works, else the program's name. */
+export function rowLine(pane: PaneSummary): string {
+	const { state, status } = pane;
+	if (status !== undefined && groupOf(state) === 'waiting') {
+		return statusWords(status);
+	}
+	if (state === 'working' && status?.msg) {
+		return status.msg;
+	}
+	// A pane named after its program (the program's own title) would say it twice.
+	return pane.program !== undefined && pane.program === pane.name ? '' : pane.program ?? pane.subtitle;
 }
