@@ -89,7 +89,15 @@ The engine must be built from `opaque/agents`. Today it runs from `.build/t3-pag
 5. **Bar of chips**, with Edit Bar. *Check:* right for two panes on two branches; a folder without git shows only its folder; a chip moved and removed is still so after a restart.
 6. **Inbox.** *Check:* one message each for a question, an end, a failure and a program that died; none for the pane in view; the count goes down on reading; a Windows message while OPX is behind another window.
 7. **Keep the layout** (Task 7 of plan 1): tabs, names and the face of each pane on the server with `doc.set`. *Check:* OPX closed and opened again.
-8. **Review and full check**, then a commit.
+8. **Finish the Warp changes.** List what the user asked for from Warp earlier, check each in the real window, add what is missing. *Check:* the list, each line with a picture or a reason.
+9. **Rename and colour a terminal**, as in Warp: each PowerShell session gets a name and a colour the user picks. *Check:* a renamed, coloured session is the same after OPX is closed and opened.
+10. **One agents panel in the IDE**, as Copilot's: a choice of Copilot, Claude and other agents, on the user's own subscriptions as in T3 Code, plus autocomplete from Copilot or another agent. Reference: the Claude Code extension for VS Code. The user asked which is easier: its design, or all subscriptions in one panel. Answer: one panel on T3's page, which OPX already runs with Claude and Codex; Copilot and autocomplete need a check first. *Check:* a message answered by each agent in the list; a completion accepted in the editor.
+11. **New switch and icons.** Code/Multiplexer becomes two icons with an animated switch; no Copilot icon in the Multiplexer window; icons match Warp's; the side, top and bottom panel icons of the IDE are in the Multiplexer window too. *Check:* pictures of both windows; each panel icon opens and closes its panel.
+12. **Notes** while coding, with Inkdrop and Obsidian as references. Own design first. *Check:* set in that design.
+13. **The server, then phone access.** Explain how the server closes when the work is done and when the user wants it closed, then how to reach it from a phone. *Check:* the server stopped by the described way; a terminal opened from the user's phone.
+14. **Warp's terminal look** for PowerShell and for Claude. Reference: `C:\Users\Rog\Visuals\Screenshots\Screenshot 2026-12-16 192746.png`. *Check:* both in the Multiplexer beside the same two in Warp.
+15. **Command input at the bottom**, if possible: the input stays fixed at the bottom of a terminal and output goes up above it, as in agent harnesses. *Check:* three commands in PowerShell; a full-screen program still works.
+16. **Review and full check**, steps 8 to 15 included, then a commit.
 
 ## Risks
 
