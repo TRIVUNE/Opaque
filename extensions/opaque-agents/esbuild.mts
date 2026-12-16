@@ -11,6 +11,7 @@ run({
 	platform: 'node',
 	entryPoints: {
 		'extension': path.join(srcDir, 'extension.ts'),
+		'keeper': path.join(srcDir, 'keeper.ts'),
 	},
 	srcDir,
 	outdir: outDir,

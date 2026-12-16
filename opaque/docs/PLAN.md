@@ -306,6 +306,15 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 
 ### Step 5.d: Agents space (user, 2026-12-16; D31)
 **Changed 2026-12-16 (user; ADR 0007): the Agents window is our own copy of T3 Code's source, in OPX's look (proved in a browser).** W1 to W7 come first and replace AG2 to AG3b; AG4 to AG7 are checked again after W5.
+**Order of work (user, 2026-12-16; "add these to the plan and start going at it").** S1 to S7 say how W1 to W7 are finished, one at a time. The Agents window is a normal OPX window: chats or files in the left column, the chat in the middle, terminals below, browser and changes at the right. Every piece is OPX's own movable panel, and OPX remembers where it is. The terminal tiles and the second row of buttons go.
+- [ ] S1. Clean layout and switch: `Agents | IDE` at the same place in both title bars; buttons Files and Terminal; no tab buttons, no second button row, no details card. *Check:* a picture of both windows; one click switches.
+- [ ] S2. Terminals below: several, split, rename, colour, move. First read Warp's tab code (AGPL: ideas only). *Check:* by hand.
+- [ ] S3. Files at the left and the browser at the right; find why Changes shows +2,495,381. *Check:* a project file and a web page open beside the chat.
+- [ ] S4. Status on every chat and terminal: working, waiting for you, done. First read the rest of Rex's docs (no public source found). *Check:* three agents, three signs.
+- [ ] S5. Speed: start times before and after. *Check:* both numbers.
+- [ ] S6. Subscriptions: each one the user owns signs in and answers. In the engine: Codex, Claude, Grok Build, Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, and others through the ACP list. Only Claude is tested. *Check:* one answer each.
+- [ ] S7. Other computers and the phone over Tailscale (W6, W7).
+
 - [ ] W1. The Agents window in Cursor's look, with the X and an IDE button. Built 2026-12-16: flat columns on one black in both windows, no heading, one line per chat, Neovim's mode line and keys; waits for the user's yes. *Check:* a picture beside Cursor's; the user likes it.
 - [ ] W2. Claude on the user's plan, without a GitHub sign-in, as the first choice; then Codex. Claude answers on the plan (2026-12-16); Codex and Copilot are not tried. *Check:* an answer in the dev build with no API key and no GitHub account.
 - [ ] W3. The IDE window: our agent in the left pane, and a button to the Agents window. Built 2026-12-16. *Check:* the same chat in both windows.

@@ -1,0 +1,36 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* The switch between the Agents window and the IDE, at the same place in both title bars. */
+body .monaco-workbench .opaque-window-switch {
+	display: flex;
+	align-items: center;
+	height: 22px;
+	margin-right: 8px;
+	border: 1px solid var(--vscode-widget-border, #333333);
+	border-radius: 6px;
+	overflow: hidden;
+	cursor: pointer;
+}
+
+body .monaco-workbench .opaque-window-switch .segment {
+	padding: 0 10px;
+	font-size: 12px;
+	line-height: 20px;
+	color: var(--vscode-descriptionForeground);
+}
+
+body .monaco-workbench .opaque-window-switch .segment.here {
+	color: var(--vscode-foreground);
+	background: var(--vscode-toolbar-hoverBackground);
+}
+
+body .monaco-workbench .opaque-window-switch:hover .segment:not(.here) {
+	color: var(--vscode-foreground);
+}
+
+/* The chat is the window's middle, not a file: its group is locked and shows no tab and no tab buttons. */
+body .monaco-workbench.opaque-agents-window .editor-group-container.locked > .title {
+	display: none;
+}

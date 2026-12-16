@@ -2,5 +2,10 @@
   "displayName": "Opaque Agents",
   "description": "Agents on your own subscriptions, in a window of their own and in a pane beside the code.",
   "command.openWindow": "Open Agents Window",
-  "view.agents": "Agents"
+  "view.agents": "Agents",
+  "command.newChat": "New Chat",
+  "command.history": "Chat History",
+  "command.terminalRight": "New Terminal to the Right",
+  "command.terminalBelow": "New Terminal Below",
+  "command.newAgentTerminal": "New Agent in a Terminal..."
 }

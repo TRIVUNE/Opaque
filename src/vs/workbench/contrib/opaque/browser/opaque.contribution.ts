@@ -5,6 +5,7 @@
 // Each Opaque feature's contribution, loaded by one line in workbench.common.main.ts (D22).
 import './graph/graph.contribution.js';
 import './start/start.contribution.js';
+import './agents/agentsWindow.contribution.js';
 import './look/look.contribution.js';
 import './look/copilot.contribution.js';
 import './look/look.css';

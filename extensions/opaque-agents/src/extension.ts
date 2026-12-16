@@ -3,23 +3,88 @@
  *--------------------------------------------------------------------------------------------*/
 
 // The Agents window and the Agents pane. Both show the same page of the same engine, so every chat is in both.
+// The Agents window is a window of its own: an OPX window whose workspace is a file of this extension. Closing the
+// IDE window leaves it open, and OPX can run with the Agents window alone.
 
 import { randomUUID } from 'node:crypto';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { AgentsEngine, pageUrl } from './engine.ts';
+import { AgentsEngine, agentTerminalEnvironment, pageUrl } from './engine.ts';
+import { findAgentPrograms, type AgentProgram } from './tiles.ts';
 
 const windowViewType = 'opaqueAgents.window';
 /** The engine OPX's page is signed in to. The page keeps the sign-in itself, in its own storage. */
 const signedInKey = 'signedInEngine';
+/** How often one webview may ask for a new sign-in, so a page that cannot keep one does not ask forever. */
+const maxSignInsPerView = 3;
+/** What the IDE window last showed, so the Agents window can go back to it. */
+const lastIdeKey = 'lastIde';
+/** The folders the engine knows as projects. */
+const projectsKey = 'projects';
+/** Whether the agents were used before. Then the engine starts with OPX, so the pane is ready when it is opened. */
+const usedKey = 'used';
+
+/** Whether the Agents window got its first terminal. After that the user decides which tiles it has. */
+const hasTerminalKey = 'hasTerminal';
+
+/** The only commands the page may ask for, by the names it uses. */
+const ideCommands: Readonly<Record<string, string>> = {
+	quickOpen: 'workbench.action.quickOpen',
+	showCommands: 'workbench.action.showCommands',
+	toggleSidebar: 'workbench.action.toggleSidebarVisibility',
+	togglePanel: 'workbench.action.togglePanel',
+	toggleTerminal: 'workbench.action.terminal.toggleTerminal',
+	focusEditor: 'workbench.action.focusFirstEditorGroup',
+	showExplorer: 'workbench.view.explorer',
+	showSearch: 'workbench.view.search',
+	showSourceControl: 'workbench.view.scm',
+	openAgents: 'opaqueAgents.openWindow',
+	terminalRight: 'opaqueAgents.terminalRight',
+	terminalBelow: 'opaqueAgents.terminalBelow',
+	newAgent: 'opaqueAgents.newAgentTerminal',
+	focusLeft: 'workbench.action.focusLeftGroupWithoutWrap',
+	focusRight: 'workbench.action.focusRightGroupWithoutWrap',
+	focusUp: 'workbench.action.focusAboveGroupWithoutWrap',
+	focusDown: 'workbench.action.focusBelowGroupWithoutWrap',
+	zoom: 'workbench.action.toggleMaximizeEditorGroup',
+};
+
+/** What the page is told about the place it shows in. Its counterpart is `src/opx/host.ts` of the page. */
+interface PageView {
+	readonly opx: 'pane' | 'window';
+	readonly folder?: string;
+}
+
+/** The workspace of the Agents window: no folders, and nothing around the page. */
+const agentsWorkspace = {
+	folders: [],
+	settings: {
+		'window.title': 'Agents',
+		'workbench.activityBar.location': 'hidden',
+		'workbench.statusBar.visible': false,
+		// One thin title per tile, with its name and its buttons.
+		'workbench.editor.showTabs': 'single',
+		'workbench.editor.tabActionCloseVisibility': true,
+		'terminal.integrated.defaultLocation': 'editor',
+		// A program names its own tile: Claude Code writes its task and state there.
+		'terminal.integrated.tabs.title': '${sequence}',
+		'workbench.layoutControl.enabled': false,
+		'workbench.startupEditor': 'none',
+		'workbench.secondarySideBar.defaultVisibility': 'hidden',
+		'breadcrumbs.enabled': false,
+	},
+};
 
 /**
- * The HTML of a webview that shows the page, or one line of text. The only script passes the page's IDE button on.
- * @param content The page's address, or the text.
+ * The HTML of a webview that shows the page, or one line of text. The only script passes messages on: the page's
+ * wishes to the extension, and the buttons of the pane's title to the page.
+ * @param content The page's address and the place it shows in, or the text.
  */
-function webviewHtml(content: { readonly url: string } | { readonly text: string }): string {
+function webviewHtml(content: { readonly url: string; readonly view: PageView } | { readonly text: string }): string {
 	const nonce = randomUUID();
+	const attribute = (text: string) => text.replace(/&/gu, '&amp;').replace(/"/gu, '&quot;');
 	const body = 'url' in content
-		? `<iframe src="${content.url.replace(/&/gu, '&amp;').replace(/"/gu, '&quot;')}" title="Agents" allow="clipboard-read; clipboard-write; microphone"></iframe>`
+		? `<iframe name="${attribute(JSON.stringify(content.view))}" src="${attribute(content.url)}" title="Agents" allow="clipboard-read; clipboard-write; microphone"></iframe>`
 		: `<p>${content.text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;')}</p>`;
 	return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -32,8 +97,10 @@ p { height: 100%; margin: 0; display: grid; place-content: center; }
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
 window.addEventListener('message', event => {
-	if (event.origin === '${pageUrl}' && event.data?.type === 'opx:open-ide') {
-		vscode.postMessage('openIde');
+	if (event.origin === '${pageUrl}') {
+		vscode.postMessage(event.data);
+	} else if (event.data?.type === 'opx:press') {
+		document.querySelector('iframe')?.contentWindow.postMessage(event.data, '${pageUrl}');
 	}
 });
 </script></body></html>`;
@@ -44,14 +111,19 @@ window.addEventListener('message', event => {
  * @param context The extension context that owns them.
  */
 export function activate(context: vscode.ExtensionContext): void {
-	const engine = new AgentsEngine(vscode.Uri.joinPath(context.extensionUri, 'engine', 'dist', 'bin.mjs').fsPath);
-	let panel: vscode.WebviewPanel | undefined;
+	const file = (...parts: string[]) => vscode.Uri.joinPath(context.extensionUri, ...parts);
+	const engine = new AgentsEngine(file('engine', 'dist', 'bin.mjs').fsPath, file('dist', 'keeper.js').fsPath);
+	const workspaceFile = vscode.Uri.joinPath(context.globalStorageUri, 'Agents.code-workspace');
+	const isAgentsWindow = vscode.workspace.workspaceFile !== undefined && path.relative(vscode.workspace.workspaceFile.fsPath, workspaceFile.fsPath) === '';
 	let signingIn: Promise<string | undefined> | undefined;
 
-	/** The address for one more webview: the page, or a one-time sign-in when OPX is not signed in yet. */
-	const nextUrl = async (): Promise<string | undefined> => {
+	/**
+	 * The address for one more webview: the page, or a one-time sign-in when OPX is not signed in yet.
+	 * @param again Whether the page said that it has no sign-in, whatever OPX remembers.
+	 */
+	const nextUrl = async (again: boolean): Promise<string | undefined> => {
 		const id = await engine.start();
-		if (id === undefined || context.globalState.get(signedInKey) === id) {
+		if (id === undefined || (!again && context.globalState.get(signedInKey) === id)) {
 			return id === undefined ? undefined : pageUrl;
 		}
 		const url = await engine.createSignInUrl();
@@ -61,40 +133,173 @@ export function activate(context: vscode.ExtensionContext): void {
 		return url;
 	};
 
-	const show = async (webview: vscode.Webview): Promise<void> => {
+	const show = async (webview: vscode.Webview, view: PageView): Promise<void> => {
+		void context.globalState.update(usedKey, true);
 		webview.options = { enableScripts: true, localResourceRoots: [] };
 		webview.html = webviewHtml({ text: vscode.l10n.t('Starting agents...') });
-		webview.onDidReceiveMessage(message => {
-			if (message === 'openIde') {
-				void vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
+		const open = async (again: boolean): Promise<void> => {
+			// One sign-in at a time: the second webview waits and finds the page signed in.
+			signingIn = (signingIn ?? Promise.resolve(undefined)).then(() => nextUrl(again));
+			const url = await signingIn;
+			webview.html = webviewHtml(url === undefined ? { text: vscode.l10n.t('The agents did not start. Close this and try again.') } : { url, view });
+		};
+		let signInsLeft = maxSignInsPerView;
+		webview.onDidReceiveMessage((message: { readonly type?: unknown; readonly command?: unknown } | undefined) => {
+			if (message?.type === 'opx:sign-in' && signInsLeft-- > 0) {
+				void open(true);
+			} else if (message?.type === 'opx:command' && message.command === 'openIde') {
+				void openIde();
+			} else if (message?.type === 'opx:command' && typeof message.command === 'string' && Object.hasOwn(ideCommands, message.command)) {
+				void vscode.commands.executeCommand(ideCommands[message.command]);
 			}
 		});
-		// One sign-in at a time: the second webview waits and finds the page signed in.
-		signingIn = (signingIn ?? Promise.resolve(undefined)).then(nextUrl);
-		const url = await signingIn;
-		webview.html = webviewHtml(url === undefined ? { text: vscode.l10n.t('The agents did not start. Close this and try again.') } : { url });
+		await open(false);
 	};
 
-	const adopt = (adopted: vscode.WebviewPanel): void => {
-		panel = adopted;
-		adopted.iconPath = vscode.Uri.joinPath(context.extensionUri, 'media', 'tab.svg');
-		adopted.onDidDispose(() => panel = undefined);
-		void show(adopted.webview);
+	let pane: vscode.Webview | undefined;
+
+	/** Fills the pane beside the code. Its chats work in the folder that is open. */
+	const fillPane = async (view: vscode.WebviewView): Promise<void> => {
+		pane = view.webview;
+		view.onDidDispose(() => pane = undefined);
+		if (!vscode.workspace.isTrusted) {
+			// Agents run commands in the folder, so it must be trusted first.
+			pane.html = webviewHtml({ text: vscode.l10n.t('Trust this folder to use agents in it.') });
+			context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => void fillPane(view)));
+			return;
+		}
+		const uri = vscode.workspace.workspaceFolders?.[0]?.uri;
+		const folder = uri?.scheme === 'file' ? uri.fsPath : undefined;
+		await show(view.webview, { opx: 'pane', folder });
+		const known = context.globalState.get<readonly string[]>(projectsKey, []);
+		if (folder !== undefined && !known.includes(folder)) {
+			await engine.addProject(folder);
+			await context.globalState.update(projectsKey, [...known, folder]);
+		}
+	};
+
+	/** Presses one of the page's own shortcuts for a button in the pane's title. */
+	const pressInPane = async (shortcut: 'new' | 'resume'): Promise<void> => {
+		await vscode.commands.executeCommand('opaqueAgents.pane.focus');
+		await pane?.postMessage({ type: 'opx:press', shortcut });
+	};
+
+	/** Brings the IDE window to the front, or opens one with what it last showed. */
+	const openIde = async (): Promise<void> => {
+		const last = context.globalState.get<string>(lastIdeKey);
+		if (last === undefined) {
+			await vscode.commands.executeCommand('workbench.action.newWindow');
+		} else {
+			await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse(last), { forceNewWindow: true });
+		}
+	};
+
+	/** The folder a new tile starts in: the one the IDE last showed. */
+	const tileFolder = (): vscode.Uri | undefined => {
+		const last = context.globalState.get<string>(lastIdeKey);
+		const uri = last === undefined ? undefined : vscode.Uri.parse(last);
+		return uri?.path.endsWith('.code-workspace') ? vscode.Uri.joinPath(uri, '..') : uri;
+	};
+
+	/**
+	 * Opens a terminal in a tile of its own.
+	 * @param side Where it opens, seen from the active tile.
+	 * @param program The agent to start in it. Leaving the agent leaves the terminal, at its prompt.
+	 */
+	const openTile = async (side: 'right' | 'below', program?: AgentProgram): Promise<void> => {
+		if (side === 'below') {
+			await vscode.commands.executeCommand('workbench.action.newGroupBelow');
+		}
+		const terminal = vscode.window.createTerminal({
+			name: program?.name,
+			cwd: isAgentsWindow ? tileFolder() : undefined,
+			env: program === undefined ? undefined : agentTerminalEnvironment(process.env),
+			location: { viewColumn: side === 'below' ? vscode.ViewColumn.Active : vscode.ViewColumn.Beside },
+		});
+		terminal.show();
+		if (program !== undefined) {
+			terminal.sendText(program.command);
+		}
+	};
+
+	/** Asks which agent to start, and starts it in a tile. Only installed agents are offered. */
+	const openAgentTile = async (): Promise<void> => {
+		const programs = await findAgentPrograms(process.env, process.platform === 'win32');
+		const items = programs.map(program => ({ label: program.name, description: program.command, program }));
+		const picked = await vscode.window.showQuickPick(items, { placeHolder: programs.length === 0 ? vscode.l10n.t('No agent program is installed on this machine') : vscode.l10n.t('Agent to start in a new terminal') });
+		if (picked !== undefined) {
+			await openTile('right', picked.program);
+		}
+	};
+
+	let hasPage = false;
+
+	/** Fills the Agents window with the page. The window stays while it has another tile. */
+	const fillAgentsWindow = async (restored?: vscode.WebviewPanel): Promise<void> => {
+		const panel = restored ?? vscode.window.createWebviewPanel(windowViewType, vscode.l10n.t('Agents'), vscode.ViewColumn.One, { enableScripts: true, retainContextWhenHidden: true });
+		hasPage = true;
+		panel.onDidDispose(() => {
+			hasPage = false;
+			if (vscode.window.tabGroups.all.every(group => group.tabs.length === 0)) {
+				void vscode.commands.executeCommand('workbench.action.closeWindow');
+			}
+		});
+		if (restored === undefined) {
+			// Terminals and files open beside the page, never over it.
+			await vscode.commands.executeCommand('workbench.action.lockEditorGroup');
+		}
+		const shown = show(panel.webview, { opx: 'window' });
+		if (!context.workspaceState.get<boolean>(hasTerminalKey, false)) {
+			await context.workspaceState.update(hasTerminalKey, true);
+			await openTile('right');
+		}
+		await shown;
 	};
 
 	context.subscriptions.push(
 		engine,
+		vscode.commands.registerCommand('opaqueAgents.newChat', () => pressInPane('new')),
+		vscode.commands.registerCommand('opaqueAgents.history', () => pressInPane('resume')),
+		vscode.commands.registerCommand('opaqueAgents.terminalRight', () => openTile('right')),
+		vscode.commands.registerCommand('opaqueAgents.terminalBelow', () => openTile('below')),
+		vscode.commands.registerCommand('opaqueAgents.newAgentTerminal', openAgentTile),
 		vscode.commands.registerCommand('opaqueAgents.openWindow', async () => {
-			if (panel !== undefined) {
-				panel.reveal();
+			if (isAgentsWindow) {
+				if (!hasPage) {
+					await fillAgentsWindow();
+				}
 				return;
 			}
-			const opened = vscode.window.createWebviewPanel(windowViewType, vscode.l10n.t('Agents'), vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true });
-			await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
-			await vscode.commands.executeCommand('workbench.action.enableCompactAuxiliaryWindow');
-			adopt(opened);
+			await vscode.workspace.fs.createDirectory(context.globalStorageUri);
+			await vscode.workspace.fs.writeFile(workspaceFile, new TextEncoder().encode(JSON.stringify(agentsWorkspace, undefined, '\t')));
+			// VS Code brings the window to the front when this workspace is already open.
+			await vscode.commands.executeCommand('vscode.openFolder', workspaceFile, { forceNewWindow: true });
 		}),
-		vscode.window.registerWebviewPanelSerializer(windowViewType, { deserializeWebviewPanel: async restored => adopt(restored) }),
-		vscode.window.registerWebviewViewProvider('opaqueAgents.pane', { resolveWebviewView: view => void show(view.webview) }, { webviewOptions: { retainContextWhenHidden: true } }),
+		vscode.window.registerWebviewViewProvider('opaqueAgents.pane', { resolveWebviewView: view => void fillPane(view) }, { webviewOptions: { retainContextWhenHidden: true } }),
 	);
+
+	if (isAgentsWindow) {
+		void vscode.commands.executeCommand('setContext', 'opaqueAgents.isAgentsWindow', true);
+		const fill = (restored?: vscode.WebviewPanel) => {
+			if (!hasPage) {
+				void fillAgentsWindow(restored);
+			} else {
+				restored?.dispose();
+			}
+		};
+		// After a restart VS Code gives the page back by itself.
+		context.subscriptions.push(vscode.window.registerWebviewPanelSerializer(windowViewType, { deserializeWebviewPanel: async restored => fill(restored) }));
+		const hasRestoredPage = vscode.window.tabGroups.all.some(group => group.tabs.some(tab => tab.input instanceof vscode.TabInputWebview));
+		if (!hasRestoredPage) {
+			fill();
+		}
+	} else {
+		const ide = vscode.workspace.workspaceFile ?? vscode.workspace.workspaceFolders?.[0]?.uri;
+		if (ide !== undefined) {
+			void context.globalState.update(lastIdeKey, ide.toString());
+		}
+		if (context.globalState.get<boolean>(usedKey, false) && vscode.workspace.isTrusted) {
+			void engine.start();
+		}
+	}
 }

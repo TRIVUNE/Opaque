@@ -14,7 +14,7 @@
     "Other"
   ],
   "activationEvents": [
-    "onWebviewPanel:opaqueAgents.window"
+    "*"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -38,6 +38,36 @@
           "light": "media/tab.svg",
           "dark": "media/tab.svg"
         }
+      },
+      {
+        "command": "opaqueAgents.newChat",
+        "title": "%command.newChat%",
+        "category": "Opaque",
+        "icon": "$(add)"
+      },
+      {
+        "command": "opaqueAgents.history",
+        "title": "%command.history%",
+        "category": "Opaque",
+        "icon": "$(history)"
+      },
+      {
+        "command": "opaqueAgents.terminalRight",
+        "title": "%command.terminalRight%",
+        "category": "Opaque",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "opaqueAgents.terminalBelow",
+        "title": "%command.terminalBelow%",
+        "category": "Opaque",
+        "icon": "$(split-vertical)"
+      },
+      {
+        "command": "opaqueAgents.newAgentTerminal",
+        "title": "%command.newAgentTerminal%",
+        "category": "Opaque",
+        "icon": "$(add)"
       }
     ],
     "keybindings": [
@@ -45,6 +75,84 @@
         "command": "opaqueAgents.openWindow",
         "key": "ctrl+alt+a",
         "mac": "cmd+alt+a"
+      },
+      {
+        "command": "opaqueAgents.terminalRight",
+        "key": "ctrl+w v",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "opaqueAgents.terminalBelow",
+        "key": "ctrl+w s",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "opaqueAgents.newAgentTerminal",
+        "key": "ctrl+w n",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.toggleMaximizeEditorGroup",
+        "key": "ctrl+w z",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.evenEditorWidths",
+        "key": "ctrl+w =",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.closeActiveEditor",
+        "key": "ctrl+w q",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.focusLeftGroupWithoutWrap",
+        "key": "ctrl+w h",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.focusLeftGroupWithoutWrap",
+        "key": "ctrl+w left",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.focusBelowGroupWithoutWrap",
+        "key": "ctrl+w j",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.focusBelowGroupWithoutWrap",
+        "key": "ctrl+w down",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.focusAboveGroupWithoutWrap",
+        "key": "ctrl+w k",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.focusAboveGroupWithoutWrap",
+        "key": "ctrl+w up",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.focusRightGroupWithoutWrap",
+        "key": "ctrl+w l",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.focusRightGroupWithoutWrap",
+        "key": "ctrl+w right",
+        "when": "opaqueAgents.isAgentsWindow"
+      },
+      {
+        "command": "workbench.action.terminal.sendSequence",
+        "key": "ctrl+w ctrl+w",
+        "when": "opaqueAgents.isAgentsWindow && terminalFocus",
+        "args": {
+          "text": "\u0017"
+        }
       }
     ],
     "menus": {
@@ -53,10 +161,58 @@
           "command": "opaqueAgents.openWindow",
           "group": "navigation@1"
         }
+      ],
+      "view/title": [
+        {
+          "command": "opaqueAgents.newChat",
+          "when": "view == opaqueAgents.pane",
+          "group": "navigation@1"
+        },
+        {
+          "command": "opaqueAgents.history",
+          "when": "view == opaqueAgents.pane",
+          "group": "navigation@2"
+        },
+        {
+          "command": "opaqueAgents.openWindow",
+          "when": "view == opaqueAgents.pane",
+          "group": "navigation@3"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "opaqueAgents.newAgentTerminal",
+          "when": "opaqueAgents.isAgentsWindow",
+          "group": "navigation@1"
+        },
+        {
+          "command": "opaqueAgents.terminalRight",
+          "when": "opaqueAgents.isAgentsWindow",
+          "group": "navigation@2"
+        },
+        {
+          "command": "opaqueAgents.terminalBelow",
+          "when": "opaqueAgents.isAgentsWindow",
+          "group": "navigation@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "opaqueAgents.newAgentTerminal",
+          "when": "opaqueAgents.isAgentsWindow"
+        },
+        {
+          "command": "opaqueAgents.terminalRight",
+          "when": "opaqueAgents.isAgentsWindow"
+        },
+        {
+          "command": "opaqueAgents.terminalBelow",
+          "when": "opaqueAgents.isAgentsWindow"
+        }
       ]
     },
     "viewsContainers": {
-      "activitybar": [
+      "secondarySidebar": [
         {
           "id": "opaqueAgents",
           "title": "%view.agents%",
@@ -72,6 +228,22 @@
           "type": "webview",
           "icon": "media/agents.svg"
         }
+      ]
+    },
+    "configurationDefaults": {
+      "terminal.integrated.commandsToSkipShell": [
+        "opaqueAgents.terminalRight",
+        "opaqueAgents.terminalBelow",
+        "opaqueAgents.newAgentTerminal",
+        "opaqueAgents.openWindow",
+        "workbench.action.evenEditorWidths",
+        "workbench.action.closeActiveEditor",
+        "workbench.action.terminal.sendSequence",
+        "workbench.action.focusLeftGroupWithoutWrap",
+        "workbench.action.focusRightGroupWithoutWrap",
+        "workbench.action.focusAboveGroupWithoutWrap",
+        "workbench.action.focusBelowGroupWithoutWrap",
+        "workbench.action.toggleMaximizeEditorGroup"
       ]
     }
   }
