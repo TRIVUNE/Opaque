@@ -13,6 +13,8 @@ export interface FaceFindResult {
 	readonly busy: boolean;
 	/** The conversation is on disk: it has at least one message. */
 	readonly saved: boolean;
+	/** The shell is at its prompt: a typed command reaches it and not a program that is still closing. */
+	readonly atPrompt: boolean;
 }
 
 /** The answer to a faceOpen request. */
@@ -35,9 +37,10 @@ export interface FaceSwitchEffects {
 
 /** How many times one chat may ask for a new sign-in. */
 const maxSignIns = 3;
-/** How often a stopped Claude is looked for, and how long it gets. */
-const pollMs = 500;
-const maxPolls = 16;
+/** The time between the two Ctrl+C that end Claude, how often it is then looked for, and how long it gets. */
+const secondPressMs = 100;
+const pollMs = 100;
+const maxPolls = 80;
 
 /** Switches one pane between its terminal and its Claude chat. */
 export class FaceSwitch {
@@ -103,7 +106,7 @@ export class FaceSwitch {
 			}
 			const session = found.session;
 			this.effects.typeText('\x03');
-			await this.effects.wait(400);
+			await this.effects.wait(secondPressMs);
 			if (this.disposed) {
 				return;
 			}
@@ -156,6 +159,21 @@ export class FaceSwitch {
 		const session = this.current.session;
 		this.move({ type: 'toTerminal' });
 		try {
+			// Claude takes a second or two to close, so a quick switch back has to wait for the shell.
+			let atPrompt = false;
+			for (let attempt = 0; !atPrompt && attempt < maxPolls; attempt++) {
+				if (attempt > 0) {
+					await this.effects.wait(pollMs);
+				}
+				atPrompt = (await this.effects.find(this.paneId)).atPrompt;
+				if (this.disposed) {
+					return;
+				}
+			}
+			if (!atPrompt) {
+				this.fail('The terminal is still busy. Switch when it shows its prompt.');
+				return;
+			}
 			this.effects.removeChat();
 			this.effects.typeText(`claude --resume ${session}\r`);
 			this.move({ type: 'returned' });

@@ -15,6 +15,10 @@ interface Remembered {
 	readonly cwd: string;
 }
 
+/** Claude itself, and a PowerShell. */
+const claudeProgram = /^claude(\.exe)?$/iu;
+const powerShell = /^(powershell|pwsh)(\.exe)?$/iu;
+
 /** The connection, readers and engine functions the face switcher needs. */
 export interface FacesDependencies extends SessionReaders {
 	readonly connection: Pick<BridgeConnection, 'call'>;
@@ -45,18 +49,24 @@ export class Faces {
 	 * @param paneId The pane that asked.
 	 * @param address The terminal address chosen by the extension.
 	 */
-	async find(paneId: string, address: string): Promise<{ readonly session: string | null; readonly busy: boolean; readonly saved: boolean }> {
-		const info = await this.dependencies.connection.call<{ readonly foreground?: { readonly pid?: unknown } | null }>('terminal.get', { terminal: address });
+	async find(paneId: string, address: string): Promise<{ readonly session: string | null; readonly busy: boolean; readonly saved: boolean; readonly atPrompt: boolean }> {
+		const info = await this.dependencies.connection.call<{ readonly pid?: unknown; readonly foreground?: { readonly pid?: unknown; readonly name?: unknown } | null }>('terminal.get', { terminal: address });
 		const pid = info.foreground?.pid;
+		const program = String(info.foreground?.name ?? '');
 		if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) {
-			return { session: null, busy: false, saved: false };
+			return { session: null, busy: false, saved: false, atPrompt: false };
 		}
-		const found = await findClaudeSession(this.dependencies.folder, pid, this.dependencies);
+		const atPrompt = pid === info.pid;
+		// Listing child processes takes most of a second on Windows. Nothing to find under Claude itself, or under the
+		// terminal's own PowerShell at its prompt.
+		const nothingBelow = claudeProgram.test(program) || (atPrompt && powerShell.test(program));
+		const readers: SessionReaders = nothingBelow ? { readFile: this.dependencies.readFile, children: async () => [] } : this.dependencies;
+		const found = await findClaudeSession(this.dependencies.folder, pid, readers);
 		if (found === undefined) {
-			return { session: null, busy: false, saved: false };
+			return { session: null, busy: false, saved: false, atPrompt };
 		}
 		this.remembered.set(paneId, { sessionId: found.sessionId, cwd: found.cwd });
-		return { session: found.sessionId, busy: found.status === 'busy', saved: await this.isSaved(found) };
+		return { session: found.sessionId, busy: found.status === 'busy', saved: await this.isSaved(found), atPrompt };
 	}
 
 	/** Whether Claude Code wrote the conversation down. It does so with the first message, and only a saved one can be opened or resumed. */
@@ -77,11 +87,12 @@ export class Faces {
 		if (remembered === undefined || remembered.sessionId !== session) {
 			throw new Error('The terminal has no Claude session.');
 		}
-		await this.dependencies.addProject(remembered.cwd);
 		const url = await this.dependencies.nextUrl(again);
 		if (url === undefined) {
 			throw new Error('The chat did not start.');
 		}
+		// Not awaited: adding the folder takes a second, and the page waits for the project while it loads.
+		void this.dependencies.addProject(remembered.cwd).catch(() => undefined);
 		return { url, name: JSON.stringify({ opx: 'chat', folder: remembered.cwd, session }) };
 	}
 }

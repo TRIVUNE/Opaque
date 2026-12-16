@@ -277,7 +277,7 @@ describe('Bridge face messages', () => {
 	function faces(): { readonly fake: Pick<Faces, 'find' | 'open'>; readonly log: string[] } {
 		const log: string[] = [];
 		const fake: Pick<Faces, 'find' | 'open'> = {
-			find: async (paneId, address) => { log.push(`find ${paneId} ${address}`); return { session, busy: false, saved: true }; },
+			find: async (paneId, address) => { log.push(`find ${paneId} ${address}`); return { session, busy: false, saved: true, atPrompt: false }; },
 			open: async (paneId, id, again) => { log.push(`open ${paneId} ${id} ${again}`); return { url: 'http://chat', name: 'chat' }; },
 		};
 		return { fake, log };
@@ -301,7 +301,7 @@ describe('Bridge face messages', () => {
 		await tick();
 		assert.deepEqual(log, [`find p1 t1`, `open p1 ${session} true`]);
 		assert.deepEqual(posted, [
-			{ type: 'result', id: 1, value: { session, busy: false, saved: true } },
+			{ type: 'result', id: 1, value: { session, busy: false, saved: true, atPrompt: false } },
 			{ type: 'result', id: 2, value: { url: 'http://chat', name: 'chat' } },
 		]);
 	});
