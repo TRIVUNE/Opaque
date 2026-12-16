@@ -1,6 +1,6 @@
 # 0005: The Agents space is T3 Code's own server, shown in OPX's browser tab
 
-Status: accepted (user, 2026-12-16: T3 Code embedded, reachable from the main laptop and the phone, several machines as servers, through Tailscale). Replaces decisions 1, 3 and 5 of ADR 0004. Its rules on sign-in and permissive code still hold.
+Status: replaced by ADR 0006 the same day (user: no T3 Code anywhere, only as inspiration).
 
 ## Why
 
