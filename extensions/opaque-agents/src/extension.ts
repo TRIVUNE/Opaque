@@ -107,6 +107,8 @@ const agentsWorkspace = {
 		'terminal.integrated.tabs.title': '${sequence}',
 		'workbench.layoutControl.enabled': false,
 		'workbench.startupEditor': 'none',
+		// No keyboard hints in the empty window while the page is still on its way.
+		'workbench.tips.enabled': false,
 		'workbench.secondarySideBar.defaultVisibility': 'hidden',
 		'breadcrumbs.enabled': false,
 	},

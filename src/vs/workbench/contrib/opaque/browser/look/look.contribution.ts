@@ -15,5 +15,21 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 		'workbench.experimental.modernUI': false,
 		// Copilot's own panel offers its sign-in; the title bar stays quiet.
 		'chat.titleBar.signIn.enabled': false,
+		// OPX's theme and layout. Set here, and not by the theme's extension, so a window has them from its first frame.
+		'workbench.colorTheme': 'OPX Neovim',
+		'workbench.preferredDarkColorTheme': 'OPX Neovim',
+		'workbench.activityBar.location': 'top',
+		'editor.guides.indentation': false,
+		'editor.guides.highlightActiveIndentation': false,
+		'editor.minimap.enabled': false,
+		'workbench.hover.delay': 250,
+		'workbench.experimental.modernUIUppercaseViewHeaders': true,
+		'editor.fontFamily': '\'Cascadia Mono\', Menlo, Consolas, monospace',
+		'terminal.integrated.fontFamily': '\'Cascadia Mono\', Menlo, Consolas, monospace',
+		'editor.lineNumbers': 'relative',
+		'editor.cursorStyle': 'block',
+		'editor.cursorBlinking': 'solid',
+		'editor.renderLineHighlight': 'all',
+		'workbench.tree.indent': 12,
 	}
 }]);

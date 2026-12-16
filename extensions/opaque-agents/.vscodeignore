@@ -1,0 +1,5 @@
+src/**
+view/**
+engine/**
+esbuild.mts
+tsconfig.json
