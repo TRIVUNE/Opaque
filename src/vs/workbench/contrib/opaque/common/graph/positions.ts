@@ -17,8 +17,8 @@ export function boxKey(box: Box, boxes: readonly Box[]): string {
 		return '#params';
 	}
 	// Without the '…' of a cut label, so places kept before labels had it are still found; and a cut label counts with the label it cuts to.
-	const label = box.label.replace(/…$/, '');
-	const sameLabel = boxes.filter(candidate => candidate.label.replace(/…$/, '') === label).sort((a, b) => a.id - b.id);
+	const label = box.label.replace(/\u2026$/, '');
+	const sameLabel = boxes.filter(candidate => candidate.label.replace(/\u2026$/, '') === label).sort((a, b) => a.id - b.id);
 	const index = sameLabel.findIndex(candidate => candidate.id === box.id);
 	return `${label}#${index < 0 ? 0 : index}`;
 }
