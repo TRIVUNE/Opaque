@@ -82,7 +82,7 @@ For OPX: layered surfaces instead of lines; focus by a lighter edge and surface,
 
 Ideas only: no Rex code, text or art enters OPX.
 
-Sources: Rex's complete docs (`superlogical.com/rex/docs`), the type and field names in the Mac app 1.0.1 (5,328 types), pictures in [A deep dive into Rex](https://flaviocopes.com/rex/), and written summaries of two video reviews: [AICodeKing](https://youtube.com/watch?v=8GtOKXm1meU) ([summary](https://openclawdatabase.com/news/videos/2026-11-16-rex-terminal-ghostty-creator-persistent-sessions-cli-agent-skill-setup/)) and [Drucial](https://youtube.com/watch?v=VYPiYvgz3Vw) ([summary](https://youtubesummary.com/summary/VYPiYvgz3Vw)). The videos themselves were not watched: only two frames of the second one were seen. The Mac app's code was not decompiled: names and fields show what exists, not how it behaves.
+Sources: Rex's complete docs (`superlogical.com/rex/docs`), the type and field names in the Mac app 1.0.1 (5,328 types), pictures in [A deep dive into Rex](https://flaviocopes.com/rex/), and written summaries of two video reviews: [AICodeKing](https://youtube.com/watch?v=8GtOKXm1meU) ([summary](https://openclawdatabase.com/news/videos/2026-11-16-rex-terminal-ghostty-creator-persistent-sessions-cli-agent-skill-setup/)) and [Drucial](https://youtube.com/watch?v=VYPiYvgz3Vw) ([summary](https://youtubesummary.com/summary/VYPiYvgz3Vw)). Later the same day stills of two videos were looked at: Drucial's, at seven moments, and [Rex: Unapologetically Stunning Terminal](https://youtube.com/watch?v=KDG_PVjlFEc), at four. No video was watched from start to end. The Mac app's code was not decompiled: names and fields show what exists, not how it behaves.
 
 **Places for the same things.** The tabs sit above, below, left or right of the panes. Hiding the sidebar (`cmd+/`) and moving the tabs to the top (`shift+cmd+s`) are two separate commands in Rex. OPX joins them: hiding the sidebar moves its content to the top bar (user, 2026-12-16).
 
@@ -116,3 +116,13 @@ Sources: Rex's complete docs (`superlogical.com/rex/docs`), the type and field n
 | Floating panes, default layout per project | Later | |
 
 Left out: other hosts, themes, Lua, cursor effects, sounds.
+
+### Seen in the videos, and what OPX does about it
+
+- With many shells open, Rex's sidebar is a column of rows that all read "zsh ~". OPX shows program, folder and state on every row, and numbers names that repeat.
+- Unlabelled projects get random two-word names ("misty-sierra"), which say nothing. OPX numbers its tabs until they have a name.
+- A row's program icon is coloured, its close button shows only on hover, and one thin edge marks the focused pane.
+
+### Tried on our server
+
+Claude Code 2.1.348, started in an `hc` terminal, reports its status by itself: `hc get` gave `{"app": "claude-code", "state": "idle"}`. Only the idle state was seen.
