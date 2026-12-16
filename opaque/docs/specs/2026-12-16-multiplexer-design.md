@@ -1,6 +1,6 @@
 # The multiplexer: terminals, with a chat face on every agent pane
 
-Status: waiting for the user's yes. Builds on `2026-12-16-agents-view-design.md` (server `hc`, Ghostty renderer, split tree, `Alt+W` keys: all built). Where the two differ, this file wins. Pictures: `.workers/proto-agents/one-1.png` and `one-2.png` (T3's real page with the panes drawn in; the chat in the pane is a real one).
+Status: approved by the user 2026-12-16, with the bar of chips and the inbox added; build all tasks in one go. Builds on `2026-12-16-agents-view-design.md` (server `hc`, Ghostty renderer, split tree, `Alt+W` keys: all built). Where the two differ, this file wins. Pictures: `.workers/proto-agents/one-1.png` and `one-2.png` (T3's real page with the panes drawn in; the chat in the pane is a real one).
 
 ## What the user asked for (2026-12-16)
 
@@ -13,7 +13,9 @@ Status: waiting for the user's yes. Builds on `2026-12-16-agents-view-design.md`
 7. T3's icon for each AI program, in place of the dot; Rex's way for the other terminals.
 8. Copy T3's code; do not invent.
 9. No manager for several subscriptions.
-10. Notes and plans for agents in a folder, with ideas from Inkdrop and Obsidian. This is the next feature, with its own design.
+10. A bottom bar of chips the user can arrange, as Warp's, with the account and the lines added and removed.
+11. An inbox: a message when an agent asks something, finishes, fails or stops.
+12. Notes and plans for agents in a folder, with ideas from Inkdrop and Obsidian. This is the next feature, with its own design.
 
 ## The screen
 
@@ -23,7 +25,20 @@ Status: waiting for the user's yes. Builds on `2026-12-16-agents-view-design.md`
 
 **Panes.** Flat, touching, one 1 px line between them. The header has the program icon, the name, the program, and at the right the face switch (terminal, chat), split right, split below, zoom, close. Panes without the keyboard are dimmed.
 
-**Bar under the panes.** It follows the pane with the keyboard: project, branch, pull request with its number and state, changes not committed yet. A click opens the matching tool at the right.
+**Bar under the panes.** It follows the pane with the keyboard. It is made of chips (Warp's idea, our own code), with a left and a right side:
+- Left by default: folder; branch with commits ahead and behind; pull request with its number and state.
+- Right by default: files changed with lines added and removed (changes not committed yet); the account; the inbox.
+- Also offered: machine, time, date, Node.js version, Python environment, the agent's model.
+- **Account** is the one the agent in this pane uses: for Claude Code the e-mail and plan from its own settings on this PC. It is only shown, never stored or sent, and a setting hides the e-mail. Other panes show the Windows user.
+- A chip with nothing to say is not drawn. A click opens what belongs to it: the diff, the pull request, the folder in the IDE.
+- Right-click, Edit Bar: all chips, two rows to drag them into, a cross to take one out, Restore Default. Keyboard works too. The choice is an OPX setting.
+
+**Inbox.** A bell with the number of unread messages, in the bar and in the side panel.
+- A message comes when an agent asks (permission, question), finishes, fails, or ends while it was working. Each shows the program's icon, the pane's name, what happened in the agent's own words, and the time.
+- A click goes to the pane and marks it read. Looking at the pane marks its messages read too. Mark All Read; the newest 200 are kept, on the server beside the layout.
+- A permission can be answered in the pane, not in the inbox: one place, no double answers.
+- When OPX is not in front, Windows shows the message too. Off in settings, and for one pane with Mute.
+- Repeated messages of one pane become one line. The pane the user looks at sends none.
 
 **Right side bar.** T3's "Open a surface" list: Browser, Files, Diff, Pull request, Terminal. It works in the folder of the pane with the keyboard. Device, Linked items and Side chat are hidden. The width is remembered; one button and one key open and close it.
 
@@ -57,7 +72,8 @@ A Claude Code session is one file that both faces read and write. Seen 2026-12-1
 | Tools at the right | T3's `ChatRightPanel` with its maximized state | a view name `tools` that shows only the panel |
 | Import of one session | `AgentSessionImporter` (it imports a whole project) | an optional `providerSessionId` filter |
 | Browser | VS Code's own browser editor, in a group at the right | T3's Browser row asks OPX to open it |
-| Branch, pull request | `git status --porcelain=v2 --branch`, `git diff --shortstat HEAD`, `gh pr view --json` | the bar; refreshed on focus and when a program ends, never more than once in 5 s |
+| Chips | `git status --porcelain=v2 --branch`, `git diff --shortstat HEAD`, `gh pr view --json`; Claude's account from `~/.claude.json` | the bar and Edit Bar; refreshed on focus and when a program ends, never more than once in 5 s |
+| Inbox | `hc`'s `status` and `finished` events, `doc.set`; VS Code's notifications for Windows | the list, unread count, the rules above |
 | Side panel, headers | `view/navigation.ts`, `view/terminalPane.ts` | T3's row layout, icons, flat look |
 | Title bar switch | the `titleBar` menu, `look/titleBar.css` | two commands drawn as one control |
 
@@ -70,9 +86,10 @@ The engine must be built from `opaque/agents`. Today it runs from `.build/t3-pag
 2. **Names and look.** Multiplexer everywhere the user reads it, the `Code | Multiplexer` switch in both windows, flat panes, T3's rows, icons. *Check:* picture beside `one-1.png`; a click switches both ways.
 3. **Chat face.** Views `chat` and the one-session import; the switch in the pane header with its rules. *Check:* a word told in the terminal is known in the chat, and the other way round; a switch while working asks first.
 4. **Right side bar.** View `tools`, the browser beside it, open and close. *Check:* a file, the diff and a local web page, each opened from a pane in two different folders.
-5. **Branch bar.** *Check:* right for two panes on two branches; a folder without git shows only its name.
-6. **Keep the layout** (Task 7 of plan 1): tabs, names and the face of each pane on the server with `doc.set`. *Check:* OPX closed and opened again.
-7. **Review and full check**, then a commit.
+5. **Bar of chips**, with Edit Bar. *Check:* right for two panes on two branches; a folder without git shows only its folder; a chip moved and removed is still so after a restart.
+6. **Inbox.** *Check:* one message each for a question, an end, a failure and a program that died; none for the pane in view; the count goes down on reading; a Windows message while OPX is behind another window.
+7. **Keep the layout** (Task 7 of plan 1): tabs, names and the face of each pane on the server with `doc.set`. *Check:* OPX closed and opened again.
+8. **Review and full check**, then a commit.
 
 ## Risks
 
