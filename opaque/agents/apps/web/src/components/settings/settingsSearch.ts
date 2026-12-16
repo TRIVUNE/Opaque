@@ -152,7 +152,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/diffs",
       "/settings/keybindings",
       "/settings/voice",
-      "/settings/snap-shot",
     ],
   },
   {
@@ -162,7 +161,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/tools",
       "/settings/threads",
       "/settings/browser",
-      "/settings/devices",
       "/settings/scheduled-tasks",
     ],
   },
@@ -177,7 +175,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("More"),
     headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    paths: ["/settings/maintenance", "/settings/archived"],
   },
 ];
 
@@ -375,13 +373,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Color scheme"),
     to: "/settings/appearance",
     searchTerms: [msg("appearance light dark system mode")],
-    targetId: "appearance",
-  },
-  {
-    id: "theme",
-    title: msg("Themes"),
-    to: "/settings/appearance",
-    searchTerms: [msg("appearance colors palette custom import")],
     targetId: "appearance",
   },
   {

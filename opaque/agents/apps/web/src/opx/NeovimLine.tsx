@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
-import { editorModeOf, normalKeys, type EditorMode, type Shortcut } from "./editorMode";
+import { commandShortcuts, editorModeOf, normalKeys, pressShortcut, type EditorMode } from "./editorMode";
+import { ideCommandOf, isIdePane, opxView, tellOpx, tileCommandOf } from "./host";
 
 const modeColors: Readonly<Record<EditorMode, string>> = {
 	NORMAL: "bg-[#e0201b] text-white",
@@ -9,15 +10,6 @@ const modeColors: Readonly<Record<EditorMode, string>> = {
 	TERMINAL: "bg-[#fce094]",
 	COMMAND: "bg-[#ffcaff]",
 };
-
-function press({ key, code, shift = false, alt = false }: Shortcut) {
-	const isMac = navigator.platform.startsWith("Mac");
-	const modifiers = { shiftKey: shift, altKey: alt, ctrlKey: !isMac, metaKey: isMac };
-	const target = document.activeElement ?? document.body;
-	target.dispatchEvent(
-		new KeyboardEvent("keydown", { key, code, ...modifiers, bubbles: true, cancelable: true }),
-	);
-}
 
 function focusComposer() {
 	const fields = document.querySelectorAll<HTMLElement>(
@@ -31,9 +23,30 @@ function focusComposer() {
  * any part of the app listens: the chat box takes every letter typed anywhere, and the first listener wins.
  */
 function listenForNeovimKeys() {
+	let isWindowKeyNext = false;
 	const onKeyDown = (event: KeyboardEvent) => {
 		if (!event.isTrusted || event.isComposing) return;
-		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		if (opxView?.view === "window") {
+			const isWindowKey = isWindowKeyNext && !["Control", "Shift", "Alt", "Meta"].includes(event.key);
+			const startsWindowKey = !isWindowKey && event.ctrlKey && !event.shiftKey && !event.altKey && event.code === "KeyW";
+			if (isWindowKey || startsWindowKey) {
+				isWindowKeyNext = startsWindowKey;
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				const command = isWindowKey ? tileCommandOf(event.key) : undefined;
+				if (command !== undefined) tellOpx({ type: "opx:command", command });
+				return;
+			}
+		}
+		const ideCommand = opxView === null ? undefined : ideCommandOf(event, isIdePane);
+		if (ideCommand !== undefined) {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			tellOpx({ type: "opx:command", command: ideCommand });
+			return;
+		}
+		// The pane of the IDE has no modes: what you type goes to the chat box.
+		if (isIdePane || event.ctrlKey || event.metaKey || event.altKey) return;
 		const active = document.activeElement;
 		const mode = editorModeOf(active);
 		if (mode === "INSERT" && event.key === "Escape" && active instanceof HTMLElement) {
@@ -60,13 +73,24 @@ function listenForNeovimKeys() {
 		const action = normalKeys[event.key];
 		if (action !== undefined) {
 			event.preventDefault();
-			press(action.shortcut);
+			pressShortcut(action.shortcut);
 		}
 	};
 	window.addEventListener("keydown", onKeyDown, true);
 }
 
 listenForNeovimKeys();
+
+/** The buttons in the title of the IDE's pane. */
+function listenToOpx() {
+	window.addEventListener("message", (event: MessageEvent<{ type?: unknown; shortcut?: unknown }>) => {
+		if (opxView === null || event.source !== window.parent || event.data?.type !== "opx:press") return;
+		const { shortcut } = event.data;
+		if (shortcut === "new" || shortcut === "resume") pressShortcut(commandShortcuts[shortcut]);
+	});
+}
+
+listenToOpx();
 
 function Segment({ className, children }: { className?: string; children: ReactNode }) {
 	return (
@@ -76,8 +100,13 @@ function Segment({ className, children }: { className?: string; children: ReactN
 	);
 }
 
-/** The line at the bottom: the mode, where you are, and the keys that work now. */
+/** The line at the bottom of the Agents window. The pane of the IDE has the IDE's own line. */
 export function NeovimLine() {
+	return isIdePane ? null : <ModeLine />;
+}
+
+/** The mode, where you are, and the keys that work now. */
+function ModeLine() {
 	const [mode, setMode] = useState<EditorMode>("NORMAL");
 	const [place, setPlace] = useState("");
 	const [clock, setClock] = useState("");
@@ -101,9 +130,9 @@ export function NeovimLine() {
 	}, []);
 	const hints =
 		mode === "NORMAL"
-			? "i write  j/k chats  o new  t terminal  s side  space menu"
+			? "i write  j/k chats  o new  ctrl+w v terminal  ctrl+w n agent  space menu"
 			: mode === "INSERT"
-				? "esc normal  enter send"
+				? "esc normal  enter send  ctrl+w v terminal"
 				: mode === "TERMINAL"
 					? "ctrl+d split  ctrl+shift+d split down"
 					: "esc close";

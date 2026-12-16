@@ -627,7 +627,8 @@ function OpenCommandPaletteDialog(props: {
   const activeThreadProjection =
     useQuietThreadProjection(activeThreadRefForSubagents)?.projection ?? null;
   const activeDescendantSubagentShells = useDescendantSubagentShells(activeThreadRefForSubagents);
-  const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
+  // OPX has one theme, its own, so the menu offers no other.
+  const { changeThemeItem, changeAppearanceItem } = useCommandPaletteThemeItems();
   const portForwardItem = useCommandPalettePortForwardItem({
     activeThread: activeThread ?? null,
     query: deferredQuery,
@@ -1606,7 +1607,9 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (triageEnvironmentId !== null && canTriage) {
+  // OPX: these reports go to T3 Code's developers, so the menu does not offer them.
+  const offersTriage = false;
+  if (offersTriage && triageEnvironmentId !== null && canTriage) {
     actionItems.push({
       kind: "action",
       value: "action:triage",
@@ -1940,11 +1943,6 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
-
-  actionItems.push(changeThemeItem);
-  actionItems.push(changeAppearanceItem);
-
-  actionItems.push(themeEditorItem);
 
   if (environments.some((environment) => environment.serverConfig !== null)) {
     actionItems.push({

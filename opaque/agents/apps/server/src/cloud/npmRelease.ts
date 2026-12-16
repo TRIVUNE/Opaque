@@ -123,7 +123,9 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
           () => new ServerNpmReleaseError({ reason: "Invalid release version or track." }),
         ),
       );
-      return yield* Cache.get(cache, spec);
+      // OPX: this engine is updated with OPX, never from T3 Code's releases, so there is no release to offer.
+      const offersT3Releases: boolean = false;
+      return offersT3Releases ? yield* Cache.get(cache, spec) : null;
     }),
   });
 });

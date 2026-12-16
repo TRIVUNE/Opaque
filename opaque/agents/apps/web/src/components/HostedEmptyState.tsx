@@ -3,11 +3,12 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { CheckIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
-import { APP_DISPLAY_NAME, DESKTOP_DOWNLOAD_URL } from "~/branding";
+import { APP_DISPLAY_NAME } from "~/branding";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { isElectron } from "../env";
+import { opxView, tellOpx } from "../opx/host";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { InstallT3Commands } from "./InstallT3Commands";
 import { retryClerkLoad, useClerkLoadFailed } from "./clerk/clerkLoadFailure";
@@ -18,8 +19,25 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
+/** Inside OPX the page never asks the user to connect a computer: OPX signs it in to its own engine again. */
+function SignInThroughOpx() {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the window around this page once
+  useEffect(() => {
+    tellOpx({ type: "opx:sign-in" });
+  }, []);
+  return (
+    <SidebarInset className="h-dvh min-h-0 items-center justify-center text-sm text-muted-foreground">
+      <T>Connecting...</T>
+    </SidebarInset>
+  );
+}
+
 /** Home screen for the hosted app before any computer is added. */
 export function HostedEmptyState() {
+  return opxView === null ? <ConnectComputer /> : <SignInThroughOpx />;
+}
+
+function ConnectComputer() {
   const cloudEnabled = hasCloudPublicConfig();
   const localEnvironmentOff = isLocalEnvironmentDisabled();
 
@@ -159,14 +177,6 @@ function RunOnComputer({ command }: { readonly command: string }) {
         <T>Run on your computer:</T>
       </p>
       <InstallT3Commands command={command} className="mt-2" />
-      <a
-        className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-        href={DESKTOP_DOWNLOAD_URL}
-        target="_blank"
-        rel="noreferrer noopener"
-      >
-        <T>Or download the desktop app</T>
-      </a>
     </>
   );
 }

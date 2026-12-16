@@ -12,9 +12,16 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
       (() => {
-        // OPX is dark until the user picks a theme.
+        // The OPX window around this page names the view: a pane of the IDE, or the Agents window (src/opx/host.ts).
         try {
-          if (localStorage.getItem("t3code:theme") === null) localStorage.setItem("t3code:theme", "dark");
+          document.documentElement.dataset.opx = JSON.parse(window.name).opx;
+        } catch {}
+        // OPX has one theme, its own.
+        try {
+          localStorage.setItem("t3code:theme", "dark");
+          for (const key of ["t3code:theme-follow-system", "t3code:theme-appearance-mode", "t3code:theme-halves:v1"]) {
+            localStorage.removeItem(key);
+          }
         } catch {}
         const LIGHT_BACKGROUND = "#ffffff";
         const DARK_BACKGROUND = "#000000";

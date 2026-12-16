@@ -86,6 +86,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       <span
         className="inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
         data-composer-context-control
+        data-slot="opx-machine"
       >
         <EnvironmentMachineIcon
           kind={activeEnvironment?.machine ?? "server"}

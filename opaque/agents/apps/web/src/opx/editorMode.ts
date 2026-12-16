@@ -20,6 +20,23 @@ export interface Shortcut {
 	readonly alt?: boolean;
 }
 
+/** Presses a shortcut the app already has, where the keyboard is now. */
+export function pressShortcut({ key, code, shift = false, alt = false }: Shortcut): void {
+  const isMac = navigator.platform.startsWith("Mac");
+  const modifiers = { shiftKey: shift, altKey: alt, ctrlKey: !isMac, metaKey: isMac };
+  const target = document.activeElement ?? document.body;
+  target.dispatchEvent(
+    new KeyboardEvent("keydown", { key, code, ...modifiers, bubbles: true, cancelable: true }),
+  );
+}
+
+/** The shortcuts behind the slash commands that open a screen. */
+export const commandShortcuts = {
+  new: { key: "n", code: "KeyN" },
+  resume: { key: "k", code: "KeyK" },
+  permissions: { key: "a", code: "KeyA", shift: true },
+} as const satisfies Readonly<Record<string, Shortcut>>;
+
 /** Neovim's keys in NORMAL mode, each one standing for a shortcut the app already has. */
 export const normalKeys: Readonly<
 	Record<string, { readonly shortcut: Shortcut; readonly does: string }>

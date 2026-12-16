@@ -1,3 +1,4 @@
+import { opxView, tellOpx } from "../../opx/host";
 import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -191,12 +192,12 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 
 /** Asks the OPX window around this page to show the editor. Only shown inside OPX. */
 function OpenIdeButton() {
-  if (window.parent === window) return null;
+  if (opxView === null) return null;
   return (
     <button
       type="button"
       className="px-1.5 text-xs text-muted-foreground hover:text-foreground"
-      onClick={() => window.parent.postMessage({ type: "opx:open-ide" }, "*")}
+      onClick={() => tellOpx({ type: "opx:command", command: "openIde" })}
     >
       {/* oxlint-disable-next-line t3code/no-untranslated-copy -- the same word in every language */}
       {"IDE \u2197"}
@@ -208,7 +209,7 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   return (
     <span className={cn("inline-flex items-center", onBackdrop && "text-white/70")}>
       {/* Inside OPX the window's title bar already shows the X. */}
-      {window.parent === window ? (
+      {opxView === null ? (
         <T3Wordmark aria-label="OPX" className="size-4 shrink-0 self-center" />
       ) : null}
     </span>

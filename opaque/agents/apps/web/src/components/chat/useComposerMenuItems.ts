@@ -303,6 +303,35 @@ export function useComposerMenuItems({
               },
             ] as const)
           : []),
+        // Claude Code answers these in its own window; here each one opens the screen that does the same.
+        {
+          id: "slash:new",
+          type: "slash-command",
+          command: "new",
+          label: "/new",
+          description: gt`Start a new chat`,
+        },
+        {
+          id: "slash:resume",
+          type: "slash-command",
+          command: "resume",
+          label: "/resume",
+          description: gt`Go back to an earlier chat`,
+        },
+        {
+          id: "slash:permissions",
+          type: "slash-command",
+          command: "permissions",
+          label: "/permissions",
+          description: gt`Choose what the agent may do without asking`,
+        },
+        {
+          id: "slash:config",
+          type: "slash-command",
+          command: "config",
+          label: "/config",
+          description: gt`Open the settings`,
+        },
       ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
       const slashMenuSkills = getProviderSkillsForSlashMenu(
         selectedProviderSkills,

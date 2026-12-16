@@ -2965,21 +2965,50 @@ svg.lucide {
   box-shadow: none !important;
 }
 
-/* The question over an empty chat is a quiet line, not a headline. */
-[data-slot="opx-hero"] {
-  font-size: 18px !important;
-  line-height: 26px !important;
-  letter-spacing: 0 !important;
-  color: var(--muted-foreground);
+/* The row over the box of a new chat reads from the left; only the permissions stand at the right. */
+.opx-context-above [data-slot="composer-context-strip"] {
+  padding-top: 0;
+
+  & > * {
+    margin-left: 0 !important;
+  }
+
+  & > :last-child {
+    margin-left: auto !important;
+  }
 }
 
-/* In the IDE's narrow pane that pane is already the panel, with the IDE's own line under it. */
-@media (max-width: 560px) {
-  [data-slot="sidebar-inset"] {
+/*
+ * The pane of the IDE: only the conversation, with the box to write in at the bottom, at any width. Its buttons are in
+ * the pane's title. The chat list, the headers, the side panel's buttons and the mode line belong to the Agents window.
+ */
+html[data-opx="pane"] {
+  & [data-slot="sidebar"],
+  & [data-chat-header],
+  & [data-sidebar-control],
+  & [data-slot="opx-project"],
+  & [data-slot="opx-machine"] {
+    display: none !important;
+  }
+
+  & [data-chat-column] {
+    --chat-header-height: 0px !important;
+  }
+
+  & .h-dvh,
+  & .h-svh,
+  & .h-screen,
+  & [data-slot="sidebar-inset"] {
     height: 100dvh !important;
   }
 
-  [data-slot="neovim-line"] {
-    display: none;
+  & .min-h-dvh,
+  & .min-h-svh,
+  & .min-h-screen {
+    min-height: 100dvh !important;
+  }
+
+  & [data-chat-composer-overlay]::before {
+    flex: 1 1 0 !important;
   }
 }

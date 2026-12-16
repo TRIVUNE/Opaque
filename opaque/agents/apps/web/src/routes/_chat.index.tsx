@@ -21,6 +21,7 @@ import {
   useVisibleThreadShells,
 } from "../state/entities";
 import { useEnvironments } from "../state/environments";
+import { isSameFolder, opxView } from "../opx/host";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
@@ -45,12 +46,13 @@ function IndexDraftLanding() {
   const startedAttemptRef = useRef<number | null>(null);
   const [startState, setStartState] = useState({ failed: false, retryRequest: 0 });
 
+  const openProjects = projects.filter((project) => project.archivedAt == null);
+  // The pane of the IDE starts in the folder the IDE has open. OPX adds it as a project; until then this waits.
+  const ideFolder = opxView?.folder ?? null;
   const mostRecentProject =
-    sortScopedProjectsForSidebar(
-      projects.filter((project) => project.archivedAt == null),
-      threads,
-      "updated_at",
-    )[0] ?? null;
+    ideFolder !== null
+      ? (openProjects.find((project) => isSameFolder(project.workspaceRoot, ideFolder)) ?? null)
+      : (sortScopedProjectsForSidebar(openProjects, threads, "updated_at")[0] ?? null);
   const attempt = startState.retryRequest;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index
@@ -88,7 +90,7 @@ function IndexDraftLanding() {
     ) : null;
   }
   // A pending environment cannot prove the workspace is empty.
-  return bootstrapped ? <NoProjectsHero /> : null;
+  return bootstrapped && ideFolder === null ? <NoProjectsHero /> : null;
 }
 
 function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {

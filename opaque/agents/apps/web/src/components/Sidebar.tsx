@@ -4086,6 +4086,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "settled-header":
+                          if (settledCount === 0 && from === null) break;
                           items.push(
                             <SidebarSectionHeader
                               key="settled-shelf-header"
