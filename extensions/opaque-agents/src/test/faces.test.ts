@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { Faces, type FacesDependencies } from '../faces.ts';
+
+const first = '11111111-1111-1111-1111-111111111111';
+const second = '22222222-2222-2222-2222-222222222222';
+
+interface SetupOptions {
+	readonly pid?: unknown;
+	readonly status?: string;
+	readonly sessions?: Readonly<Record<string, string>>;
+	/** `null` makes the next url undefined, so the chat cannot start. */
+	readonly url?: string | null;
+}
+
+function setup(options: SetupOptions = {}) {
+	const log: string[] = [];
+	const calls: Array<[string, object | undefined]> = [];
+	const state = { pid: 'pid' in options ? options.pid : 101 };
+	const sessions = options.sessions ?? { '101': first, '102': second };
+	const dependencies: FacesDependencies = {
+		connection: {
+			call: async <T>(method: string, params?: object): Promise<T> => {
+				calls.push([method, params]);
+				const pid = state.pid;
+				return { foreground: typeof pid === 'number' ? { pid } : null } as T;
+			},
+		},
+		folder: '/cfg',
+		readFile: async (file: string): Promise<string | undefined> => {
+			const match = /(\d+)\.json$/u.exec(file);
+			log.push(`read ${match?.[1] ?? 'none'}`);
+			const id = match === null ? undefined : sessions[match[1] ?? ''];
+			if (id === undefined || match === null) {
+				return undefined;
+			}
+			return JSON.stringify({ pid: Number(match[1]), sessionId: id, cwd: `C:/work/${id}`, status: options.status ?? '' });
+		},
+		children: async () => [],
+		addProject: async (folder: string) => { log.push(`add ${folder}`); },
+		nextUrl: async (again: boolean) => {
+			log.push(`url ${again}`);
+			return options.url === null ? undefined : options.url ?? 'http://chat';
+		},
+	};
+	return { faces: new Faces(dependencies), log, calls, state };
+}
+
+describe('Faces.find', () => {
+	test('reads the foreground pid of the terminal and answers without the folder', async () => {
+		const { faces, calls, log } = setup();
+		assert.deepEqual(await faces.find('p1', 't1'), { session: first, busy: false });
+		assert.deepEqual(calls, [['terminal.get', { terminal: 't1' }]]);
+		assert.deepEqual(log, ['read 101']);
+	});
+
+	test('finds no session without a positive integer pid', async () => {
+		for (const pid of [0, -2, 1.5, '101', null, undefined]) {
+			const { faces, log } = setup({ pid });
+			assert.deepEqual(await faces.find('p1', 't1'), { session: null, busy: false });
+			assert.deepEqual(log, []);
+		}
+	});
+
+	test('reports busy only for a busy session file', async () => {
+		const busy = setup({ status: 'busy' });
+		assert.deepEqual(await busy.faces.find('p1', 't1'), { session: first, busy: true });
+		const idle = setup({ status: 'working' });
+		assert.deepEqual(await idle.faces.find('p1', 't1'), { session: first, busy: false });
+	});
+});
+
+describe('Faces.open', () => {
+	test('adds the remembered folder, then opens the chat with a name for the page', async () => {
+		const { faces, log } = setup();
+		await faces.find('p1', 't1');
+		const opened = await faces.open('p1', first, false);
+		assert.deepEqual(log, ['read 101', `add C:/work/${first}`, 'url false']);
+		assert.equal(opened.url, 'http://chat');
+		const name: unknown = JSON.parse(opened.name);
+		assert.deepEqual(name, { opx: 'chat', folder: `C:/work/${first}`, session: first });
+	});
+
+	test('passes again to the next url', async () => {
+		const { faces, log } = setup();
+		await faces.find('p1', 't1');
+		await faces.open('p1', first, true);
+		assert.deepEqual(log, ['read 101', `add C:/work/${first}`, 'url true']);
+	});
+
+	test('refuses a session the pane did not remember', async () => {
+		const { faces, log } = setup();
+		await assert.rejects(faces.open('p1', first, false));
+		await faces.find('p1', 't1');
+		await assert.rejects(faces.open('p1', second, false));
+		assert.deepEqual(log, ['read 101']);
+	});
+
+	test('keeps the last session of a pane after Claude quits', async () => {
+		const { faces, state, log } = setup({ sessions: { '101': first, '102': second } });
+		await faces.find('p1', 't1');
+		state.pid = 102;
+		await faces.find('p2', 't2');
+		state.pid = null;
+		assert.deepEqual(await faces.find('p1', 't1'), { session: null, busy: false });
+		const opened = await faces.open('p1', first, false);
+		const name: unknown = JSON.parse(opened.name);
+		assert.deepEqual(name, { opx: 'chat', folder: `C:/work/${first}`, session: first });
+		await assert.rejects(faces.open('p1', second, false));
+		assert.ok(log.includes(`add C:/work/${first}`));
+	});
+
+	test('fails when the chat did not start', async () => {
+		const { faces } = setup({ url: null });
+		await faces.find('p1', 't1');
+		await assert.rejects(faces.open('p1', first, false), /The chat did not start\./u);
+	});
+});

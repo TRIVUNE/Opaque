@@ -1,0 +1,77 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+// One terminal pane can show a Claude Code chat of the session running in it. This module finds that session and
+// opens the chat; it has no `vscode` import, so its rules are tested with injected dependencies.
+
+import type { BridgeConnection } from './bridge.ts';
+import { findClaudeSession, type SessionReaders } from './claudeSessions.ts';
+
+/** The session and folder remembered for one pane. */
+interface Remembered {
+	readonly sessionId: string;
+	readonly cwd: string;
+}
+
+/** The connection, readers and engine functions the face switcher needs. */
+export interface FacesDependencies extends SessionReaders {
+	readonly connection: Pick<BridgeConnection, 'call'>;
+	/** The Claude config folder, from the environment and home of the extension host. */
+	readonly folder: string;
+	addProject(folder: string): Promise<void>;
+	nextUrl(again: boolean): Promise<string | undefined>;
+}
+
+/** Finds the Claude session in a terminal and opens its chat in the agents page. */
+export class Faces {
+	private readonly remembered = new Map<string, Remembered>();
+	private readonly dependencies: FacesDependencies;
+
+	/**
+	 * @param dependencies The injected connection, session readers and engine functions.
+	 */
+	constructor(dependencies: FacesDependencies) {
+		this.dependencies = dependencies;
+	}
+
+	/**
+	 * Finds the session of the terminal's foreground process. A found session is remembered for the pane; when none
+	 * is found the last one stays, so a chat of a session that just quit can still be opened. The folder is never
+	 * returned to the webview.
+	 * @param paneId The pane that asked.
+	 * @param address The terminal address chosen by the extension.
+	 */
+	async find(paneId: string, address: string): Promise<{ readonly session: string | null; readonly busy: boolean }> {
+		const info = await this.dependencies.connection.call<{ readonly foreground?: { readonly pid?: unknown } | null }>('terminal.get', { terminal: address });
+		const pid = info.foreground?.pid;
+		if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) {
+			return { session: null, busy: false };
+		}
+		const found = await findClaudeSession(this.dependencies.folder, pid, this.dependencies);
+		if (found === undefined) {
+			return { session: null, busy: false };
+		}
+		this.remembered.set(paneId, { sessionId: found.sessionId, cwd: found.cwd });
+		return { session: found.sessionId, busy: found.status === 'busy' };
+	}
+
+	/**
+	 * Opens the chat of a session this pane remembered. The folder comes from the session file, never from the webview.
+	 * @param paneId The pane that asked.
+	 * @param session The session id the pane was told about.
+	 * @param again Whether the page asked for a new sign-in.
+	 */
+	async open(paneId: string, session: string, again: boolean): Promise<{ readonly url: string; readonly name: string }> {
+		const remembered = this.remembered.get(paneId);
+		if (remembered === undefined || remembered.sessionId !== session) {
+			throw new Error('The terminal has no Claude session.');
+		}
+		await this.dependencies.addProject(remembered.cwd);
+		const url = await this.dependencies.nextUrl(again);
+		if (url === undefined) {
+			throw new Error('The chat did not start.');
+		}
+		return { url, name: JSON.stringify({ opx: 'chat', folder: remembered.cwd, session }) };
+	}
+}

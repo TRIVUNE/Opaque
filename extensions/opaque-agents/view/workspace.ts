@@ -10,6 +10,7 @@
 import type { WebviewMessage } from '../src/bridge.ts';
 import { element } from './dom.ts';
 import { Dragger, type DragHost } from './drag.ts';
+import type { FaceFindResult, FaceOpenResult } from './faceSwitch.ts';
 import { defaultBindings, isModifierKey, PrefixKeys, type ActionName } from './keys.ts';
 import { numberDuplicates } from './names.ts';
 import { Navigation, type NavigationHost, type Place } from './navigation.ts';
@@ -24,6 +25,12 @@ export interface WorkspaceHost {
 	/** Runs a shell in a new `hc` terminal for the pane, and returns its address. The extension allows the pane to attach it. */
 	newTerminal(paneId: string, cwd?: string): Promise<string>;
 	call<T>(method: string, params: object): Promise<T>;
+	/** Looks for the Claude session of a pane's terminal. */
+	faceFind(paneId: string): Promise<FaceFindResult>;
+	/** Opens the page's chat of a session found for a pane. */
+	faceOpen(paneId: string, session: string, again: boolean): Promise<FaceOpenResult>;
+	/** The chat page's origin, which the webview allows as a frame. */
+	readonly pageUrl: string;
 	/** The place of the tabs the user chose last time. */
 	loadPlace(): Place | undefined;
 	savePlace(place: Place): void;
@@ -182,6 +189,9 @@ export class Workspace {
 		const events: TerminalPaneEvents = {
 			send: message => this.host.send(message),
 			notice: text => this.showNotice(text),
+			faceFind: paneId => this.host.faceFind(paneId),
+			faceOpen: (paneId, session, again) => this.host.faceOpen(paneId, session, again),
+			pageUrl: this.host.pageUrl,
 			isDragging: () => this.dragging,
 			beforeKey: event => !this.handleKey(event),
 			wantsFocus: paneId => this.activeTab?.focused === paneId && !this.renaming,

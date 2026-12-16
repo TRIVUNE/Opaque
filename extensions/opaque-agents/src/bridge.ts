@@ -5,6 +5,7 @@
 // The relay between the Agents webview and the `hc` connection: the webview's messages become calls and frames,
 // and the connection's output and events become messages to the webview. This module does not import `vscode`.
 
+import type { Faces } from './faces.ts';
 import type { Disposable, HcStream } from './hc/connection.ts';
 
 /** Messages from the webview to the extension. */
@@ -19,6 +20,10 @@ export type WebviewMessage =
 	| { readonly type: 'call'; readonly id: number; readonly method: string; readonly params?: object }
 	/** A new terminal for a pane: the extension runs it (the default shell) and allows the pane to attach it. */
 	| { readonly type: 'newTerminal'; readonly id: number; readonly paneId: string; readonly cwd?: string }
+	/** Looks for the Claude Code session in a pane's terminal. */
+	| { readonly type: 'faceFind'; readonly id: number; readonly paneId: string }
+	/** Opens a chat of a session the extension found for a pane. */
+	| { readonly type: 'faceOpen'; readonly id: number; readonly paneId: string; readonly session: string; readonly again: boolean }
 	| { readonly type: 'retry' };
 
 /** Messages from the extension to the webview. */
@@ -48,6 +53,7 @@ function ownBuffer(bytes: Uint8Array): ArrayBuffer {
 
 /** The methods the webview may call on `hc`. */
 const allowedMethods: ReadonlySet<string> = new Set(['terminal.list', 'terminal.get', 'terminal.run', 'terminal.label', 'terminal.kill', 'terminal.keep', 'doc.get', 'doc.set']);
+const sessionPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const maxInputBytes = 1024 * 1024;
 const maxGrid = 1000;
 
@@ -90,6 +96,8 @@ export class Bridge {
 	private disposed = false;
 	private readonly connection: BridgeConnection;
 	private readonly post: (message: ExtensionMessage) => void;
+	/** Finds and opens the Claude session of a pane, when the extension host provided it. */
+	private readonly faces?: Pick<Faces, 'find' | 'open'>;
 
 	/** Terminals that the webview may attach: pane id to address, both chosen by the extension. */
 	private readonly allowed: Map<string, string>;
@@ -99,7 +107,8 @@ export class Bridge {
 	/** The folder a new terminal starts in when the view names none. */
 	private readonly defaultCwd?: string;
 
-	constructor(connection: BridgeConnection, post: (message: ExtensionMessage) => void, allowed: ReadonlyMap<string, string>, defaultCwd?: string) {
+	constructor(connection: BridgeConnection, post: (message: ExtensionMessage) => void, allowed: ReadonlyMap<string, string>, defaultCwd?: string, faces?: Pick<Faces, 'find' | 'open'>) {
+		this.faces = faces;
 		this.defaultCwd = defaultCwd;
 		this.allowed = new Map(allowed);
 		this.connection = connection;
@@ -132,6 +141,11 @@ export class Bridge {
 			case 'call':
 				return typeof value.id === 'number' && typeof value.method === 'string' && allowedMethods.has(value.method)
 					&& (value.params === undefined || (typeof value.params === 'object' && value.params !== null));
+			case 'faceFind':
+				return this.faces !== undefined && typeof value.id === 'number' && typeof value.paneId === 'string' && this.allowed.has(value.paneId);
+			case 'faceOpen':
+				return this.faces !== undefined && typeof value.id === 'number' && typeof value.paneId === 'string' && this.allowed.has(value.paneId)
+					&& typeof value.session === 'string' && sessionPattern.test(value.session) && typeof value.again === 'boolean';
 			default:
 				return false;
 		}
@@ -154,7 +168,7 @@ export class Bridge {
 	/** A refused request that waits for an answer gets an error, so the view never waits forever. */
 	private refuse(message: unknown): void {
 		const { type, id } = (typeof message === 'object' && message !== null ? message : {}) as { type?: unknown; id?: unknown };
-		if ((type === 'newTerminal' || type === 'call') && typeof id === 'number') {
+		if ((type === 'newTerminal' || type === 'call' || type === 'faceFind' || type === 'faceOpen') && typeof id === 'number') {
 			this.post({ type: 'result', id, error: 'The request was refused' });
 		}
 	}
@@ -189,7 +203,30 @@ export class Bridge {
 					error => this.post({ type: 'result', id: message.id, error: messageOf(error) }),
 				);
 				break;
+			case 'faceFind': {
+				const faces = this.faces;
+				const address = this.allowed.get(message.paneId);
+				if (faces !== undefined && address !== undefined) {
+					this.answer(message.id, () => faces.find(message.paneId, address));
+				}
+				break;
+			}
+			case 'faceOpen': {
+				const faces = this.faces;
+				if (faces !== undefined) {
+					this.answer(message.id, () => faces.open(message.paneId, message.session, message.again));
+				}
+				break;
+			}
 		}
+	}
+
+	/** Answers a face request with its value or with why it failed. */
+	private answer(id: number, work: () => Promise<unknown>): void {
+		void work().then(
+			value => this.post({ type: 'result', id, value }),
+			error => this.post({ type: 'result', id, error: messageOf(error) }),
+		);
 	}
 
 	/** Ends the stream of a pane, and cancels an attach that is still on its way. */

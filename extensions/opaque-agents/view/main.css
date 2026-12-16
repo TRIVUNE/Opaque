@@ -29,6 +29,7 @@ button { font: inherit; color: inherit; }
 .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b { border: 0; background: none; padding: 0; cursor: pointer; width: 24px; height: 22px; display: grid; place-items: center; border-radius: 5px; color: var(--mid); transition: color 120ms ease-out, background-color 120ms ease-out; }
 .b:hover { background: #2c2c2c; color: #fff; }
+.b.on { background: #2c2c2c; color: var(--fg); }
 .b:active { transform: scale(0.96); }
 .b svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.3; }
 
@@ -93,6 +94,7 @@ button { font: inherit; color: inherit; }
 .rename:focus { border-color: var(--edge-on); }
 .body { position: relative; width: 100%; padding: 0 10px 6px; transition: opacity 140ms ease-out; }
 .term { width: 100%; height: 100%; }
+.chat { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--pane); }
 .pane:not(.focused) .body { opacity: 0.72; }
 .cap { position: absolute; right: 12px; bottom: 12px; max-width: 70%; padding: 4px 11px; border-radius: 99px; background: var(--raised); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); font-size: 12px; color: var(--mid); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .cap.need { color: var(--need); box-shadow: inset 0 0 0 1px rgba(252, 224, 148, 0.35); }
@@ -111,6 +113,7 @@ button { font: inherit; color: inherit; }
 .divider.y::after { top: calc(50% - 0.5px); height: 1px; left: 0; right: 0; }
 .divider:hover::after, .stage.dragging .divider::after { background: var(--edge-on); }
 .stage.dragging .body { pointer-events: none; }
+.stage.dragging .chat { pointer-events: none; }
 .stage.dragging { user-select: none; }
 
 .drop { position: absolute; background: rgba(228, 228, 228, 0.12); box-shadow: inset 0 0 0 1px var(--edge-on); pointer-events: none; transition: left 80ms, top 80ms, width 80ms, height 80ms; }

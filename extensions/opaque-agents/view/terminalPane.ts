@@ -8,6 +8,7 @@
 
 import type { WebviewMessage } from '../src/bridge.ts';
 import { element, icon, icons, paintProgramIcon, type IconShape } from './dom.ts';
+import { FaceSwitch, type FaceFindResult, type FaceOpenResult } from './faceSwitch.ts';
 import { GhosttyTerminalSurface } from './ghostty/surface.ts';
 import { encodeWin32Input, Win32ModeTracker } from './ghostty/win32Input.ts';
 import { folderName, paneName, withoutNumber } from './names.ts';
@@ -46,6 +47,10 @@ function binaryBytes(data: string): ArrayBuffer {
 export interface TerminalPaneEvents {
 	send(message: WebviewMessage): void;
 	notice(text: string): void;
+	faceFind(paneId: string): Promise<FaceFindResult>;
+	faceOpen(paneId: string, session: string, again: boolean): Promise<FaceOpenResult>;
+	/** The chat page's origin: messages from any other frame are not its. */
+	readonly pageUrl: string;
 	/** A drag is on: a new size waits until it ends. */
 	isDragging(): boolean;
 	/** The surface's key hook: false keeps the key from the terminal. */
@@ -90,6 +95,11 @@ export class TerminalPane implements Pane {
 	/** The surface's mount: the body, less the space between the text and the pane's edge. */
 	private readonly mount: HTMLElement;
 	private readonly events: TerminalPaneEvents;
+	private readonly terminalButton: HTMLButtonElement;
+	private readonly chatButton: HTMLButtonElement;
+	private switchFace: FaceSwitch;
+	private chatFrame?: HTMLIFrameElement;
+	private chatListener?: (event: MessageEvent) => void;
 	private surface?: GhosttyTerminalSurface;
 	/** A surface is being made. */
 	private creating = false;
@@ -114,21 +124,22 @@ export class TerminalPane implements Pane {
 		this.nameElement = element('span', 'name');
 		this.subElement = element('span', 'sub');
 		const actions = element('span', 'acts');
-		const buttons: Array<[string, readonly IconShape[], () => void]> = [
-			['Split Right', icons.splitRight, () => events.split(id, 'right')],
-			['Split Below', icons.splitBelow, () => events.split(id, 'below')],
-			['Zoom', icons.zoom, () => events.zoom(id)],
-			['Close', icons.close, () => events.close(id)],
-		];
-		for (const [label, shapes, run] of buttons) {
+		const addButton = (label: string, shapes: readonly IconShape[], run: () => void): HTMLButtonElement => {
 			const button = element('button', 'b');
 			button.title = label;
 			button.setAttribute('aria-label', label);
 			button.append(icon(shapes));
-			button.addEventListener('click', event => { event.stopPropagation(); run(); });
+			button.addEventListener('click', event => { event.stopPropagation(); run(); this.paintFaces(); });
 			button.addEventListener('pointerdown', event => event.stopPropagation());
 			actions.append(button);
-		}
+			return button;
+		};
+		this.terminalButton = addButton('Show Terminal', icons.terminal, () => void this.switchFace.toTerminal());
+		this.chatButton = addButton('Show Chat', icons.chat, () => void this.switchFace.toChat());
+		addButton('Split Right', icons.splitRight, () => events.split(id, 'right'));
+		addButton('Split Below', icons.splitBelow, () => events.split(id, 'below'));
+		addButton('Zoom', icons.zoom, () => events.zoom(id));
+		addButton('Close', icons.close, () => events.close(id));
 		header.append(this.iconElement, this.nameElement, this.subElement, actions);
 		this.body = element('div', 'body');
 		this.mount = element('div', 'term');
@@ -136,9 +147,64 @@ export class TerminalPane implements Pane {
 		this.capsule = element('div', 'cap');
 		this.capsule.hidden = true;
 		this.element.append(header, this.body, this.capsule);
+		this.switchFace = this.makeFaceSwitch();
+		this.paintFaces();
 		header.addEventListener('dblclick', event => { if ((event.target as HTMLElement).closest('button') === null) { events.rename(this); } });
 		header.addEventListener('pointerdown', event => events.headerPointerDown(this, event));
 		this.element.addEventListener('pointerdown', () => events.activate(id), true);
+	}
+
+	private makeFaceSwitch(): FaceSwitch {
+		return new FaceSwitch(this.id, {
+			find: paneId => this.events.faceFind(paneId),
+			open: (paneId, session, again) => this.events.faceOpen(paneId, session, again),
+			typeText: text => this.sendInput(textBytes(text)),
+			showChat: (url, name) => this.showChat(url, name),
+			removeChat: () => this.removeChat(),
+			notice: text => this.events.notice(text),
+			wait: ms => new Promise<void>(resolve => { window.setTimeout(resolve, ms); }),
+			changed: () => this.paintFaces(),
+		});
+	}
+
+	/** Marks the button of the face the pane shows now. */
+	private paintFaces(): void {
+		const kind = this.switchFace.face.kind;
+		this.terminalButton.classList.toggle('on', kind === 'terminal');
+		this.chatButton.classList.toggle('on', kind === 'chat');
+	}
+
+	/** Shows the chat in a frame over the terminal, with the name the page needs before it loads the url. */
+	private showChat(url: string, name: string): void {
+		this.removeChat();
+		const frame = document.createElement('iframe');
+		frame.className = 'chat';
+		frame.setAttribute('name', name);
+		const listener = (event: MessageEvent): void => {
+			if (event.source === frame.contentWindow && event.origin === this.events.pageUrl) {
+				void this.switchFace.frameMessage(event.data);
+			}
+		};
+		window.addEventListener('message', listener);
+		this.chatFrame = frame;
+		this.chatListener = listener;
+		this.mount.style.visibility = 'hidden';
+		frame.src = url;
+		this.body.append(frame);
+	}
+
+	/** Takes the chat frame away and lets the terminal draw again. */
+	private removeChat(): void {
+		if (this.chatFrame === undefined) {
+			return;
+		}
+		if (this.chatListener !== undefined) {
+			window.removeEventListener('message', this.chatListener);
+		}
+		this.chatFrame.remove();
+		this.chatFrame = undefined;
+		this.chatListener = undefined;
+		this.mount.style.visibility = '';
 	}
 
 	/** The pane shows in the active tab and its surface draws. */
@@ -287,7 +353,11 @@ export class TerminalPane implements Pane {
 	}
 
 	focus(): void {
-		this.surface?.focus();
+		if (this.chatFrame !== undefined) {
+			this.chatFrame.focus();
+		} else {
+			this.surface?.focus();
+		}
 	}
 
 	dispose(): void {
@@ -298,6 +368,11 @@ export class TerminalPane implements Pane {
 	/** Stops drawing and detaches the stream, and takes the element out of the stage. The program keeps running. */
 	release(): void {
 		this.visible = false;
+		// A closed pane can come back with undo: it gets a fresh switch, on its terminal face.
+		this.switchFace.dispose();
+		this.switchFace = this.makeFaceSwitch();
+		this.removeChat();
+		this.paintFaces();
 		this.element.remove();
 		const surface = this.surface;
 		if (surface === undefined) {

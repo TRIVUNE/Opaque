@@ -7,6 +7,7 @@
 // flow-control credit only after this page confirms that it wrote the bytes.
 
 import type { ExtensionMessage, WebviewMessage } from '../src/bridge.ts';
+import type { FaceFindResult, FaceOpenResult } from './faceSwitch.ts';
 import { assetUrls } from './ghostty/compat.ts';
 import { Workspace, type WorkspaceHost } from './workspace.ts';
 
@@ -17,6 +18,7 @@ const app = document.getElementById('app') as HTMLElement;
 assetUrls.ghosttyWasm = app.dataset.wasm ?? '';
 assetUrls.ghosttyWritePtyWasm = app.dataset.writePty ?? '';
 assetUrls.symbolsFont = app.dataset.font ?? '';
+const pageUrl = app.dataset.page ?? '';
 
 let workspace: Workspace | undefined;
 let nextCall = 1;
@@ -33,23 +35,27 @@ function settle(id: number, value: unknown, error: string | undefined): void {
 	}
 }
 
+/** Sends one numbered request to the extension and waits for its result. */
+function ask<T>(create: (id: number) => WebviewMessage): Promise<T> {
+	const id = nextCall++;
+	return new Promise<T>((resolve, reject) => {
+		pending.set(id, { resolve: value => resolve(value as T), reject });
+		vscode.postMessage(create(id));
+	});
+}
+
 const host: WorkspaceHost = {
 	send: message => vscode.postMessage(message),
-	newTerminal: (paneId, cwd) => new Promise<string>((resolve, reject) => {
-		const id = nextCall++;
-		pending.set(id, { resolve: value => resolve((value as { address: string }).address), reject });
-		vscode.postMessage({ type: 'newTerminal', id, paneId, cwd });
-	}),
+	newTerminal: (paneId, cwd) => ask<{ address: string }>(id => ({ type: 'newTerminal', id, paneId, cwd })).then(value => value.address),
 	loadPlace: () => {
 		const place = (vscode.getState() as { place?: unknown } | undefined)?.place;
 		return place === 'sidebar' || place === 'top' ? place : undefined;
 	},
 	savePlace: place => vscode.setState({ ...(vscode.getState() as object | undefined), place }),
-	call: <T>(method: string, params: object) => new Promise<T>((resolve, reject) => {
-		const id = nextCall++;
-		pending.set(id, { resolve: value => resolve(value as T), reject });
-		vscode.postMessage({ type: 'call', id, method, params });
-	}),
+	call: <T>(method: string, params: object) => ask<T>(id => ({ type: 'call', id, method, params })),
+	faceFind: paneId => ask<FaceFindResult>(id => ({ type: 'faceFind', id, paneId })),
+	faceOpen: (paneId, session, again) => ask<FaceOpenResult>(id => ({ type: 'faceOpen', id, paneId, session, again })),
+	pageUrl,
 };
 
 /** Shows one line of text and a Retry button. */
@@ -73,6 +79,10 @@ function showProblem(text: string): void {
 }
 
 window.addEventListener('message', (event: MessageEvent<ExtensionMessage>) => {
+	// The chat iframe shares the page's origin: a message from it must never answer an extension call.
+	if (pageUrl !== '' && event.origin === pageUrl) {
+		return;
+	}
 	const message = event.data;
 	switch (message.type) {
 		case 'start':

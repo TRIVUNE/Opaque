@@ -6,15 +6,23 @@
 // The Agents window is a window of its own: an OPX window whose workspace is a file of this extension. Closing the
 // IDE window leaves it open, and OPX can run with the Agents window alone.
 
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import * as path from 'node:path';
+import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import { Bridge, ensureTerminal, type ExtensionMessage, type WebviewMessage } from './bridge.ts';
+import { claudeFolder } from './claudeSessions.ts';
 import { AgentsEngine, agentTerminalEnvironment, pageUrl } from './engine.ts';
+import { Faces } from './faces.ts';
 import { HcConnection } from './hc/connection.ts';
 import { ensureHcRunning, findHc, stopHc } from './hc/server.ts';
 import { findAgentPrograms, type AgentProgram } from './tiles.ts';
+
+const run = promisify(execFile);
 
 const windowViewType = 'opaqueAgents.window';
 /** The engine OPX's page is signed in to. The page keeps the sign-in itself, in its own storage. */
@@ -30,6 +38,31 @@ const usedKey = 'used';
 
 /** The `hc` terminal that the Agents window shows. */
 const agentsTerminalName = 'opx-agents-1';
+
+/** Reads one Claude session file as text, or nothing when it cannot be read. */
+async function readSessionFile(file: string): Promise<string | undefined> {
+	try {
+		return await readFile(file, 'utf8');
+	} catch {
+		return undefined;
+	}
+}
+
+/** Lists the children of a process; an unreadable process has none. The pid is checked before it enters a command. */
+async function childProcesses(pid: number): Promise<readonly number[]> {
+	if (!Number.isInteger(pid) || pid <= 0) {
+		return [];
+	}
+	const windowsCommand = `Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid}" | ForEach-Object { $_.ProcessId }`;
+	try {
+		const { stdout } = process.platform === 'win32'
+			? await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsCommand], { timeout: 5000, windowsHide: true })
+			: await run('pgrep', ['-P', String(pid)], { timeout: 5000, windowsHide: true });
+		return stdout.split(/\s+/u).filter(part => /^\d+$/u.test(part)).map(part => Number(part));
+	} catch {
+		return [];
+	}
+}
 
 /** The only commands the page may ask for, by the names it uses. */
 const ideCommands: Readonly<Record<string, string>> = {
@@ -120,11 +153,11 @@ function terminalHtml(webview: vscode.Webview, viewRoot: vscode.Uri): string {
 	const source = webview.cspSource;
 	return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${source} 'wasm-unsafe-eval'; style-src ${source}; font-src ${source}; connect-src ${source}; img-src ${source} data:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${source} 'wasm-unsafe-eval'; style-src ${source}; font-src ${source}; connect-src ${source}; img-src ${source} data:; frame-src ${pageUrl};">
 <link rel="stylesheet" href="${asset('main.css')}">
 </head><body>
 <div id="app"
-	data-wasm="${asset('ghostty-vt.wasm')}" data-write-pty="${asset('ghostty-write-pty.wasm')}" data-font="${asset('SymbolsNerdFontMono-Regular.woff2')}"></div>
+	data-wasm="${asset('ghostty-vt.wasm')}" data-write-pty="${asset('ghostty-write-pty.wasm')}" data-font="${asset('SymbolsNerdFontMono-Regular.woff2')}" data-page="${pageUrl}"></div>
 <script src="${asset('main.js')}"></script></body></html>`;
 }
 
@@ -317,7 +350,18 @@ export function activate(context: vscode.ExtensionContext): void {
 				if (mine !== generation) {
 					return;
 				}
-				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]), folder?.scheme === 'file' ? folder.fsPath : undefined);
+				const faces = new Faces({
+					connection: opened,
+					folder: claudeFolder(process.env, homedir()),
+					readFile: readSessionFile,
+					children: childProcesses,
+					addProject: async cwd => {
+						await engine.start();
+						await engine.addProject(cwd);
+					},
+					nextUrl,
+				});
+				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]), folder?.scheme === 'file' ? folder.fsPath : undefined, faces);
 				opened.onClose(() => {
 					if (mine === generation) {
 						post({ type: 'failed', text: vscode.l10n.t('The connection to the Multiplexer server closed.') });
