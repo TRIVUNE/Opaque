@@ -66,9 +66,9 @@ const agentsWorkspace = {
 		'window.title': 'Agents',
 		'workbench.activityBar.location': 'hidden',
 		'workbench.statusBar.visible': false,
-		// One thin title per tile, with its name and its buttons.
-		'workbench.editor.showTabs': 'single',
-		'workbench.editor.tabActionCloseVisibility': true,
+		// Nothing of VS Code around the view but the title bar: no editor tabs or actions, no side bars.
+		'workbench.editor.showTabs': 'none',
+		'workbench.editor.editorActionsLocation': 'hidden',
 		'terminal.integrated.defaultLocation': 'editor',
 		// A program names its own tile: Claude Code writes its task and state there.
 		'terminal.integrated.tabs.title': '${sequence}',
@@ -357,6 +357,14 @@ export function activate(context: vscode.ExtensionContext): void {
 		if (restored === undefined) {
 			// Terminals and files open beside the page, never over it.
 			await vscode.commands.executeCommand('workbench.action.lockEditorGroup');
+		}
+		// The page is all there is: close what a restored layout may have opened around it.
+		for (const command of ['workbench.action.closeSidebar', 'workbench.action.closeAuxiliaryBar', 'workbench.action.closePanel']) {
+			try {
+				await vscode.commands.executeCommand(command);
+			} catch {
+				// A part that is already closed or missing is fine.
+			}
 		}
 	};
 

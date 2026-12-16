@@ -294,3 +294,60 @@ test('hello rejected: open fails', async () => {
 	await assert.rejects(opening, /unsupported_generation/);
 	assert.equal(core.closed, true);
 });
+
+test('several event lines in one frame, and a line split across frames, are all delivered', async () => {
+	const { core, connection } = await connect();
+	const seen: unknown[] = [];
+	connection.onEvent((method, params) => seen.push([method, params]));
+	const line = (seq: number) => JSON.stringify({ jsonrpc: '2.0', method: 'event', params: { seq } }) + '\n';
+	core.sendFrame({ channel: 9, kind: FrameKind.Data, payload: textEncoder.encode(line(1) + line(2)) });
+	const third = textEncoder.encode(line(3));
+	core.sendFrame({ channel: 9, kind: FrameKind.Data, payload: third.subarray(0, 20) });
+	core.sendFrame({ channel: 9, kind: FrameKind.Data, payload: third.subarray(20) });
+	assert.deepStrictEqual(seen, [['event', { seq: 1 }], ['event', { seq: 2 }], ['event', { seq: 3 }]]);
+	assert.equal(core.closed, false);
+});
+
+test('a character split across two frames is decoded whole', async () => {
+	const { core, connection } = await connect();
+	const seen: unknown[] = [];
+	connection.onEvent((_method, params) => seen.push(params));
+	const bytes = textEncoder.encode(JSON.stringify({ jsonrpc: '2.0', method: 'event', params: { title: 'café \u{1F642}' } }) + '\n');
+	// Cut inside the two-byte e-acute, then inside the four-byte emoji.
+	const cutA = bytes.indexOf(0xc3) + 1;
+	const cutB = bytes.indexOf(0xf0) + 2;
+	core.sendFrame({ channel: 9, kind: FrameKind.Data, payload: bytes.subarray(0, cutA) });
+	core.sendFrame({ channel: 9, kind: FrameKind.Data, payload: bytes.subarray(cutA, cutB) });
+	core.sendFrame({ channel: 9, kind: FrameKind.Data, payload: bytes.subarray(cutB) });
+	assert.deepStrictEqual(seen, [{ title: 'café \u{1F642}' }]);
+	assert.equal(core.closed, false);
+});
+
+test('a listener that throws a SyntaxError gets its message once', async () => {
+	const { core, connection } = await connect();
+	const originalError = console.error;
+	console.error = () => { };
+	try {
+		let count = 0;
+		connection.onEvent(() => { count++; throw new SyntaxError('listener bug'); });
+		// No newline: the line is tried when it ends the frame.
+		core.notify(9, 'event', { seq: 1 });
+		core.notify(9, 'event', { seq: 2 });
+		assert.equal(count, 2);
+		assert.equal(core.closed, false);
+	} finally {
+		console.error = originalError;
+	}
+});
+
+test('a line that never ends closes the connection above 8 MiB', async () => {
+	const { core, connection } = await connect();
+	let closedCount = 0;
+	connection.onClose(() => closedCount++);
+	const chunk = new Uint8Array(1024 * 1024).fill(0x61);
+	for (let index = 0; index < 9 && !core.closed; index++) {
+		core.sendFrame({ channel: 9, kind: FrameKind.Data, payload: chunk });
+	}
+	assert.equal(core.closed, true);
+	assert.equal(closedCount, 1);
+});

@@ -1,8 +1,56 @@
-html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; background: #181818; color: #ccc; font-family: sans-serif; }
+html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; background: #141414; color: #8a8a8a; font-family: var(--vscode-font-family, system-ui, sans-serif); font-size: 12px; }
 #app { position: relative; width: 100%; height: 100%; }
 #app > p { margin: 0; padding: 12px; }
 #app > button { margin: 0 12px; }
-#app canvas { display: block; width: 100%; height: 100%; cursor: text; }
-#app [role="scrollbar"] { position: absolute; top: 4px; right: 1px; bottom: 4px; width: 10px; z-index: 1; touch-action: none; }
-#app [role="scrollbar"] > div { position: absolute; left: 1px; right: 1px; top: 0; border-radius: 3px; background: rgba(255, 255, 255, 0.25); }
-#app [role="scrollbar"]:hover > div { background: rgba(255, 255, 255, 0.4); }
+button { font: inherit; }
+
+.workspace { position: absolute; inset: 0; display: flex; flex-direction: column; background: #141414; }
+.tabbar { flex: none; display: flex; align-items: stretch; height: 30px; box-sizing: border-box; background: #141414; border-bottom: 1px solid #2a2a2a; }
+.tab { display: flex; align-items: center; padding: 0 14px; color: #8a8a8a; cursor: pointer; box-sizing: border-box; border-bottom: 2px solid transparent; user-select: none; }
+.tab.active { color: #f0f0f0; border-bottom-color: #e0201b; }
+.tab:hover { color: #f0f0f0; }
+.tab input { width: 90px; }
+.add { border: 0; background: transparent; color: #8a8a8a; padding: 0 12px; cursor: pointer; }
+.add:hover { color: #f0f0f0; }
+
+.stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.pane { position: absolute; box-sizing: border-box; background: #141414; overflow: hidden; }
+.header { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px; box-sizing: border-box; background: #181818; color: #8a8a8a; white-space: nowrap; overflow: hidden; user-select: none; cursor: default; }
+.pane.focused .header { color: #f0f0f0; }
+.name { overflow: hidden; text-overflow: ellipsis; }
+.folder { color: #8a8a8a; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; }
+.close { margin-left: auto; border: 0; background: transparent; color: #8a8a8a; cursor: pointer; padding: 0 4px; visibility: hidden; }
+.header:hover .close { visibility: visible; }
+.close:hover { color: #f0f0f0; }
+.rename { font: inherit; color: #f0f0f0; background: #141414; border: 1px solid #2a2a2a; padding: 0 4px; height: 18px; box-sizing: border-box; outline: none; min-width: 120px; }
+.rename:focus { border-color: #e0201b; }
+.body { position: relative; width: 100%; }
+.pane:not(.focused) .body { opacity: 0.7; }
+.edge { position: absolute; inset: 0; pointer-events: none; border: 1px solid transparent; }
+.pane.focused:not(.alone) .edge { border-color: #e0201b; }
+
+.dividers { position: absolute; inset: 0; pointer-events: none; }
+.divider { position: absolute; pointer-events: auto; }
+.divider::after { content: ""; position: absolute; background: #2a2a2a; }
+.divider.x { cursor: col-resize; }
+.divider.x::after { left: 2px; width: 1px; top: 0; bottom: 0; }
+.divider.y { cursor: row-resize; }
+.divider.y::after { top: 2px; height: 1px; left: 0; right: 0; }
+.divider:hover::after { background: #e0201b; }
+.stage.dragging .body { pointer-events: none; }
+.stage.dragging { user-select: none; }
+
+.drop { position: absolute; background: rgba(224, 32, 27, 0.25); pointer-events: none; transition: left 80ms, top 80ms, width 80ms, height 80ms; }
+.drop[hidden] { display: none; }
+.notice { position: absolute; right: 12px; bottom: 12px; max-width: 60%; padding: 6px 10px; background: #181818; color: #f0f0f0; border: 1px solid #2a2a2a; }
+.notice[hidden] { display: none; }
+
+.body canvas { display: block; width: 100%; height: 100%; cursor: text; }
+.body [role="scrollbar"] { position: absolute; top: 4px; right: 1px; bottom: 4px; width: 10px; z-index: 1; touch-action: none; }
+.body [role="scrollbar"] > div { position: absolute; left: 1px; right: 1px; top: 0; border-radius: 3px; background: rgba(255, 255, 255, 0.25); }
+.body [role="scrollbar"]:hover > div { background: rgba(255, 255, 255, 0.4); }
+
+.pane[hidden] { display: none; }
+.empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.empty[hidden] { display: none; }
+.empty-line { margin: 0; }

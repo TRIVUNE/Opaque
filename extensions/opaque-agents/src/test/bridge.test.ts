@@ -197,3 +197,60 @@ describe('ensureTerminal', () => {
 		assert.deepEqual(calls[2], ['terminal.run', { name: 'opx-agents-1', no_parent: true, outlive_parent: true, cwd: 'C:/work' }]);
 	});
 });
+
+describe('Bridge new terminals', () => {
+	test('runs the shell itself, allows the address it got, and refuses a pane id that is taken', async () => {
+		const fake = fakeStream();
+		const calls: Array<[string, object | undefined]> = [];
+		const connection: BridgeConnection = {
+			call: async <T>(method: string, params?: object) => { calls.push([method, params]); return { address: 't42' } as T; },
+			onEvent: () => ({ dispose() { } }),
+			attach: async (address) => { calls.push(['attach ' + address, undefined]); return fake.stream; },
+		};
+		const posted: ExtensionMessage[] = [];
+		const bridge = new Bridge(connection, message => posted.push(message), new Map([['p1', 't1']]));
+		bridge.handle({ type: 'attach', paneId: 'p9', address: 't42', cols: 80, rows: 24 });
+		await tick();
+		assert.deepEqual(calls, []);
+		bridge.handle({ type: 'newTerminal', id: 5, paneId: 'p9', cwd: 'C:/work' });
+		await tick();
+		assert.deepEqual(calls, [['terminal.run', { no_parent: true, outlive_parent: true, cwd: 'C:/work' }]]);
+		assert.deepEqual(posted, [{ type: 'result', id: 5, value: { address: 't42' } }]);
+		bridge.handle({ type: 'attach', paneId: 'p9', address: 't42', cols: 80, rows: 24 });
+		await tick();
+		assert.equal(calls[1][0], 'attach t42');
+		const warn = console.warn;
+		console.warn = () => { };
+		try {
+			bridge.handle({ type: 'newTerminal', id: 6, paneId: 'p1' });
+			bridge.handle({ type: 'newTerminal', id: 7, paneId: 'p9' });
+			await tick();
+		} finally {
+			console.warn = warn;
+		}
+		assert.equal(calls.length, 2);
+		// A refused request still gets an answer, so the view never waits for it.
+		assert.deepEqual(posted.slice(1).map(message => (message as { id?: number }).id), [6, 7]);
+		assert.deepEqual(posted.slice(1).map(message => typeof (message as { error?: string }).error), ['string', 'string']);
+	});
+});
+
+describe('Bridge detach', () => {
+	test('detach ends the stream, refuses later input and cancels an attach on its way', async () => {
+		const { bridge, fake } = setup();
+		bridge.handle({ type: 'attach', paneId: 'p1', address: 't1', cols: 80, rows: 24 });
+		await tick();
+		bridge.handle({ type: 'detach', paneId: 'p1' });
+		assert.deepEqual(fake.log, ['detach']);
+		bridge.handle({ type: 'input', paneId: 'p1', bytes: new Uint8Array([65]) });
+		assert.deepEqual(fake.log, ['detach']);
+		const release: Array<() => void> = [];
+		const late = fakeStream();
+		const bridge2 = new Bridge({ call: async <T>() => ({}) as T, onEvent: () => ({ dispose() { } }), attach: () => new Promise(resolve => { release.push(() => resolve(late.stream)); }) }, () => { }, allowed);
+		bridge2.handle({ type: 'attach', paneId: 'p1', address: 't1', cols: 80, rows: 24 });
+		bridge2.handle({ type: 'detach', paneId: 'p1' });
+		release[0]();
+		await tick();
+		assert.deepEqual(late.log, ['detach']);
+	});
+});

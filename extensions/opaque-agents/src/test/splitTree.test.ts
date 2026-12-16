@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { equalize, focusDirection, focusPane, layoutRects, remove, resize, split, toggleZoom, type PaneNode, type Rect, type TerminalTab } from '../../view/splitTree.ts';
+import { equalize, focusDirection, focusPane, insert, layoutDividers, layoutRects, neighbour, setRatio, remove, resize, split, toggleZoom, type PaneNode, type Rect, type TerminalTab } from '../../view/splitTree.ts';
 
 const bounds = { width: 1000, height: 600 };
 
@@ -160,4 +160,56 @@ test('zoom is cleared by moving focus', () => {
 test('removing the zoomed pane clears zoom', () => {
 	const tab = toggleZoom(split(single(), 'a', 'right', 'b'), 'b');
 	assert.equal(remove(tab, 'b')?.zoomed, undefined);
+});
+
+test('insert puts a new pane on the chosen side of the target', () => {
+	const base = split(single(), 'a', 'right', 'b');
+	const left = layoutRects(insert(base, 'b', 'left', 'c'), 900, 600);
+	const bottom = layoutRects(insert(base, 'b', 'bottom', 'd'), 900, 600);
+	assert.ok(left.get('c')!.x < left.get('b')!.x && left.get('c')!.x > left.get('a')!.x);
+	assert.equal(bottom.get('d')!.y > bottom.get('b')!.y, true);
+	assert.equal(bottom.get('d')!.x, bottom.get('b')!.x);
+	const top = layoutRects(insert(base, 'a', 'top', 'e'), 900, 600);
+	assert.ok(top.get('e')!.y < top.get('a')!.y);
+	const right = insert(base, 'a', 'right', 'f');
+	assert.equal(right.focused, 'f');
+});
+
+test('insert of a pane that is in the tab moves it, and zoom clears', () => {
+	let tab = split(single(), 'a', 'right', 'b');
+	tab = split(tab, 'b', 'below', 'c');
+	const moved = insert({ ...tab, zoomed: 'c' }, 'a', 'top', 'c');
+	assert.deepStrictEqual(leaves(moved.root).sort(), ['a', 'b', 'c']);
+	assert.equal(moved.zoomed, undefined);
+	const rects = layoutRects(moved, 1000, 600);
+	assert.ok(rects.get('c')!.y < rects.get('a')!.y);
+	assert.equal(rects.get('c')!.x, rects.get('a')!.x);
+	assert.equal(area(rects), 1000 * 600);
+});
+
+test('insert onto itself or a missing target changes nothing', () => {
+	const tab = split(single(), 'a', 'right', 'b');
+	assert.equal(insert(tab, 'a', 'left', 'a'), tab);
+	assert.equal(insert(tab, 'zz', 'left', 'b'), tab);
+});
+
+test('dividers sit on the boundaries, and setRatio moves one within limits', () => {
+	let tab = split(single(), 'a', 'right', 'b');
+	tab = split(tab, 'b', 'below', 'c');
+	const dividers = layoutDividers(tab, 1000, 600);
+	assert.deepStrictEqual(dividers.map(d => [d.axis, d.position, d.path.join('/')]), [['x', 500, ''], ['y', 300, 'second']]);
+	assert.equal(layoutRects(setRatio(tab, [], 0.3), 1000, 600).get('b')!.x, 300);
+	assert.equal(layoutRects(setRatio(tab, [], 0.99), 1000, 600).get('b')!.x, 900);
+	assert.equal(layoutRects(setRatio(tab, ['second'], 0.25), 1000, 600).get('c')!.y, 150);
+	assert.deepStrictEqual(layoutDividers({ ...tab, zoomed: 'a' }, 1000, 600), []);
+});
+
+test('neighbour tells where a pane was, so undo can put it back', () => {
+	let tab = split(single(), 'a', 'right', 'b');
+	tab = split(tab, 'b', 'below', 'c');
+	assert.deepStrictEqual(neighbour(tab, 'a'), { nextTo: 'b', side: 'left' });
+	assert.deepStrictEqual(neighbour(tab, 'c'), { nextTo: 'b', side: 'bottom' });
+	assert.equal(neighbour(single(), 'a'), undefined);
+	const back = insert(remove(tab, 'a')!, 'b', 'left', 'a');
+	assert.deepStrictEqual(layoutRects(back, 1000, 600).get('a')!.x, 0);
 });

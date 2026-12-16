@@ -13,8 +13,12 @@ export type WebviewMessage =
 	| { readonly type: 'input'; readonly paneId: string; readonly bytes: ArrayBuffer | ArrayBufferView }
 	| { readonly type: 'reply'; readonly paneId: string; readonly bytes: ArrayBuffer | ArrayBufferView }
 	| { readonly type: 'resize'; readonly paneId: string; readonly cols: number; readonly rows: number }
+	/** The pane is hidden: stop its stream. The program keeps running; attaching again repaints the screen. */
+	| { readonly type: 'detach'; readonly paneId: string }
 	| { readonly type: 'consumed'; readonly paneId: string; readonly count: number }
 	| { readonly type: 'call'; readonly id: number; readonly method: string; readonly params?: object }
+	/** A new terminal for a pane: the extension runs it (the default shell) and allows the pane to attach it. */
+	| { readonly type: 'newTerminal'; readonly id: number; readonly paneId: string; readonly cwd?: string }
 	| { readonly type: 'retry' };
 
 /** Messages from the extension to the webview. */
@@ -88,12 +92,12 @@ export class Bridge {
 	private readonly post: (message: ExtensionMessage) => void;
 
 	/** Terminals that the webview may attach: pane id to address, both chosen by the extension. */
-	private readonly allowed: ReadonlyMap<string, string>;
+	private readonly allowed: Map<string, string>;
 	/** The newest attach of each pane; an older one that finishes late is dropped. */
 	private readonly generations = new Map<string, number>();
 
 	constructor(connection: BridgeConnection, post: (message: ExtensionMessage) => void, allowed: ReadonlyMap<string, string>) {
-		this.allowed = allowed;
+		this.allowed = new Map(allowed);
 		this.connection = connection;
 		this.post = post;
 		this.eventSubscription = connection.onEvent((method, params) => this.post({ type: 'event', method, params }));
@@ -114,8 +118,13 @@ export class Bridge {
 				return attached() && isBytes(value.bytes);
 			case 'resize':
 				return attached() && isGridSize(value.cols) && isGridSize(value.rows);
+			case 'detach':
+				return typeof value.paneId === 'string' && this.allowed.has(value.paneId);
 			case 'consumed':
 				return attached() && typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count >= 0;
+			case 'newTerminal':
+				return typeof value.id === 'number' && typeof value.paneId === 'string' && value.paneId !== '' && value.paneId.length <= 64
+					&& !this.allowed.has(value.paneId) && (value.cwd === undefined || (typeof value.cwd === 'string' && value.cwd.length <= 4096));
 			case 'call':
 				return typeof value.id === 'number' && typeof value.method === 'string' && allowedMethods.has(value.method)
 					&& (value.params === undefined || (typeof value.params === 'object' && value.params !== null));
@@ -131,9 +140,18 @@ export class Bridge {
 				this.dispatch(message);
 			} else {
 				console.warn('The Agents webview sent a message that was ignored', typeof message === 'object' && message !== null ? (message as { type?: unknown }).type : message);
+				this.refuse(message);
 			}
 		} catch (error) {
 			console.warn('The Agents webview message failed', error);
+		}
+	}
+
+	/** A refused request that waits for an answer gets an error, so the view never waits forever. */
+	private refuse(message: unknown): void {
+		const { type, id } = (typeof message === 'object' && message !== null ? message : {}) as { type?: unknown; id?: unknown };
+		if ((type === 'newTerminal' || type === 'call') && typeof id === 'number') {
+			this.post({ type: 'result', id, error: 'The request was refused' });
 		}
 	}
 
@@ -151,9 +169,15 @@ export class Bridge {
 			case 'resize':
 				this.streams.get(message.paneId)?.stream.resize(message.cols, message.rows);
 				break;
+			case 'detach':
+				this.detach(message.paneId);
+				break;
 			case 'consumed':
 				// Credit goes back only now, after the webview wrote the bytes: a slow view slows the program down.
 				this.streams.get(message.paneId)?.stream.consumed(message.count);
+				break;
+			case 'newTerminal':
+				void this.newTerminal(message.id, message.paneId, message.cwd);
 				break;
 			case 'call':
 				this.connection.call(message.method, message.params ?? {}).then(
@@ -161,6 +185,34 @@ export class Bridge {
 					error => this.post({ type: 'result', id: message.id, error: messageOf(error) }),
 				);
 				break;
+		}
+	}
+
+	/** Ends the stream of a pane, and cancels an attach that is still on its way. */
+	private detach(paneId: string): void {
+		this.generations.set(paneId, (this.generations.get(paneId) ?? 0) + 1);
+		const old = this.streams.get(paneId);
+		if (old !== undefined) {
+			for (const subscription of old.subscriptions) {
+				subscription.dispose();
+			}
+			old.stream.detach();
+			this.streams.delete(paneId);
+		}
+	}
+
+	/** Runs a background shell for a pane and records the address the extension got, never one the webview names. */
+	private async newTerminal(id: number, paneId: string, cwd?: string): Promise<void> {
+		try {
+			const params: Record<string, unknown> = { no_parent: true, outlive_parent: true };
+			if (cwd !== undefined && cwd !== '') {
+				params.cwd = cwd;
+			}
+			const { address } = await this.connection.call<{ address: string }>('terminal.run', params);
+			this.allowed.set(paneId, address);
+			this.post({ type: 'result', id, value: { address } });
+		} catch (error) {
+			this.post({ type: 'result', id, error: messageOf(error) });
 		}
 	}
 

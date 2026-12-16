@@ -262,3 +262,115 @@ export function toggleZoom(tab: TerminalTab, paneId: string): TerminalTab {
 	}
 	return { ...tab, focused: paneId, zoomed: paneId };
 }
+
+/** Swaps the two children of the split whose children are exactly the two panes. */
+function swapPair(node: PaneNode, a: string, b: string): PaneNode {
+	if (node.kind === 'pane') {
+		return node;
+	}
+	if (node.first.kind === 'pane' && node.second.kind === 'pane' && node.first.paneId === a && node.second.paneId === b) {
+		return { ...node, first: node.second, second: node.first };
+	}
+	return { ...node, first: swapPair(node.first, a, b), second: swapPair(node.second, a, b) };
+}
+
+/**
+ * Puts `paneId` beside `targetId`, on the given side, at ratio 0.5, and focuses it. A pane that is already in the tab
+ * moves (remove, then split); a new one joins. Zoom clears. Dropping a pane on itself, or on a pane that is not in
+ * the tab, changes nothing.
+ */
+export function insert(tab: TerminalTab, targetId: string, side: 'left' | 'right' | 'top' | 'bottom', paneId: string): TerminalTab {
+	if (targetId === paneId || !contains(tab.root, targetId)) {
+		return tab;
+	}
+	const without = contains(tab.root, paneId) ? remove(tab, paneId) : tab;
+	if (without === undefined) {
+		return tab;
+	}
+	const direction = side === 'left' || side === 'right' ? 'right' : 'below';
+	const placed = split({ ...without, zoomed: undefined }, targetId, direction, paneId);
+	if (side === 'right' || side === 'bottom') {
+		return placed;
+	}
+	return { ...placed, root: swapPair(placed.root, targetId, paneId) };
+}
+
+/** A divider between the two children of a split, where `path` leads to that split from the root. */
+export interface Divider {
+	path: Array<'first' | 'second'>;
+	/** 'x' for a vertical line (a right split), 'y' for a horizontal one (a below split). */
+	axis: 'x' | 'y';
+	/** The line's position along its axis, and where it starts and how long it is on the other axis. */
+	position: number;
+	start: number;
+	length: number;
+	/** The split's own extent along its axis: where it begins and its size. Ratio = (pointer - origin) / total. */
+	origin: number;
+	total: number;
+}
+
+function dividersOf(node: PaneNode, rect: Rect, path: Array<'first' | 'second'>, out: Divider[]): void {
+	if (node.kind === 'pane') {
+		return;
+	}
+	if (node.direction === 'right') {
+		const width = firstSize(rect.width, node.ratio);
+		out.push({ path, axis: 'x', position: rect.x + width, start: rect.y, length: rect.height, origin: rect.x, total: rect.width });
+		dividersOf(node.first, { ...rect, width }, [...path, 'first'], out);
+		dividersOf(node.second, { ...rect, x: rect.x + width, width: rect.width - width }, [...path, 'second'], out);
+	} else {
+		const height = firstSize(rect.height, node.ratio);
+		out.push({ path, axis: 'y', position: rect.y + height, start: rect.x, length: rect.width, origin: rect.y, total: rect.height });
+		dividersOf(node.first, { ...rect, height }, [...path, 'first'], out);
+		dividersOf(node.second, { ...rect, y: rect.y + height, height: rect.height - height }, [...path, 'second'], out);
+	}
+}
+
+/** The dividers of the tab's layout. A zoomed tab has none. */
+export function layoutDividers(tab: TerminalTab, width: number, height: number): Divider[] {
+	const out: Divider[] = [];
+	if (tab.zoomed === undefined || !contains(tab.root, tab.zoomed)) {
+		dividersOf(tab.root, { x: 0, y: 0, width, height }, [], out);
+	}
+	return out;
+}
+
+function setRatioAt(node: PaneNode, path: ReadonlyArray<'first' | 'second'>, ratio: number): PaneNode {
+	if (node.kind === 'pane') {
+		return node;
+	}
+	if (path.length === 0) {
+		return { ...node, ratio };
+	}
+	return path[0] === 'first'
+		? { ...node, first: setRatioAt(node.first, path.slice(1), ratio) }
+		: { ...node, second: setRatioAt(node.second, path.slice(1), ratio) };
+}
+
+/** Sets the ratio of the split at `path`, kept in [0.1, 0.9]. */
+export function setRatio(tab: TerminalTab, path: ReadonlyArray<'first' | 'second'>, ratio: number): TerminalTab {
+	return { ...tab, root: setRatioAt(tab.root, path, Math.min(Math.max(ratio, minRatio), maxRatio)) };
+}
+
+/** Where a pane sits beside its sibling: the pane to put it next to and the side it was on. Undefined for a lone pane. */
+export function neighbour(tab: TerminalTab, paneId: string): { nextTo: string; side: 'left' | 'right' | 'top' | 'bottom' } | undefined {
+	const find = (node: PaneNode): { nextTo: string; side: 'left' | 'right' | 'top' | 'bottom' } | undefined => {
+		if (node.kind === 'pane') {
+			return undefined;
+		}
+		const horizontal = node.direction === 'right';
+		if (node.first.kind === 'pane' && node.first.paneId === paneId) {
+			return { nextTo: firstLeaf(node.second), side: horizontal ? 'left' : 'top' };
+		}
+		if (node.second.kind === 'pane' && node.second.paneId === paneId) {
+			return { nextTo: firstLeaf(node.first), side: horizontal ? 'right' : 'bottom' };
+		}
+		return find(node.first) ?? find(node.second);
+	};
+	return find(tab.root);
+}
+
+/** Whether the tab holds the pane. */
+export function holds(tab: TerminalTab, paneId: string): boolean {
+	return contains(tab.root, paneId);
+}

@@ -63,6 +63,8 @@ const protocolGeneration = 1;
 /** Most output kept for a stream that has no listener yet. */
 const maxQueuedBytes = 4 * 1024 * 1024;
 const maxCredit = 0xffffffff;
+/** Longest part of a JSON line kept while it waits for its newline. */
+const maxPartialLine = 8 * 1024 * 1024;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
@@ -239,6 +241,10 @@ export class HcConnection {
 	private readonly streams = new Map<number, Stream>();
 	/** Frames of a channel that no stream owns yet (they arrived before the attach reply was handled). */
 	private readonly unowned = new Map<number, Frame[]>();
+	/** The start of a JSON line that a frame did not finish, by channel. */
+	private readonly partialLines = new Map<number, string>();
+	/** The streaming text decoder of each JSON channel: a frame can end inside a character. */
+	private readonly decoders = new Map<number, InstanceType<typeof TextDecoder>>();
 	private readonly events = newListeners<[string, unknown]>();
 	private readonly closeEvents = newListeners<[]>();
 	private features = new Set<string>();
@@ -418,7 +424,7 @@ export class HcConnection {
 		for (const frame of frames) {
 			if (frame.channel === 0 || frame.channel === this.eventChannel) {
 				if (frame.kind === FrameKind.Data) {
-					this.handleMessage(JSON.parse(textDecoder.decode(frame.payload)) as RpcMessage);
+					this.handleJsonFrame(frame);
 				}
 				continue;
 			}
@@ -430,6 +436,52 @@ export class HcConnection {
 				waiting.push(frame);
 				this.unowned.set(frame.channel, waiting);
 			}
+		}
+	}
+
+	/**
+	 * Handles a frame of JSON-RPC text. The core writes one message per line, and one frame can hold several lines
+	 * (a burst of events), or only part of one. A last line without a newline is kept until it is whole. Text is decoded
+	 * as a stream per channel, so a character that a frame cuts in two is joined again. A message is parsed first and
+	 * handled after, so a listener's exception is never taken for a parse error and the message is not delivered twice.
+	 */
+	private handleJsonFrame(frame: Frame): void {
+		let decoder = this.decoders.get(frame.channel);
+		if (decoder === undefined) {
+			decoder = new TextDecoder();
+			this.decoders.set(frame.channel, decoder);
+		}
+		const text = (this.partialLines.get(frame.channel) ?? '') + decoder.decode(frame.payload, { stream: true });
+		const lines = text.split('\n');
+		const rest = lines.pop() ?? '';
+		const messages: RpcMessage[] = [];
+		for (const line of lines) {
+			if (line.trim() !== '') {
+				messages.push(JSON.parse(line) as RpcMessage);
+			}
+		}
+		// A message may come without its newline. Only a text that ends like a message is tried, so a long line that
+		// grows over many frames is not parsed again at every frame.
+		let kept = rest;
+		if (rest.trimEnd().endsWith('}')) {
+			try {
+				messages.push(JSON.parse(rest) as RpcMessage);
+				kept = '';
+			} catch (error) {
+				if (!(error instanceof SyntaxError)) {
+					throw error;
+				}
+			}
+		}
+		if (kept.trim() === '') {
+			this.partialLines.delete(frame.channel);
+		} else if (kept.length > maxPartialLine) {
+			throw new Error('A message of hc is longer than 8 MiB');
+		} else {
+			this.partialLines.set(frame.channel, kept);
+		}
+		for (const message of messages) {
+			this.handleMessage(message);
 		}
 	}
 
@@ -457,6 +509,8 @@ export class HcConnection {
 			return;
 		}
 		this.closed = true;
+		this.partialLines.clear();
+		this.decoders.clear();
 		const pending = [...this.pending.values()];
 		this.pending.clear();
 		for (const call of pending) {
