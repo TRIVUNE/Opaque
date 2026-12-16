@@ -28,3 +28,19 @@ From `rex-windows-amd64.msi` (unpacked with `msiexec /a`, nothing installed): `r
 - **Config and command line**: Lua (`gopher-lua`), `cobra` commands, Charm's libraries for styled terminal output, Markdown rendering (`goldmark`).
 
 What it means for OPX: Rex is one Go program that is server, command line and remote access together, on Ghostty's engine. herdr-core (`hc`) is the open-source program closest to it: also one server binary on Ghostty's engine, with labels, status (OSC 7501), keep-alive and agent commands; it lacks the built-in Tailscale and SSH.
+
+## Under the hood: the Mac app, `Rex.app` 1.0.1 (looked at 2026-12-16)
+
+From `C:\Users\Rog\Programming\terminals\rex\Rex-1.0.1-2429.dmg`, unpacked with our own small readers (the DMG's LZMA chunks, then the HFS+ catalog), nothing installed, nothing run. Read: the bundle's file list, the Swift class names in `Contents/MacOS/Rex` (376), and the Markdown migration guides. Swift structs (most SwiftUI views) leave no class names, so views are not listed. No code was decompiled or copied. Ideas only.
+
+- **Two programs in one bundle**: the Swift app (`MacOS/Rex`, 78 MB) and the Go server (`Helpers/Rex Server.rex/Contents/MacOS/rex`, 100 MB, the same program as on Windows), plus a Dock tile plug-in, a virtual microphone driver, Sparkle for updates, AppleScript (`Rex.sdef`) and Shortcuts (`Metadata.appintents`).
+- **The client mirrors the server** (module `RexSync`): `Hub`, `HubEngine`, `Server`, `Session`, `Window`, `Block`, `SnapshotStore`, `BlockOpenScheduler`, `Demand`, `ColdContentBudget`, `BlockResumeCoordinator`. The server holds the truth, including each session's layout (its `sessions.layout` column); the app keeps a copy and opens a terminal's stream only when it is needed on screen.
+- **Two kinds of connection** (module `RexAPI`): a `ControlClient` (JSON over WebSocket) and a `DataStream` per terminal, reached through `UnixWebSocketConnector`, `SSHWebSocketConnector`, `TailnetWebSocketConnector` or a `PipeTransport`; `KeepaliveMonitor`; the layout arrives as `LayoutNode`/`LayoutSplit`.
+- **Each terminal is replayed in the app** (`RexSyncTerminal`: `TerminalReplica`, `LiveTerminal`, `TerminalSizeReporter`) on Ghostty's engine (`GhosttyVT`, `GhosttyTerminal`), drawn by its own Metal renderer (`GhosttyRender`: glyph atlas, text shaper, Kitty images).
+- **Its own split view** (`SuperSplit`): dividers, a drag preview and a drop indicator (drop a pane onto another to split), a focus border and glow, a "quiet" layer that dims the inactive panes, glass backgrounds.
+- **Typed blocks**: icons per block kind (`SuperBlockIcons`); the server names `terminal`, `fs` (files), `onboarding`, `tunnel`.
+- **Design tokens**: `SuperUI_SuperDesignTokens.bundle/themes.json` (2.5 MB of themes).
+- **Sounds are synthesized** (module `Monoh`: engine, mixer, voices), not sound files.
+- **Migration guides** for tmux, zellij, herdr, wezterm, kitty, iTerm2, Alacritty, Ghostty: Rex reads their config files and writes the matching `rex.bind` lines; herdr's prefix becomes a key sequence, its resize mode a Rex mode.
+
+What it means for OPX: Rex's app is a client that mirrors a server and replays each visible terminal on Ghostty's engine. The same shape with open source: herdr-core (`hc`) as the server (JSON control channel, raw terminal streams, `doc.get/doc.set` to keep the layout on the server), T3's Ghostty renderer as the replica, and our own split view with Rex's pieces (drop to split, focus edge, dimmed inactive panes).
