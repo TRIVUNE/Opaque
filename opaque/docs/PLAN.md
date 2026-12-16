@@ -305,7 +305,7 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 - [x] Build `opaque-terminal` with the other built-in extensions, so a fresh checkout and a release include it. Done 2026-12-11 (user allowed one upstream line): `build/lib/extensions.ts` lists its `esbuild.mts` with the extensions' esbuilt media, so `build-fast` and `compile-extension-media` write `dist/`; a release already bundles every extension that has an `esbuild.mts`.
 
 ### Step 5.d: Agents space (user, 2026-12-16; D31)
-**Changed 2026-12-16 (user; ADR 0006): no T3 Code. The Agents window is VS Code's own, in OPX's look.** W1 to W7 come first and replace AG2 to AG3b; AG4 to AG7 are checked again after W5.
+**Changed 2026-12-16 (user; ADR 0007): the Agents window is our own copy of T3 Code's source, in OPX's look (proved in a browser).** W1 to W7 come first and replace AG2 to AG3b; AG4 to AG7 are checked again after W5.
 - [ ] W1. The Agents window in Cursor's look, with the X and an IDE button. *Check:* a picture beside Cursor's; the user likes it.
 - [ ] W2. Claude on the user's plan, without a GitHub sign-in, as the first choice; then Codex. *Check:* an answer in the dev build with no API key and no GitHub account.
 - [ ] W3. The IDE window: our agent in the left pane, and a button to the Agents window. *Check:* the same chat in both windows.
