@@ -10,7 +10,9 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { Bridge, ensureTerminal, type ExtensionMessage, type WebviewMessage } from './bridge.ts';
 import { AgentsEngine, agentTerminalEnvironment, pageUrl } from './engine.ts';
+import { HcConnection } from './hc/connection.ts';
 import { ensureHcRunning, findHc, stopHc } from './hc/server.ts';
 import { findAgentPrograms, type AgentProgram } from './tiles.ts';
 
@@ -26,8 +28,8 @@ const projectsKey = 'projects';
 /** Whether the agents were used before. Then the engine starts with OPX, so the pane is ready when it is opened. */
 const usedKey = 'used';
 
-/** Whether the Agents window got its first terminal. After that the user decides which tiles it has. */
-const hasTerminalKey = 'hasTerminal';
+/** The `hc` terminal that the Agents window shows. */
+const agentsTerminalName = 'opx-agents-1';
 
 /** The only commands the page may ask for, by the names it uses. */
 const ideCommands: Readonly<Record<string, string>> = {
@@ -106,6 +108,24 @@ window.addEventListener('message', event => {
 	}
 });
 </script></body></html>`;
+}
+
+/**
+ * The HTML of the webview that draws an `hc` terminal. It loads only the bundled files of `dist/view`.
+ * @param webview The webview that shows it.
+ * @param viewRoot The folder `dist/view` of this extension.
+ */
+function terminalHtml(webview: vscode.Webview, viewRoot: vscode.Uri): string {
+	const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(viewRoot, name)).toString();
+	const source = webview.cspSource;
+	return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${source} 'wasm-unsafe-eval'; style-src ${source}; font-src ${source}; connect-src ${source}; img-src ${source} data:;">
+<link rel="stylesheet" href="${asset('main.css')}">
+</head><body>
+<div id="app"
+	data-wasm="${asset('ghostty-vt.wasm')}" data-write-pty="${asset('ghostty-write-pty.wasm')}" data-font="${asset('SymbolsNerdFontMono-Regular.woff2')}"></div>
+<script src="${asset('main.js')}"></script></body></html>`;
 }
 
 /**
@@ -256,13 +276,79 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 	};
 
+	/**
+	 * Shows the terminal `opx-agents-1` of `hc` in a webview and relays between them. The terminal is started
+	 * when it does not exist; it keeps running when the view closes.
+	 * @returns A disposable that ends the relay.
+	 */
+	const showTerminal = (webview: vscode.Webview): vscode.Disposable => {
+		const viewRoot = vscode.Uri.joinPath(context.extensionUri, 'dist', 'view');
+		webview.options = { enableScripts: true, localResourceRoots: [viewRoot] };
+		webview.html = terminalHtml(webview, viewRoot);
+		const post = (message: ExtensionMessage) => { void webview.postMessage(message); };
+		let connection: HcConnection | undefined;
+		let bridge: Bridge | undefined;
+		let generation = 0;
+		const stopRelay = () => {
+			bridge?.dispose();
+			connection?.close();
+			bridge = undefined;
+			connection = undefined;
+		};
+		const start = async (): Promise<void> => {
+			const mine = ++generation;
+			stopRelay();
+			try {
+				const setting = vscode.workspace.getConfiguration('opaqueAgents').get<string>('hcPath');
+				const hcPath = findHc(process.env, existsSync, setting);
+				if (hcPath === undefined) {
+					post({ type: 'failed', text: vscode.l10n.t('The hc program was not found. Install herdr-core, or set "opaqueAgents.hcPath".') });
+					return;
+				}
+				await ensureHcRunning(hcPath);
+				const opened = await HcConnection.open(hcPath);
+				if (mine !== generation) {
+					opened.close();
+					return;
+				}
+				connection = opened;
+				const folder = tileFolder();
+				const address = await ensureTerminal(opened, agentsTerminalName, folder?.scheme === 'file' ? folder.fsPath : undefined);
+				if (mine !== generation) {
+					return;
+				}
+				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]));
+				opened.onClose(() => {
+					if (mine === generation) {
+						post({ type: 'failed', text: vscode.l10n.t('The connection to the agents server closed.') });
+					}
+				});
+				post({ type: 'start', address, paneId: agentsTerminalName });
+			} catch (error) {
+				if (mine === generation) {
+					post({ type: 'failed', text: error instanceof Error ? error.message : String(error) });
+				}
+			}
+		};
+		const messages = webview.onDidReceiveMessage((message: WebviewMessage) => {
+			if (message?.type === 'retry') {
+				void start();
+			} else {
+				bridge?.handle(message);
+			}
+		});
+		return { dispose: () => { generation++; messages.dispose(); stopRelay(); } };
+	};
+
 	let hasPage = false;
 
-	/** Fills the Agents window with the page. The window stays while it has another tile. */
+	/** Fills the Agents window with the `hc` terminal. The window stays while it has another tile. */
 	const fillAgentsWindow = async (restored?: vscode.WebviewPanel): Promise<void> => {
 		const panel = restored ?? vscode.window.createWebviewPanel(windowViewType, vscode.l10n.t('Agents'), vscode.ViewColumn.One, { enableScripts: true, retainContextWhenHidden: true });
 		hasPage = true;
+		const terminal = showTerminal(panel.webview);
 		panel.onDidDispose(() => {
+			terminal.dispose();
 			hasPage = false;
 			if (vscode.window.tabGroups.all.every(group => group.tabs.length === 0)) {
 				void vscode.commands.executeCommand('workbench.action.closeWindow');
@@ -272,12 +358,6 @@ export function activate(context: vscode.ExtensionContext): void {
 			// Terminals and files open beside the page, never over it.
 			await vscode.commands.executeCommand('workbench.action.lockEditorGroup');
 		}
-		const shown = show(panel.webview, { opx: 'window' });
-		if (!context.workspaceState.get<boolean>(hasTerminalKey, false)) {
-			await context.workspaceState.update(hasTerminalKey, true);
-			await openTile('right');
-		}
-		await shown;
 	};
 
 	context.subscriptions.push(

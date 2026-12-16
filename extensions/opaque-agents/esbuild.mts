@@ -1,13 +1,16 @@
 /*---------------------------------------------------------------------------------------------
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
+import { cp, mkdir } from 'node:fs/promises';
 import * as path from 'node:path';
 import { run } from '../esbuild-extension-common.mts';
+import { run as runWebview } from '../esbuild-webview-common.mts';
 
 const srcDir = path.join(import.meta.dirname, 'src');
 const outDir = path.join(import.meta.dirname, 'dist');
+const viewDir = path.join(import.meta.dirname, 'view');
 
-run({
+await run({
 	platform: 'node',
 	entryPoints: {
 		'extension': path.join(srcDir, 'extension.ts'),
@@ -16,3 +19,17 @@ run({
 	srcDir,
 	outdir: outDir,
 }, process.argv);
+
+// The Agents webview: one script, and beside it the files it loads: Ghostty's WASM, the symbols font, the styles.
+await runWebview({
+	entryPoints: { 'main': path.join(viewDir, 'main.ts') },
+	srcDir: viewDir,
+	outdir: path.join(outDir, 'view'),
+	additionalOptions: { format: 'iife' },
+}, process.argv, async viewOut => {
+	await mkdir(viewOut, { recursive: true });
+	await cp(path.join(viewDir, 'ghostty', 'vendor', 'ghostty-vt.wasm'), path.join(viewOut, 'ghostty-vt.wasm'));
+	await cp(path.join(viewDir, 'ghostty', 'vendor', 'ghostty-write-pty.wasm'), path.join(viewOut, 'ghostty-write-pty.wasm'));
+	await cp(path.join(viewDir, 'ghostty', 'fonts', 'SymbolsNerdFontMono-Regular.woff2'), path.join(viewOut, 'SymbolsNerdFontMono-Regular.woff2'));
+	await cp(path.join(viewDir, 'main.css'), path.join(viewOut, 'main.css'));
+});
