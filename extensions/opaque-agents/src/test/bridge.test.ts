@@ -254,3 +254,18 @@ describe('Bridge detach', () => {
 		assert.deepEqual(late.log, ['detach']);
 	});
 });
+
+test('a new terminal without a folder starts in the default folder of the extension', async () => {
+	const calls: Array<[string, object | undefined]> = [];
+	const connection: BridgeConnection = {
+		call: async <T>(method: string, params?: object) => { calls.push([method, params]); return { address: 't42' } as T; },
+		onEvent: () => ({ dispose() { } }),
+		attach: async () => { throw new Error('unused'); },
+	};
+	const bridge = new Bridge(connection, () => { }, new Map(), 'C:/project');
+	bridge.handle({ type: 'newTerminal', id: 1, paneId: 'p1' });
+	bridge.handle({ type: 'newTerminal', id: 2, paneId: 'p2', cwd: '' });
+	bridge.handle({ type: 'newTerminal', id: 3, paneId: 'p3', cwd: 'C:/work' });
+	await new Promise(resolve => setTimeout(resolve, 20));
+	assert.deepEqual(calls.map(([, params]) => (params as { cwd?: string }).cwd), ['C:/project', 'C:/project', 'C:/work']);
+});

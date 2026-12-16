@@ -7,25 +7,25 @@
 // surface only stops drawing. A pane that is released (closed, waiting for undo) lets go of its surface and stream.
 
 import type { WebviewMessage } from '../src/bridge.ts';
-import type { GhosttyTheme } from './ghostty/core.ts';
+import { element, icon, icons, type IconShape } from './dom.ts';
 import { GhosttyTerminalSurface } from './ghostty/surface.ts';
 import { encodeWin32Input, Win32ModeTracker } from './ghostty/win32Input.ts';
-import { folderName, paneName } from './names.ts';
+import { folderName, paneName, withoutNumber } from './names.ts';
 import type { Pane } from './pane.ts';
 import type { Rect } from './splitTree.ts';
+import { effectiveState, markClass, parseStatus, programName, statusWords, type PaneStatus, type PaneSummary, type StatusState } from './status.ts';
+import { buildTheme } from './theme.ts';
 
 /** The height of a pane's header. */
-export const headerHeight = 24;
+export const headerHeight = 32;
+/** The space between panes and around the stage: each pane gives up half of it on every side. */
+export const paneGap = 6;
+/** The font of the terminals. */
+const terminalFont = { family: 'Cascadia Mono, Cascadia Code, Consolas, monospace', size: 13 };
 const minCols = 2;
 const minRows = 1;
 /** The label of a terminal that holds the name the user typed. */
 export const nameLabel = 'opx.name';
-
-const theme: GhosttyTheme = {
-	foreground: { r: 204, g: 204, b: 204 },
-	background: { r: 20, g: 20, b: 20 },
-	cursor: { r: 204, g: 204, b: 204 },
-};
 
 const encoder = new TextEncoder();
 
@@ -39,15 +39,6 @@ function binaryBytes(data: string): ArrayBuffer {
 		bytes[index] = data.charCodeAt(index) & 0xff;
 	}
 	return bytes.buffer;
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
-	const created = document.createElement(tag);
-	created.className = className;
-	if (text !== undefined) {
-		created.textContent = text;
-	}
-	return created;
 }
 
 /** What a terminal pane needs of the workspace around it. */
@@ -64,6 +55,9 @@ export interface TerminalPaneEvents {
 	activate(paneId: string): void;
 	close(paneId: string): void;
 	rename(pane: TerminalPane): void;
+	/** A header button: split this pane, on its right or below it. */
+	split(paneId: string, direction: 'right' | 'below'): void;
+	zoom(paneId: string): void;
 	headerPointerDown(pane: TerminalPane, event: PointerEvent): void;
 }
 
@@ -75,12 +69,25 @@ export class TerminalPane implements Pane {
 	userName?: string;
 	title?: string;
 	cwd?: string;
+	/** The foreground program's name, as `hc` reports it. */
+	program?: string;
+	/** What the program reports about itself. */
+	status?: PaneStatus;
+	/** The `status_ms` of the done status the user has seen. */
+	seenMs?: number;
 	ended = false;
 	readonly element: HTMLElement;
 	/** The name in the header: the target of the rename box. */
 	readonly nameElement: HTMLElement;
-	private readonly folderElement: HTMLElement;
+	private shownName = '';
+	/** The fields an event set since the last `beginInfo`. */
+	private readonly touched = new Set<'status' | 'foreground' | 'title' | 'labels'>();
+	private readonly subElement: HTMLElement;
+	private readonly markElement: HTMLElement;
+	private readonly capsule: HTMLElement;
 	private readonly body: HTMLElement;
+	/** The surface's mount: the body, less the space between the text and the pane's edge. */
+	private readonly mount: HTMLElement;
 	private readonly events: TerminalPaneEvents;
 	private surface?: GhosttyTerminalSurface;
 	/** A surface is being made. */
@@ -102,17 +109,34 @@ export class TerminalPane implements Pane {
 		this.events = events;
 		this.element = element('div', 'pane');
 		const header = element('div', 'header');
+		this.markElement = element('span', 'mark idle');
 		this.nameElement = element('span', 'name');
-		this.folderElement = element('span', 'folder');
-		const close = element('button', 'close', '×');
-		close.title = 'Close';
-		header.append(this.nameElement, this.folderElement, close);
+		this.subElement = element('span', 'sub');
+		const actions = element('span', 'acts');
+		const buttons: Array<[string, readonly IconShape[], () => void]> = [
+			['Split Right', icons.splitRight, () => events.split(id, 'right')],
+			['Split Below', icons.splitBelow, () => events.split(id, 'below')],
+			['Zoom', icons.zoom, () => events.zoom(id)],
+			['Close', icons.close, () => events.close(id)],
+		];
+		for (const [label, shapes, run] of buttons) {
+			const button = element('button', 'b');
+			button.title = label;
+			button.setAttribute('aria-label', label);
+			button.append(icon(shapes));
+			button.addEventListener('click', event => { event.stopPropagation(); run(); });
+			button.addEventListener('pointerdown', event => event.stopPropagation());
+			actions.append(button);
+		}
+		header.append(this.markElement, this.nameElement, this.subElement, actions);
 		this.body = element('div', 'body');
+		this.mount = element('div', 'term');
+		this.body.append(this.mount);
 		const edge = element('div', 'edge');
-		this.element.append(header, this.body, edge);
-		close.addEventListener('click', event => { event.stopPropagation(); events.close(id); });
-		close.addEventListener('pointerdown', event => event.stopPropagation());
-		header.addEventListener('dblclick', event => { if (event.target !== close) { events.rename(this); } });
+		this.capsule = element('div', 'cap');
+		this.capsule.hidden = true;
+		this.element.append(header, this.body, edge, this.capsule);
+		header.addEventListener('dblclick', event => { if ((event.target as HTMLElement).closest('button') === null) { events.rename(this); } });
 		header.addEventListener('pointerdown', event => events.headerPointerDown(this, event));
 		this.element.addEventListener('pointerdown', () => events.activate(id), true);
 	}
@@ -127,37 +151,99 @@ export class TerminalPane implements Pane {
 		return paneName({ userName: this.userName, title: this.title, folder: folderName(this.cwd), number: this.number });
 	}
 
-	/** Writes the header: the name (numbered by the workspace when automatic names repeat) and the folder. */
+	/** Writes the header: the name (numbered by the workspace when automatic names repeat), the program and folder, and the status. */
 	setNames(name: string): void {
+		this.shownName = name;
 		this.nameElement.textContent = this.ended ? `${name} (ended)` : name;
+		this.subElement.textContent = this.subtitle(name);
+		this.paintStatus();
+	}
+
+	/** The program and the folder, as "program  folder"; the folder is left out when it is the name. */
+	subtitle(name: string): string {
 		const folder = folderName(this.cwd);
-		this.folderElement.textContent = folder !== undefined && folder !== this.displayName() ? folder : '';
+		return [programName(this.program), folder !== undefined && folder !== name && folder !== withoutNumber(name) ? folder : ''].filter(part => part !== '').join('  ');
 	}
 
-	setFocused(focused: boolean, alone: boolean): void {
+	/** The state to show: a done status the user has seen counts as idle. */
+	get state(): StatusState {
+		return effectiveState(this.status, this.seenMs);
+	}
+
+	/** What the lists show of this pane. */
+	summary(): PaneSummary {
+		return { id: this.id, name: this.shownName, subtitle: this.subtitle(this.shownName), state: this.state, status: this.status };
+	}
+
+	/** The mark and the capsule: the capsule only for a program that needs the user, and for a done status not seen yet. */
+	private paintStatus(): void {
+		const state = this.state;
+		this.markElement.className = `mark ${markClass(state)}`;
+		const loud = state === 'blocked' || state === 'error' || state === 'done';
+		this.capsule.hidden = !loud || this.status === undefined;
+		this.capsule.classList.toggle('need', state === 'blocked' || state === 'error');
+		this.capsule.textContent = this.status === undefined ? '' : statusWords(this.status);
+	}
+
+	setFocused(focused: boolean): void {
 		this.element.classList.toggle('focused', focused);
-		this.element.classList.toggle('alone', alone);
 	}
 
-	/** Takes what `terminal.get` knows. */
-	applyInfo(info: { cwd?: string; title?: string; labels?: Record<string, string> }): void {
-		this.cwd = info.cwd ?? this.cwd;
-		this.title = info.title || this.title;
-		const name = info.labels?.[nameLabel];
-		this.userName = name !== undefined && name !== '' ? name : this.userName;
+	/**
+	 * Starts a `terminal.get` request. A field that an event sets after this call keeps the event's value: the reply was
+	 * asked for before the event and would bring back the older one.
+	 */
+	beginInfo(): void {
+		this.touched.clear();
+	}
+
+	/** Takes what `terminal.get` knows, except the fields an event set since `beginInfo`. */
+	applyInfo(info: { cwd?: string; title?: string; labels?: Record<string, string>; status?: unknown; status_ms?: unknown; foreground?: { name?: unknown; cwd?: unknown } | null }): void {
+		if (!this.touched.has('foreground')) {
+			this.cwd = info.cwd ?? this.cwd;
+			this.program = typeof info.foreground?.name === 'string' ? info.foreground.name : this.program;
+		}
+		if (!this.touched.has('status')) {
+			this.setStatus(parseStatus(info.status, info.status_ms));
+		}
+		if (!this.touched.has('title')) {
+			this.title = info.title || this.title;
+		}
+		if (!this.touched.has('labels')) {
+			const name = info.labels?.[nameLabel];
+			this.userName = name !== undefined && name !== '' ? name : this.userName;
+		}
+	}
+
+	/** Sets the status; a status that is not done forgets that the user saw a done one. */
+	private setStatus(status: PaneStatus | undefined): void {
+		this.status = status;
+		if (status?.state !== 'done') {
+			this.seenMs = undefined;
+		}
 	}
 
 	/** Takes a notification of `hc`. Returns whether the header may have changed. */
 	applyEvent(type: string | undefined, data: Record<string, unknown>): boolean {
 		if (type === 'title' && typeof data.title === 'string') {
 			this.title = data.title;
+			this.touched.add('title');
 		} else if (type === 'labels' && typeof data.labels === 'object' && data.labels !== null) {
 			const name = (data.labels as Record<string, unknown>)[nameLabel];
 			this.userName = typeof name === 'string' && name !== '' ? name : undefined;
-		} else if (type === 'foreground' && typeof data.cwd === 'string') {
-			this.cwd = data.cwd;
+			this.touched.add('labels');
+		} else if (type === 'status') {
+			this.setStatus(parseStatus(data.status, data.status_ms));
+			this.touched.add('status');
+		} else if (type === 'foreground') {
+			this.cwd = typeof data.cwd === 'string' ? data.cwd : this.cwd;
+			this.program = typeof data.name === 'string' ? data.name : undefined;
+			this.touched.add('foreground');
 		} else if (type === 'finished') {
+			// An ended program is neither working nor waiting.
 			this.ended = true;
+			this.setStatus(undefined);
+			this.touched.add('status');
 		} else {
 			return false;
 		}
@@ -187,12 +273,16 @@ export class TerminalPane implements Pane {
 	}
 
 	resize(rect: Rect): void {
+		// The split tree tiles the stage exactly: the gap between panes comes from giving up half of it on every side.
+		const inset = paneGap / 2;
+		const width = Math.max(rect.width - paneGap, 0);
+		const height = Math.max(rect.height - paneGap, 0);
 		const style = this.element.style;
-		style.left = `${rect.x}px`;
-		style.top = `${rect.y}px`;
-		style.width = `${rect.width}px`;
-		style.height = `${rect.height}px`;
-		this.body.style.height = `${Math.max(rect.height - headerHeight, 0)}px`;
+		style.left = `${rect.x + inset}px`;
+		style.top = `${rect.y + inset}px`;
+		style.width = `${width}px`;
+		style.height = `${height}px`;
+		this.body.style.height = `${Math.max(height - headerHeight, 0)}px`;
 	}
 
 	focus(): void {
@@ -247,8 +337,9 @@ export class TerminalPane implements Pane {
 		this.decoder = new TextDecoder('utf-8');
 		this.win32 = new Win32ModeTracker();
 		try {
-			const surface = await GhosttyTerminalSurface.create(this.body, {
-				theme,
+			const surface = await GhosttyTerminalSurface.create(this.mount, {
+				theme: buildTheme(variable => getComputedStyle(document.documentElement).getPropertyValue(variable)),
+				font: terminalFont,
 				onData: data => this.sendInput(textBytes(data)),
 				onBinary: data => this.sendInput(binaryBytes(data)),
 				onReply: data => { if (this.live) { this.events.send({ type: 'reply', paneId: this.id, bytes: textBytes(data) }); } },

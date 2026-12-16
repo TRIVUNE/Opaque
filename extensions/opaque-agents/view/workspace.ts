@@ -2,15 +2,17 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-// The Agents window's workspace: tabs on top, and below them the active tab's panes. Each pane is a terminal pane
+// The Agents window's workspace: the tabs (in a sidebar or in a strip on top, drawn by `navigation.ts`) and the active tab's panes. Each pane is a terminal pane
 // (`terminalPane.ts`) attached to its own `hc` terminal. A pane of another tab stays attached and keeps writing, but
 // does not draw; a closed pane waits 60 s for undo, with the label `opx.closed` on its terminal. The layout is the
 // pure split tree of `splitTree.ts`.
 
 import type { WebviewMessage } from '../src/bridge.ts';
+import { element } from './dom.ts';
 import { Dragger, type DragHost } from './drag.ts';
-import { defaultBindings, PrefixKeys, type ActionName } from './keys.ts';
+import { defaultBindings, isModifierKey, PrefixKeys, type ActionName } from './keys.ts';
 import { numberDuplicates } from './names.ts';
+import { Navigation, type NavigationHost, type Place } from './navigation.ts';
 import { showRenameBox } from './rename.ts';
 import { equalize, focusDirection, focusPane, holds, insert, layoutDividers, layoutRects, neighbour, remove, toggleZoom, split, type Divider, type TerminalTab } from './splitTree.ts';
 import { nameLabel, TerminalPane, type TerminalPaneEvents } from './terminalPane.ts';
@@ -22,24 +24,20 @@ export interface WorkspaceHost {
 	/** Runs a shell in a new `hc` terminal for the pane, and returns its address. The extension allows the pane to attach it. */
 	newTerminal(paneId: string, cwd?: string): Promise<string>;
 	call<T>(method: string, params: object): Promise<T>;
+	/** The place of the tabs the user chose last time. */
+	loadPlace(): Place | undefined;
+	savePlace(place: Place): void;
 }
 
 /** Most terminals the start-up sweep reads. */
 const maxSweep = 200;
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
-	const created = document.createElement(tag);
-	created.className = className;
-	if (text !== undefined) {
-		created.textContent = text;
-	}
-	return created;
-}
+/** How often the ages in the lists are redrawn. */
+const ageRefreshMs = 30_000;
 
 /** The workspace: the tabs and their panes in one element. */
 export class Workspace {
 	private readonly root: HTMLElement;
-	private readonly tabBar: HTMLElement;
+	private readonly nav: Navigation;
 	private readonly stage: HTMLElement;
 	private readonly dropIndicator: HTMLElement;
 	private readonly dividerLayer: HTMLElement;
@@ -53,6 +51,8 @@ export class Workspace {
 	private activeTabId = '';
 	private paneIdCounter = 1;
 	private paneNumber = 1;
+	/** The folder of the pane that was focused last: a new shell starts there when no pane is left. */
+	private lastCwd: string | undefined;
 	private tabCounter = 1;
 	private dragging = false;
 	private renaming = false;
@@ -68,8 +68,10 @@ export class Workspace {
 	private readonly dragger: Dragger;
 	private readonly resizeObserver: ResizeObserver;
 	private readonly expireTimer: number;
+	private readonly ageTimer: number;
 	private readonly onWindowKey = (event: KeyboardEvent) => { this.handleKey(event); };
 	private readonly onWindowBlur = () => { this.keys.disarm(); };
+	private readonly onWindowFocus = () => { this.updateNames(); };
 
 	/**
 	 * @param parent The element to fill.
@@ -79,8 +81,12 @@ export class Workspace {
 	constructor(parent: HTMLElement, host: WorkspaceHost, first: { readonly paneId: string; readonly address: string }) {
 		this.host = host;
 		this.root = element('div', 'workspace');
-		this.tabBar = element('div', 'tabbar');
+		this.nav = new Navigation(this.navHost(), host.loadPlace() ?? 'sidebar');
+		const main = element('div', 'main');
+		const frame = element('div', 'frame');
 		this.stage = element('div', 'stage');
+		frame.append(this.stage);
+		main.append(this.nav.strip, frame);
 		this.dropIndicator = element('div', 'drop');
 		this.dropIndicator.hidden = true;
 		this.dividerLayer = element('div', 'dividers');
@@ -88,7 +94,7 @@ export class Workspace {
 		this.stage.append(this.dividerLayer, this.dropIndicator, this.emptyElement);
 		this.noticeElement = element('div', 'notice');
 		this.noticeElement.hidden = true;
-		this.root.append(this.tabBar, this.stage, this.noticeElement);
+		this.root.append(this.nav.sidebar, main, this.noticeElement);
 		parent.replaceChildren(this.root);
 		this.dragger = new Dragger(this.dragHost());
 		const pane = this.makePane(first.paneId, first.address);
@@ -99,6 +105,8 @@ export class Workspace {
 		this.resizeObserver.observe(this.stage);
 		window.addEventListener('keydown', this.onWindowKey);
 		window.addEventListener('blur', this.onWindowBlur);
+		window.addEventListener('focus', this.onWindowFocus);
+		this.ageTimer = window.setInterval(() => this.nav.render(), ageRefreshMs);
 		this.expireTimer = window.setInterval(() => this.undo.expire(Date.now()), 5000);
 		void this.refreshInfo(pane);
 		void this.sweepClosed();
@@ -111,7 +119,10 @@ export class Workspace {
 		this.dragger.cancel();
 		window.removeEventListener('keydown', this.onWindowKey);
 		window.removeEventListener('blur', this.onWindowBlur);
+		window.removeEventListener('focus', this.onWindowFocus);
+		window.clearInterval(this.ageTimer);
 		window.clearInterval(this.expireTimer);
+		this.nav.dispose();
 		window.clearTimeout(this.settleTimer);
 		window.clearTimeout(this.noticeTimer);
 		this.resizeObserver.disconnect();
@@ -139,7 +150,7 @@ export class Workspace {
 	event(params: unknown): void {
 		const { terminal, type, data } = (params ?? {}) as { terminal?: string; type?: string; data?: Record<string, unknown> };
 		const pane = [...this.panes.values()].find(candidate => candidate.address === terminal);
-		if (pane !== undefined && data !== undefined && data !== null && pane.applyEvent(type, data)) {
+		if (pane !== undefined && pane.applyEvent(type, data ?? {})) {
 			this.updateNames();
 		}
 	}
@@ -177,8 +188,15 @@ export class Workspace {
 			activate: paneId => this.focusById(paneId),
 			close: paneId => this.closePane(paneId),
 			rename: pane => this.startRename(pane),
+			split: (paneId, direction) => { void this.splitFocused(direction, paneId); },
+			zoom: paneId => {
+				const tab = this.tabs.find(candidate => holds(candidate, paneId));
+				if (tab !== undefined) {
+					this.replaceTab(toggleZoom(tab, paneId));
+				}
+			},
 			headerPointerDown: (pane, event) => {
-				if (event.button === 0 && !this.renaming && (event.target as HTMLElement).closest('.close, .rename') === null) {
+				if (event.button === 0 && !this.renaming && (event.target as HTMLElement).closest('button, .rename') === null) {
 					this.dragger.startHeader(pane.id, event);
 				}
 			},
@@ -189,8 +207,20 @@ export class Workspace {
 		return pane;
 	}
 
-	/** Redraws the names of all panes: automatic names that repeat are numbered, in the order of the tabs and panes. */
+	/** The focused pane shows a done status and the user is looking at it: the status counts as seen. Returns whether that changed. */
+	private markSeen(): boolean {
+		const focused = this.activeTab === undefined ? undefined : this.panes.get(this.activeTab.focused);
+		if (focused?.status?.state !== 'done' || !focused.isVisible || !document.hasFocus() || focused.seenMs === (focused.status.statusMs ?? 0)) {
+			return false;
+		}
+		focused.seenMs = focused.status.statusMs ?? 0;
+		return true;
+	}
+
+	/** Redraws the names and statuses of all panes and the lists: automatic names that repeat are numbered, in the order of the tabs and panes. */
 	private updateNames(): void {
+		this.markSeen();
+		this.lastCwd = (this.activeTab === undefined ? undefined : this.panes.get(this.activeTab.focused)?.cwd) ?? this.lastCwd;
 		const ordered: TerminalPane[] = [];
 		for (const tab of this.tabs) {
 			for (const id of layoutRects({ ...tab, zoomed: undefined }, 1, 1).keys()) {
@@ -207,12 +237,14 @@ export class Workspace {
 		}
 		const names = numberDuplicates(ordered.map(pane => ({ name: pane.displayName(), automatic: (pane.userName ?? '').trim() === '' })));
 		ordered.forEach((pane, index) => pane.setNames(names[index]));
+		this.nav.render();
 	}
 
 	/** Reads the folder, title and user name of a terminal that already exists. */
 	private async refreshInfo(pane: TerminalPane): Promise<void> {
+		pane.beginInfo();
 		try {
-			pane.applyInfo(await this.host.call<{ cwd?: string; title?: string; labels?: Record<string, string> }>('terminal.get', { terminal: pane.address }));
+			pane.applyInfo(await this.host.call<Parameters<TerminalPane['applyInfo']>[0]>('terminal.get', { terminal: pane.address }));
 			this.updateNames();
 		} catch {
 			// The terminal is gone or hc is unreachable: the header keeps what it has.
@@ -225,7 +257,6 @@ export class Workspace {
 		if (this.disposed) {
 			return;
 		}
-		this.renderTabs();
 		this.updateNames();
 		const tab = this.activeTab;
 		if (tab === undefined) {
@@ -246,7 +277,7 @@ export class Workspace {
 			const rect = rects.get(pane.id);
 			if (rect !== undefined && width > 0 && height > 0) {
 				pane.resize(rect);
-				pane.setFocused(pane.id === tab.focused, rects.size <= 1);
+				pane.setFocused(pane.id === tab.focused);
 				if (pane.element.parentElement !== this.stage) {
 					this.stage.insertBefore(pane.element, this.dividerLayer);
 				}
@@ -262,6 +293,9 @@ export class Workspace {
 			}
 		}
 		this.dividerLayer.replaceChildren(...dividers.map(divider => this.dividerElement(divider)));
+		if (this.markSeen()) {
+			this.updateNames();
+		}
 		this.focusSurface(tab);
 		this.scheduleSettle();
 	}
@@ -292,24 +326,6 @@ export class Workspace {
 		button.addEventListener('click', () => void this.startFirstTab());
 		empty.append(line, button);
 		return empty;
-	}
-
-	private renderTabs(): void {
-		if (this.renaming) {
-			return;
-		}
-		const items = this.tabs.map((tab, index) => {
-			const item = element('div', tab.id === this.activeTabId ? 'tab active' : 'tab');
-			const label = element('span', 'label', tab.name ?? String(index + 1));
-			item.append(label);
-			item.addEventListener('click', () => this.activateTab(tab.id));
-			item.addEventListener('dblclick', () => this.startTabRename(tab, label));
-			return item;
-		});
-		const add = element('button', 'add', '+');
-		add.title = 'New tab';
-		add.addEventListener('click', () => void this.newTab());
-		this.tabBar.replaceChildren(...items, add);
 	}
 
 	private dividerElement(divider: Divider): HTMLElement {
@@ -360,6 +376,10 @@ export class Workspace {
 		}
 		const result = this.keys.handle(event, Date.now());
 		const took = result !== 'pass';
+		if (!took && !isModifierKey(event.key)) {
+			// A key for a program: the activity list gets out of the way, and the key still goes on.
+			this.nav.closeActivity();
+		}
 		this.lastKeyEvent = event;
 		this.lastKeyTook = took;
 		if (took) {
@@ -386,6 +406,9 @@ export class Workspace {
 		switch (action) {
 			case 'splitRight': void this.splitFocused('right'); break;
 			case 'splitBelow': void this.splitFocused('below'); break;
+			case 'splitBest': void this.splitFocused('best'); break;
+			case 'toggleSidebar': this.nav.togglePlace(); break;
+			case 'activity': this.nav.activity(); break;
 			case 'focusLeft': this.moveFocus('left'); break;
 			case 'focusRight': this.moveFocus('right'); break;
 			case 'focusUp': this.moveFocus('up'); break;
@@ -416,6 +439,47 @@ export class Workspace {
 		}
 	}
 
+	/** Goes to a pane of a tab, from the lists: another pane's zoom ends. */
+	private gotoPane(tabId: string, paneId: string): void {
+		const tab = this.tabs.find(candidate => candidate.id === tabId);
+		if (tab !== undefined && holds(tab, paneId)) {
+			this.activeTabId = tabId;
+			this.replaceTab(tab.zoomed === paneId ? tab : focusPane(tab, paneId));
+		}
+	}
+
+	private navHost(): NavigationHost {
+		return {
+			tabs: () => this.tabs,
+			activeTabId: () => this.activeTabId,
+			summary: paneId => this.panes.get(paneId)?.summary(),
+			isRenaming: () => this.renaming,
+			goto: (tabId, paneId) => this.gotoPane(tabId, paneId),
+			newTab: () => { void this.newTab(); },
+			closePane: paneId => this.closePane(paneId),
+			renamePane: (paneId, target) => {
+				const pane = this.panes.get(paneId);
+				if (pane !== undefined) {
+					this.startRename(pane, target);
+				}
+			},
+			renameTab: (tabId, target) => {
+				const tab = this.tabs.find(candidate => candidate.id === tabId);
+				if (tab !== undefined) {
+					this.startTabRename(tab, target);
+				}
+			},
+			placeChanged: place => this.host.savePlace(place),
+			returnFocus: () => {
+				this.lastFocusKey = '';
+				const tab = this.activeTab;
+				if (tab !== undefined) {
+					this.focusSurface(tab);
+				}
+			},
+		};
+	}
+
 	private focusById(paneId: string): void {
 		const tab = this.activeTab;
 		if (tab !== undefined && tab.focused !== paneId && tab.zoomed === undefined && holds(tab, paneId)) {
@@ -428,7 +492,7 @@ export class Workspace {
 	/** Starts a shell in the folder of the focused pane and makes its pane. */
 	private async createPane(): Promise<TerminalPane | undefined> {
 		const focused = this.activeTab?.focused;
-		const cwd = focused === undefined ? undefined : this.panes.get(focused)?.cwd;
+		const cwd = (focused === undefined ? undefined : this.panes.get(focused)?.cwd) ?? this.lastCwd;
 		const id = `p${++this.paneIdCounter}`;
 		try {
 			const address = await this.host.newTerminal(id, cwd);
@@ -446,12 +510,15 @@ export class Workspace {
 		}
 	}
 
-	private async splitFocused(direction: 'right' | 'below'): Promise<void> {
-		const target = this.activeTab?.focused;
+	/** Splits a pane (the focused one by default); 'best' splits along its longer side. */
+	private async splitFocused(wanted: 'right' | 'below' | 'best', targetId?: string): Promise<void> {
+		const target = targetId ?? this.activeTab?.focused;
 		const tabId = this.activeTabId;
 		if (target === undefined) {
 			return;
 		}
+		const rect = wanted === 'best' && this.activeTab !== undefined ? layoutRects(this.activeTab, this.stageSize.width, this.stageSize.height).get(target) : undefined;
+		const direction = wanted !== 'best' ? wanted : rect !== undefined && rect.height > rect.width ? 'below' : 'right';
 		const pane = await this.createPane();
 		if (pane === undefined) {
 			return;
@@ -616,12 +683,12 @@ export class Workspace {
 
 	// ----- names ---------------------------------------------------------------------------------------------
 
-	private startRename(pane: TerminalPane): void {
-		if (this.renaming || !pane.element.isConnected) {
+	private startRename(pane: TerminalPane, target: HTMLElement = pane.nameElement): void {
+		if (this.renaming || (target === pane.nameElement && !pane.element.isConnected)) {
 			return;
 		}
 		this.renaming = true;
-		showRenameBox(pane.nameElement, pane.userName ?? pane.displayName(), name => {
+		showRenameBox(target, pane.userName ?? pane.displayName(), name => {
 			this.renaming = false;
 			if (name !== undefined) {
 				pane.userName = name === '' ? undefined : name;

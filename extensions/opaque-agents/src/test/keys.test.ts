@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaultBindings, PrefixKeys, type KeyLike } from '../../view/keys.ts';
+import { defaultBindings, isModifierKey, PrefixKeys, type KeyLike } from '../../view/keys.ts';
 
 function press(key: string, modifiers: { altKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; code?: string } = {}): KeyLike {
 	return { key, code: modifiers.code ?? '', altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, isComposing: false, ...modifiers } as KeyLike;
@@ -83,4 +83,16 @@ test('Alt+W twice sends Alt+W to the program and drops the prefix', () => {
 	assert.equal(keys.handle(altW(), 0), 'swallow');
 	assert.equal(keys.handle(altW(), 1), 'pass');
 	assert.equal(keys.handle(press('v'), 2), 'pass');
+});
+
+test('Alt+W then Enter splits best, b switches the places, a opens the activity list', () => {
+	const keys = new PrefixKeys(defaultBindings);
+	const after = (event: KeyLike) => { keys.handle(altW()); return keys.handle(event); };
+	assert.equal(after(press('Enter')), 'splitBest');
+	assert.equal(after(press('b')), 'toggleSidebar');
+	assert.equal(after(press('a')), 'activity');
+});
+
+test('keys that are only modifiers are told apart from keys that reach a program', () => {
+	assert.deepEqual(['Shift', 'Control', 'Alt', 'Meta', 'a', 'Enter'].map(isModifierKey), [true, true, true, true, false, false]);
 });

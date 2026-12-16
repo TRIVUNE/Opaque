@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { numberDuplicates, paneName, renamedTo } from '../../view/names.ts';
+import { numberDuplicates, paneName, renamedTo, withoutNumber } from '../../view/names.ts';
 
 test('user name wins', () => {
 	assert.equal(paneName({ userName: 'build', title: 'vim', folder: 'app', number: 1 }), 'build');
@@ -45,4 +45,11 @@ test('rename: Enter without a change saves nothing, a change or a clear does', (
 	assert.equal(renamedTo('Opaque', 'Build'), 'Build');
 	assert.equal(renamedTo('Opaque', '   '), '');
 	assert.equal(renamedTo('', ''), undefined);
+});
+
+test('withoutNumber takes the number off a numbered name', () => {
+	assert.equal(withoutNumber('b2-harness 2'), 'b2-harness');
+	assert.equal(withoutNumber('Terminal 3'), 'Terminal');
+	assert.equal(withoutNumber('opaque'), 'opaque');
+	assert.equal(withoutNumber('7'), '7');
 });

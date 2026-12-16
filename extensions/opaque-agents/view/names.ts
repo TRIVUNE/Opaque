@@ -37,6 +37,11 @@ export function folderName(cwd: string | undefined): string | undefined {
 	return parts.length === 0 ? undefined : parts[parts.length - 1];
 }
 
+/** A name without the number that `numberDuplicates` adds: "opaque 2" gives "opaque". */
+export function withoutNumber(name: string): string {
+	return name.replace(/(?<=.) \d+$/u, '');
+}
+
 /**
  * Numbers the automatic names that repeat: "Opaque", "Opaque 2", "Opaque 3", in the order given. Names the user typed
  * are never changed and do not count.

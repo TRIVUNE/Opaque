@@ -317,7 +317,7 @@ export function activate(context: vscode.ExtensionContext): void {
 				if (mine !== generation) {
 					return;
 				}
-				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]));
+				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]), folder?.scheme === 'file' ? folder.fsPath : undefined);
 				opened.onClose(() => {
 					if (mine === generation) {
 						post({ type: 'failed', text: vscode.l10n.t('The connection to the agents server closed.') });

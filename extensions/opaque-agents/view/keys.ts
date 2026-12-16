@@ -3,7 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 /** What a key after the prefix can do. */
-export type ActionName = 'splitRight' | 'splitBelow' | 'focusLeft' | 'focusRight' | 'focusUp' | 'focusDown' | 'zoom' | 'close' | 'undo' | 'rename' | 'newTab' | 'equalize'
+export type ActionName = 'splitRight' | 'splitBelow' | 'focusLeft' | 'focusRight' | 'focusUp' | 'focusDown' | 'zoom' | 'close' | 'undo' | 'rename' | 'newTab' | 'equalize' | 'splitBest' | 'toggleSidebar' | 'activity'
 	| 'gotoTab1' | 'gotoTab2' | 'gotoTab3' | 'gotoTab4' | 'gotoTab5' | 'gotoTab6' | 'gotoTab7' | 'gotoTab8' | 'gotoTab9';
 
 /** The keys after `Alt+W`. */
@@ -11,7 +11,7 @@ export const defaultBindings: Readonly<Record<string, ActionName>> = {
 	v: 'splitRight', s: 'splitBelow',
 	h: 'focusLeft', j: 'focusDown', k: 'focusUp', l: 'focusRight',
 	arrowleft: 'focusLeft', arrowdown: 'focusDown', arrowup: 'focusUp', arrowright: 'focusRight',
-	z: 'zoom', q: 'close', u: 'undo', r: 'rename', t: 'newTab', '=': 'equalize',
+	z: 'zoom', q: 'close', u: 'undo', r: 'rename', t: 'newTab', '=': 'equalize', enter: 'splitBest', b: 'toggleSidebar', a: 'activity',
 	1: 'gotoTab1', 2: 'gotoTab2', 3: 'gotoTab3', 4: 'gotoTab4', 5: 'gotoTab5', 6: 'gotoTab6', 7: 'gotoTab7', 8: 'gotoTab8', 9: 'gotoTab9',
 };
 
@@ -26,6 +26,11 @@ export interface KeyLike {
 }
 
 const modifierKeys: ReadonlySet<string> = new Set(['Shift', 'Alt', 'Control', 'Meta', 'AltGraph', 'CapsLock']);
+
+/** Whether a key is only a modifier: it reaches no program by itself. */
+export function isModifierKey(key: string): boolean {
+	return modifierKeys.has(key);
+}
 
 /** The binding name of a key: its own name, or the one its code gives when Alt changed the character. */
 function bindingKey(e: KeyLike): string[] {

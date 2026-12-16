@@ -10,7 +10,7 @@ import type { ExtensionMessage, WebviewMessage } from '../src/bridge.ts';
 import { assetUrls } from './ghostty/compat.ts';
 import { Workspace, type WorkspaceHost } from './workspace.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: WebviewMessage): void };
+declare function acquireVsCodeApi(): { postMessage(message: WebviewMessage): void; getState(): unknown; setState(state: unknown): void };
 
 const vscode = acquireVsCodeApi();
 const app = document.getElementById('app') as HTMLElement;
@@ -40,6 +40,11 @@ const host: WorkspaceHost = {
 		pending.set(id, { resolve: value => resolve((value as { address: string }).address), reject });
 		vscode.postMessage({ type: 'newTerminal', id, paneId, cwd });
 	}),
+	loadPlace: () => {
+		const place = (vscode.getState() as { place?: unknown } | undefined)?.place;
+		return place === 'sidebar' || place === 'top' ? place : undefined;
+	},
+	savePlace: place => vscode.setState({ ...(vscode.getState() as object | undefined), place }),
 	call: <T>(method: string, params: object) => new Promise<T>((resolve, reject) => {
 		const id = nextCall++;
 		pending.set(id, { resolve: value => resolve(value as T), reject });

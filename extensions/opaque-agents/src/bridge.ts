@@ -96,7 +96,11 @@ export class Bridge {
 	/** The newest attach of each pane; an older one that finishes late is dropped. */
 	private readonly generations = new Map<string, number>();
 
-	constructor(connection: BridgeConnection, post: (message: ExtensionMessage) => void, allowed: ReadonlyMap<string, string>) {
+	/** The folder a new terminal starts in when the view names none. */
+	private readonly defaultCwd?: string;
+
+	constructor(connection: BridgeConnection, post: (message: ExtensionMessage) => void, allowed: ReadonlyMap<string, string>, defaultCwd?: string) {
+		this.defaultCwd = defaultCwd;
 		this.allowed = new Map(allowed);
 		this.connection = connection;
 		this.post = post;
@@ -205,8 +209,9 @@ export class Bridge {
 	private async newTerminal(id: number, paneId: string, cwd?: string): Promise<void> {
 		try {
 			const params: Record<string, unknown> = { no_parent: true, outlive_parent: true };
-			if (cwd !== undefined && cwd !== '') {
-				params.cwd = cwd;
+			const folder = cwd !== undefined && cwd !== '' ? cwd : this.defaultCwd;
+			if (folder !== undefined && folder !== '') {
+				params.cwd = folder;
 			}
 			const { address } = await this.connection.call<{ address: string }>('terminal.run', params);
 			this.allowed.set(paneId, address);
