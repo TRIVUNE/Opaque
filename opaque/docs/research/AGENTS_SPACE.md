@@ -45,6 +45,21 @@ Studied 2026-12-16 from source and docs in `C:\Users\Rog\Programming\terminals`:
 
 Suggested: A, with D in the same grid, so any command-line agent works on day one. First step: a prototype with one Claude pane answering on the plan. If A fails there, B is next.
 
+## How T3 Code and Warp build this (source read 2026-12-16, after the first design missed it)
+
+T3 Code:
+- `packages/provider-core/src/server/driver.ts`: a *driver* is one program, an *instance* is one account of it, with its own id, name, colour and home folder. Ten drivers are built in (`apps/server/src/provider/builtInDrivers.ts`): Codex, Claude, Cursor (Grok Build), fx, OpenCode, Antigravity, Kiro, Pi, Muse and the ACP registry.
+- `ProviderAdapter.ts`: every driver turns its program into the same events (message, tool, plan, question, approval, subagent, end of turn) and the same calls (start, steer, interrupt, answer, resume, roll back, fork, compact).
+- `OrchestrationV2ProviderCapabilities` (`packages/contracts/src/orchestrationV2.ts`): a driver declares what it can do; the screens ask for the ability, never for the name.
+- `ClaudeAuth.ts`, `CodexCliAuth.ts`: sign-in runs the maker's own program in the background and shows its link and code field in the app. Success is the program's exit code and its own status command.
+- `ModelPickerSidebar.tsx`, `ModelPickerContent.tsx`: accounts in a column, models beside it, favourites, search, Add provider.
+- `packages/provider-acp`, `packages/provider-acp-registry`: one adapter for every ACP program, with small corrections for Claude, Copilot, Devin, Droid, Kimi, OMP and OpenCode.
+
+Warp (AGPL, ideas only), `app/src/terminal/cli_agent.rs` and `cli_agent_sessions/`:
+- It knows 18 agent programs by their command, plus the user's own patterns, and gives each a name, an icon and a colour.
+- Its live status comes from a small plug-in in the agent's own hook system that writes a marked line to the terminal: session start, prompt sent, tool done, stop, permission asked, question asked, idle. Without the plug-in it shows no precise status rather than guess.
+- A stop with background work pending counts as a pause, not as done.
+
 ## Features
 
 Checked against the full inventory of the five programs: `AGENTS_SPACE_COVERAGE.md`.
@@ -94,7 +109,7 @@ Checked against the full inventory of the five programs: `AGENTS_SPACE_COVERAGE.
 | C9 | Keep a draft for later | One key puts the unfinished message away, the same key brings it back. | T3 Code | new | later |
 | C10 | Paste images | Paste or drop a screenshot into the message. | T3 Code, Warp | partly there | yes |
 | C11 | Goals | The agent keeps going until a goal is met, such as "all tests pass". | T3 Code | new | later |
-| C12 | Change agent in the middle | Start with Claude, continue the same chat with Codex. | T3 Code | new | later |
+| C12 | Change agent in the middle | Start with Claude, continue the same chat with Codex. | T3 Code | new | yes |
 | C13 | Charts and drawings in answers | The agent can answer with a live chart or mock-up. | T3 Code | partly there | later |
 | C14 | Dictate | Speak the message. VS Code has it. | T3 Code | OPX has it | no |
 | C15 | Read answers aloud |  | T3 Code | partly there | no |
@@ -116,8 +131,8 @@ Checked against the full inventory of the five programs: `AGENTS_SPACE_COVERAGE.
 | S2 | Show what is left | A small bar with your 5-hour and weekly limits. | T3 Code | new | yes |
 | S3 | Continue after a limit | When a limit stops the agent, it can start again by itself after the reset. | T3 Code | new | yes |
 | S4 | Guided set-up | Installs the agent’s own program and opens its own sign-in page. You do not have Codex installed yet. | T3 Code | partly there | yes |
-| S5 | Work and personal accounts | Two accounts of the same company side by side. | T3 Code | new | later |
-| S6 | More agents | OpenCode, Grok Build and others that speak the open agent protocol (ACP). | T3 Code | new | later |
+| S5 | Work and personal accounts | Two accounts of the same company side by side. | T3 Code | new | yes |
+| S6 | More agents | OpenCode, Grok Build and others that speak the open agent protocol (ACP). | T3 Code | new | yes |
 | S7 | Usage over time | What each agent and model used per day and week. | T3 Code | new | later |
 
 ### Agents and code connected (what only OPX can do)

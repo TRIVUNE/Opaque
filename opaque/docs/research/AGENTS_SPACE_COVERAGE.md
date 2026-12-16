@@ -7,15 +7,15 @@ What counts as an item: T3 Code's command ids and the headings of its user guide
 | Source | Items | In OPX | Later | Not for OPX |
 |---|---|---|---|---|
 | T3 Code: commands | 79 | 47 | 21 | 11 |
-| T3 Code: user guide sections | 408 | 110 | 85 | 213 |
-| Warp: feature switches | 312 | 109 | 45 | 158 |
-| Warp: product specs | 194 | 68 | 36 | 90 |
+| T3 Code: user guide sections | 408 | 147 | 48 | 213 |
+| Warp: feature switches | 312 | 110 | 44 | 158 |
+| Warp: product specs | 194 | 74 | 30 | 90 |
 | Ghostty: settings | 214 | 24 | 7 | 183 |
 | Ghostty: actions | 89 | 26 | 1 | 62 |
 | Neovim: manual chapters | 139 | 15 | 2 | 122 |
 | Neovim: what it adds to Vim | 308 | 53 | 8 | 247 |
 | VSCodeVim: settings | 113 | 113 | 0 | 0 |
-| All | 1856 | 565 | 205 | 1086 |
+| All | 1856 | 609 | 161 | 1086 |
 
 ## Each feature and its place in the source
 
@@ -52,7 +52,7 @@ What counts as an item: T3 Code's command ids and the headings of its user guide
 | C9 | Keep a draft for later | later | t3: apps/web/src/promptStashStore.ts:16 |
 | C10 | Paste images | in | warp: specs/APP-3891/PRODUCT.md:1 |
 | C11 | Goals | later | t3: docs/user/composer.md:179 |
-| C12 | Change agent in the middle | later | t3: apps/web/src/components/chat/ThreadHandoffDialog.tsx:34 |
+| C12 | Change agent in the middle | in | t3: apps/web/src/components/chat/ThreadHandoffDialog.tsx:34 |
 | C13 | Charts and drawings in answers | later | t3: apps/web/src/components/chat/HtmlRenderFrame.tsx:38 |
 | C14 | Dictate | no | t3: docs/user/voice-input.md:3 |
 | C15 | Read answers aloud | no | t3: apps/web/src/components/chat/ReadAloudButton.tsx:12 |
@@ -69,8 +69,8 @@ What counts as an item: T3 Code's command ids and the headings of its user guide
 | S2 | Show what is left | in | t3: apps/web/src/components/chat/ComposerUsageLimits.tsx:50 |
 | S3 | Continue after a limit | in | t3: packages/contracts/src/settings.ts:1586 |
 | S4 | Guided set-up | in | t3: docs/user/welcome-page.md:16 |
-| S5 | Work and personal accounts | later | t3: docs/user/providers-claude.md:16 |
-| S6 | More agents | later | t3: packages/provider-acp/package.json:5 |
+| S5 | Work and personal accounts | in | t3: docs/user/providers-claude.md:16 |
+| S6 | More agents | in | t3: packages/provider-acp/package.json:5 |
 | S7 | Usage over time | later | t3: docs/user/usage.md:3 |
 | G1 | The agent knows where I am | in | t3: apps/web/src/composerDraftStore.ts:12 |
 | G2 | Send a box to an agent | in | our own idea |

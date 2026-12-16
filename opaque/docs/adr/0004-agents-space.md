@@ -9,7 +9,12 @@ Status: accepted (user, 2026-12-16: "just do it the way T3 does it"). Research: 
 3. **A built-in extension, `extensions/opaque-agents`, on VS Code's public API only.** A pane is a webview editor tab, so VS Code's editor groups give splits, drag, zoom and second windows, next to the terminals of `opaque-terminal`. A VS Code update can neither conflict with this folder nor break its compile. D22 (built in, not a webview) holds for the graph, whose boxes contain real code editors; a chat has none.
 4. **Only what needs the graph goes in `contrib/opaque`**: keys in the graph, sending a box, marking changed boxes. The two sides talk through commands.
 
-5. **One Agent pane for every agent** (user, 2026-12-16). The pane, the conversation and the list know no company. Each agent program is one adapter behind one interface: is it installed, is it signed in, start its own sign-in, start a conversation. Claude speaks its own JSON lines, Codex its app-server, the others ACP. A Sign In button only starts the maker's program (`claude auth login`, `codex login`), which opens the maker's page; OPX sees no password and no token.
+5. **One Agent pane for every subscription** (user, 2026-12-16; shape learned from T3 Code's `packages/provider-core`, MIT).
+   - The unit the user picks is an *account*: one sign-in of one program. Two Claude plans, or Claude and ChatGPT, stand side by side in the same picker, and choosing a model chooses its account.
+   - Each program is one adapter behind one interface. The pane, the conversation and the list never check which company it is: an adapter declares its abilities, and the pane shows only those.
+   - There are three kinds of adapter: Claude's JSON lines, Codex's app-server, and the open agent protocol (ACP) for the many others. ACP is the one that brings most subscriptions for the least work.
+   - Sign-in happens inside the pane. OPX runs the maker's own sign-in (`claude auth login --claudeai`, Codex's `account/login`), which opens the maker's page. OPX passes on at most the one-time code the page shows; it reads, stores and logs no password and no token.
+   - A chat can move to another account in the middle; the new program gets the history.
 
 ## Not chosen
 
