@@ -1,0 +1,9 @@
+{
+  "displayName": "Opaque Agents",
+  "description": "Opens T3 Code, installed on this computer, in a tab beside the code.",
+  "command.open": "Open Agents",
+  "command.openToSide": "Open Agents to the Side",
+  "command.signInAgain": "Sign In to Agents Again",
+  "command.connectDevice": "Connect a Phone or Computer to Agents",
+  "setting.port": "The port T3 Code uses on this computer."
+}

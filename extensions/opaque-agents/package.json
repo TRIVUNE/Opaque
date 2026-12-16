@@ -1,0 +1,63 @@
+{
+  "name": "opaque-agents",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.0.1",
+  "publisher": "opaque",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "main": "./dist/extension",
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "extensionKind": [
+    "ui"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "opaqueAgents.open",
+        "title": "%command.open%",
+        "category": "Opaque"
+      },
+      {
+        "command": "opaqueAgents.openToSide",
+        "title": "%command.openToSide%",
+        "category": "Opaque"
+      },
+      {
+        "command": "opaqueAgents.signInAgain",
+        "title": "%command.signInAgain%",
+        "category": "Opaque"
+      },
+      {
+        "command": "opaqueAgents.connectDevice",
+        "title": "%command.connectDevice%",
+        "category": "Opaque"
+      }
+    ],
+    "configuration": {
+      "title": "%displayName%",
+      "properties": {
+        "opaqueAgents.port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535,
+          "default": 3773,
+          "scope": "machine",
+          "description": "%setting.port%"
+        }
+      }
+    }
+  }
+}

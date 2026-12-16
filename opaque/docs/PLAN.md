@@ -306,8 +306,8 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 
 ### Step 5.d: Agents space (user, 2026-12-16; D31)
 **Changed 2026-12-16 (user; ADR 0005): the Agents space is T3 Code's own server in OPX's browser tab, so the phone and other machines work.** T1 to T5 come first. They replace AG2 to AG2e, AG3b and the chat part of AG3. AG4 to AG7 are checked again after T3.
-- [ ] T1. T3 Code runs in the background on this PC, reachable through Tailscale with HTTPS. *Check:* its page opens on the laptop at the machine's Tailscale address, and not from a device outside the user's Tailscale network.
-- [ ] T2. OPX opens it: Open Agents, to the side, in several tabs; starts it when nothing answers; pairs the tab by itself. *Check:* unit tests; in the dev build an answer from Claude on the plan.
+- [ ] T1. T3 Code runs on this PC when the user starts it (never with the computer), reachable through Tailscale with HTTPS. Installed and reachable at the HTTPS address 2026-12-16; the laptop is still to be tried. *Check:* its page opens on the laptop at the machine's Tailscale address, and not from a device outside the user's Tailscale network.
+- [ ] T2. OPX opens it: Open Agents, to the side, in several tabs; starts it when nothing answers; pairs the tab by itself. Built 2026-12-16 (`extensions/opaque-agents`, 3 unit tests; opened and signed in in the dev build); an answer from Claude is still to be tried. *Check:* unit tests; in the dev build an answer from Claude on the plan.
 - [ ] T3. A second machine and the phone: set up, paired once, used from both. *Check:* by hand, a thread started on the laptop is approved on the phone.
 - [ ] T4. Neovim look for all of OPX and for T3 Code's page: one palette, the editor font, OPX's logo. The user picks from pictures first. *Check:* screenshots.
 - [ ] T5. Code to agent: send the file, the selection or a graph box to a thread. *Check:* unit tests; by hand.

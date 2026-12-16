@@ -9,12 +9,13 @@ T3 Code is one server per machine, and every client (browser, desktop, phone) sh
 ## Proved 2026-12-16
 
 - The real T3 Code 0.1.16 (npm package `t3`, MIT, the release checked against its SHA256SUMS) runs inside an OPX browser tab, paired, and reports the Claude Pro subscription as ready. No change to T3 Code and none to VS Code's files.
+- `t3 pair --tailscale`, run by OPX's Connect a Phone or Computer to Agents, publishes it at the PC's own HTTPS Tailscale address. It answers there, and not on the PC's normal network address.
 - Its page refuses to be framed (`X-Frame-Options: DENY`). VS Code's built-in browser tab shows it all the same, because there it is a page of its own and not a frame. ADR 0004 called this impossible; that holds only for a webview.
 
 ## Decisions
 
-1. **The user's installed T3 Code, unmodified.** OPX finds it, starts it when nothing answers, and opens it beside the code. OPX does not ship it.
-2. **Every machine that runs agents has its own T3 Code server.** It listens on 127.0.0.1 only. `T3CODE_TAILSCALE_SERVE=true` lets Tailscale publish it to the user's own devices under HTTPS. The port is never opened to the local network or the internet.
+1. **The user's installed T3 Code, unmodified.** OPX finds it, starts it in a terminal of OPX when nothing answers, and opens it beside the code. Closing that terminal, or OPX, stops it. Nothing starts with the computer (user, 2026-12-16). OPX does not ship it.
+2. **Every machine that runs agents has its own T3 Code server.** It listens on 127.0.0.1 only. `t3 pair --tailscale` lets Tailscale publish it to the user's own devices under HTTPS. The port is never opened to the local network or the internet.
 3. **HTTPS on every machine.** The phone opens an HTTPS page, and a browser blocks plain HTTP from such a page (T3 Code: `connection/registry.ts`, `connection/routes.ts`). Tailscale's HTTPS certificates must be on.
 4. **Each client pairs once with each machine.** The list of machines is kept in the client's browser storage (`apps/web/src/connection/storage.ts`), so the laptop and the phone each have their own list. A lost phone is revoked on each machine (`t3 auth`).
 5. **OPX's look through a T3 Code theme** (palette, editor font, custom CSS), published on the server. A version with OPX's name and logo is an own build of `apps/web` (MIT). It is needed before OPX is given to others with T3 Code inside (T3 Code's TRADEMARK.md).
@@ -29,4 +30,4 @@ T3 Code is one server per machine, and every client (browser, desktop, phone) sh
 
 ## Not tested yet
 
-Two machines, the phone, Tailscale HTTPS, an answer from an agent inside the tab, and the theme.
+Two machines, the phone, an answer from an agent inside the tab, and the theme.
