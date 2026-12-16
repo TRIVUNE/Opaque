@@ -47,6 +47,8 @@ Suggested: A, with D in the same grid, so any command-line agent works on day on
 
 ## Features
 
+Checked against the full inventory of the five programs: `AGENTS_SPACE_COVERAGE.md`.
+
 ### Panes: many agents and terminals side by side
 
 | Id | Feature | What it does | From | OPX today | Suggested |
@@ -58,6 +60,9 @@ Suggested: A, with D in the same grid, so any command-line agent works on day on
 | P5 | One prompt, several agents | Send the same task to Claude and Codex at once and compare the results. | T3 Code | new | later |
 | P6 | Pane in its own window | Move an agent to a second screen. VS Code has it for editors. | T3 Code | OPX has it | yes |
 | P7 | Drop-down terminal | One key slides a terminal over what you are doing, the same key hides it. | Ghostty | new | later |
+| P8 | Bring back a closed pane | Closed the wrong one? One key opens it again with its chat. VS Code reopens editors. | Ghostty, Warp, T3 Code | partly there | yes |
+| P9 | Resize panes by key | Make a pane wider, or make all the same size. Needs good keys. | Ghostty | OPX has it | yes |
+| P10 | Colour per folder | Panes of one project share a colour. | Warp | new | later |
 
 ### Agent list
 
@@ -71,6 +76,8 @@ Suggested: A, with D in the same grid, so any command-line agent works on day on
 | L6 | Pin, sort and group | Drag agents into the order you want, or into named groups. | T3 Code | partly there | later |
 | L7 | Search in all chats | Find any chat by its words, branch or folder. | T3 Code | partly there | later |
 | L8 | Details on hover | Hover a row to see the full information without opening it. | Warp | partly there | no |
+| L9 | Jump to the next one that needs me | New answers are marked unread. One key goes to the next agent that waits for you. | T3 Code, Warp | new | yes |
+| L10 | Keep the PC awake while agents work | It sleeps again when they are done. | T3 Code | partly there | later |
 
 ### The chat itself
 
@@ -91,6 +98,15 @@ Suggested: A, with D in the same grid, so any command-line agent works on day on
 | C13 | Charts and drawings in answers | The agent can answer with a live chart or mock-up. | T3 Code | partly there | later |
 | C14 | Dictate | Speak the message. VS Code has it. | T3 Code | OPX has it | no |
 | C15 | Read answers aloud |  | T3 Code | partly there | no |
+| C16 | Questions you answer by clicking | When the agent asks something, you get its choices as buttons. Claude Code asks this way often. | T3 Code, Warp | partly there | yes |
+| C17 | How full the chat is | A small meter, and a button that shortens the chat. | T3 Code, Warp | partly there | yes |
+| C18 | Warning before an expensive message | An old, long chat costs much of your limit when you return to it. OPX says so and offers to shorten it. Saves your plan limit. | T3 Code, Warp | new | yes |
+| C19 | Plan first | The agent writes a plan. It starts only after you say yes. | T3 Code, Warp | partly there | yes |
+| C20 | See the helpers | When an agent starts helper agents, you see each one and what it does. | T3 Code, Warp | partly there | yes |
+| C21 | Find in the chat |  | T3 Code, Warp | partly there | yes |
+| C22 | Suggested next message | Press Tab to accept it. Each one uses a little of the plan. | T3 Code, Warp | new | later |
+| C23 | Split a chat in two | Try a second idea from the same point without losing the first. Claude Code can do this. | Warp, T3 Code | new | yes |
+| C24 | Run a command from the message box | Start the message with ! and it runs as a command. | Warp | new | later |
 
 ### Your subscriptions
 
@@ -102,6 +118,7 @@ Suggested: A, with D in the same grid, so any command-line agent works on day on
 | S4 | Guided set-up | Installs the agent’s own program and opens its own sign-in page. You do not have Codex installed yet. | T3 Code | partly there | yes |
 | S5 | Work and personal accounts | Two accounts of the same company side by side. | T3 Code | new | later |
 | S6 | More agents | OpenCode, Grok Build and others that speak the open agent protocol (ACP). | T3 Code | new | later |
+| S7 | Usage over time | What each agent and model used per day and week. | T3 Code | new | later |
 
 ### Agents and code connected (what only OPX can do)
 
@@ -118,6 +135,9 @@ Suggested: A, with D in the same grid, so any command-line agent works on day on
 | G9 | Commit and pull request buttons | Always a button you press, never automatic. | T3 Code, Warp | partly there | later |
 | G10 | Browser beside the chat | Point at something on a web page and send it to the agent. VS Code has it. | T3 Code | OPX has it | later |
 | G11 | Agent workflows as a graph | Draw the steps "plan, build, review" as boxes and cords, and run them. Fits the graph view very well. Large. | Warp Factory, T3 Code | new | later |
+| G12 | Run buttons | Start, test and build buttons of the project beside the chat. VS Code has tasks. | T3 Code | partly there | later |
+| G13 | Agents that start agents | Claude hands a part to Codex and gets the result back. | T3 Code, Warp | new | later |
+| G14 | Timed tasks | An agent starts every morning, or when something happens. | T3 Code, Warp | partly there | later |
 
 ### Terminal
 
@@ -129,6 +149,8 @@ Suggested: A, with D in the same grid, so any command-line agent works on day on
 | T4 | Tell me when a long command ends |  | Ghostty | partly there | yes |
 | T5 | Saved commands with blanks | Store a command and fill in the changing parts when you run it. | Warp | new | no |
 | T6 | Hide secrets | Keys and passwords in the output are covered. | Warp | new | later |
+| T7 | Jump from command to command | One key goes to the previous or next command in the terminal. Needs good keys. | Ghostty, Neovim | OPX has it | yes |
+| T8 | Terminal output as a file | Open a long output in the editor, to search and copy. Needs a place in the Space menu. | Ghostty | OPX has it | yes |
 
 ### Neovim feel
 
@@ -140,5 +162,10 @@ Suggested: A, with D in the same grid, so any command-line agent works on day on
 | N4 | Vim keys in the graph | Walk from box to box with h j k l. Enter opens, Escape goes back out. | OPX | new | yes |
 | N5 | One calm status line | Mode, branch, agents at work and limits in one line. Everything else is gone. | Neovim | partly there | yes |
 | N6 | Command line with : | Type : to run any command, in the middle of the screen. VS Code’s command palette does this. | Neovim | partly there | later |
+| N7 | Next problem, change, result | Two keys go to the next error, the next change, the next search result. VS Code has the steps. The keys are new. | Neovim | OPX has it | yes |
+| N8 | Jump anywhere with two letters | Letters appear on the places you can see; type them and you are there. In code and on graph boxes. In code from VSCodeVim. On boxes it is new. | Vim | partly there | yes |
+| N9 | See a replacement while you type it | Comes with N2. | Neovim, Vim | partly there | yes |
+| N10 | Relative line numbers and a cursor that shows the mode | Comes with N2. | Neovim, Vim | partly there | yes |
+| N11 | Undo tree | Go back to a version you undid long ago. VS Code has Timeline. | Neovim | partly there | later |
 
 Left out on purpose: phone app, remote machines, guest links, 1Password, company policy, cloud agents, Warp Drive, transparent windows, custom shaders.
