@@ -9,6 +9,8 @@ Status: accepted (user, 2026-12-16: "just do it the way T3 does it"). Research: 
 3. **A built-in extension, `extensions/opaque-agents`, on VS Code's public API only.** A pane is a webview editor tab, so VS Code's editor groups give splits, drag, zoom and second windows, next to the terminals of `opaque-terminal`. A VS Code update can neither conflict with this folder nor break its compile. D22 (built in, not a webview) holds for the graph, whose boxes contain real code editors; a chat has none.
 4. **Only what needs the graph goes in `contrib/opaque`**: keys in the graph, sending a box, marking changed boxes. The two sides talk through commands.
 
+5. **One Agent pane for every agent** (user, 2026-12-16). The pane, the conversation and the list know no company. Each agent program is one adapter behind one interface: is it installed, is it signed in, start its own sign-in, start a conversation. Claude speaks its own JSON lines, Codex its app-server, the others ACP. A Sign In button only starts the maker's program (`claude auth login`, `codex login`), which opens the maker's page; OPX sees no password and no token.
+
 ## Not chosen
 
 - VS Code's agent host as the engine: it does not accept a plan sign-in without a change to VS Code's file, and its internal API changes with every release.
