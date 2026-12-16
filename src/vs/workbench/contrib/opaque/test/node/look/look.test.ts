@@ -71,7 +71,9 @@ suite('Opaque - Look merge guard', () => {
 			}
 			const text = fs.readFileSync(file, 'utf8');
 			for (const className of missingClasses) {
-				if (new RegExp(`(?<![\\w-])${escapeRegExp(className)}(?![\\w-])`).test(text)) {
+				// VS Code registers an icon by its name and makes the class `codicon-<name>` from it.
+				const name = className.replace(/^codicon-/, '');
+				if (new RegExp(`(?<![\\w-])(${escapeRegExp(className)}(?![\\w-])|(?<=')${escapeRegExp(name)}')`).test(text)) {
 					missingClasses.delete(className);
 				}
 			}

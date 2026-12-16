@@ -11,5 +11,9 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 	overrides: {
 		'window.commandCenter': false,
 		'workbench.modernUIFrostedGlass': false,
+		// Flat columns with thin lines between them, as in Cursor, and as in the Agents window (user, 2026-12-16).
+		'workbench.experimental.modernUI': false,
+		// Copilot's own panel offers its sign-in; the title bar stays quiet.
+		'chat.titleBar.signIn.enabled': false,
 	}
 }]);

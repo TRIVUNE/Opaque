@@ -306,9 +306,9 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 
 ### Step 5.d: Agents space (user, 2026-12-16; D31)
 **Changed 2026-12-16 (user; ADR 0007): the Agents window is our own copy of T3 Code's source, in OPX's look (proved in a browser).** W1 to W7 come first and replace AG2 to AG3b; AG4 to AG7 are checked again after W5.
-- [ ] W1. The Agents window in Cursor's look, with the X and an IDE button. *Check:* a picture beside Cursor's; the user likes it.
-- [ ] W2. Claude on the user's plan, without a GitHub sign-in, as the first choice; then Codex. *Check:* an answer in the dev build with no API key and no GitHub account.
-- [ ] W3. The IDE window: our agent in the left pane, and a button to the Agents window. *Check:* the same chat in both windows.
+- [ ] W1. The Agents window in Cursor's look, with the X and an IDE button. Built 2026-12-16: flat columns on one black in both windows, no heading, one line per chat, Neovim's mode line and keys; waits for the user's yes. *Check:* a picture beside Cursor's; the user likes it.
+- [ ] W2. Claude on the user's plan, without a GitHub sign-in, as the first choice; then Codex. Claude answers on the plan (2026-12-16); Codex and Copilot are not tried. *Check:* an answer in the dev build with no API key and no GitHub account.
+- [ ] W3. The IDE window: our agent in the left pane, and a button to the Agents window. Built 2026-12-16. *Check:* the same chat in both windows.
 - [ ] W4. Many at once: agents and terminals side by side, as in Warp, with saved layouts. *Check:* three agents and a terminal in one window.
 - [ ] W5. Neovim: Vim keys, a Space menu, a calm mode line, the editor's look in both windows. The user picks from pictures. *Check:* by hand, mouse untouched.
 - [ ] W6. Other machines (Mac, Linux, Windows) over Tailscale, without T3. *Check:* a chat on a second machine, started from the laptop.

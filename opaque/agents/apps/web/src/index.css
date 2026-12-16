@@ -2869,42 +2869,42 @@ code {
   outline: none;
 }
 
-/* OPX: Neovim's own default dark colours (src/nvim/highlight_group.c), as in OPX's editor window. */
+/* OPX: the neutral black of OPX's editor window, on every surface. */
 :root.dark:not([data-app-theme]),
 :root.dark:not([data-app-theme]) [data-app-sidebar] {
   --surface-grain: none !important;
-  --surface-raised: #07080d !important;
-  --sidebar-control-surface: #2c2e33 !important;
-  --background: #07080d !important;
-  --app-chrome-background: #07080d !important;
-  --foreground: #e0e2ea !important;
-  --card: #07080d !important;
-  --card-foreground: #e0e2ea !important;
-  --popover: #07080d !important;
-  --popover-foreground: #e0e2ea !important;
-  --primary: #a6dbff !important;
-  --primary-foreground: #07080d !important;
-  --secondary: #2c2e33 !important;
-  --secondary-foreground: #e0e2ea !important;
-  --muted: #2c2e33 !important;
-  --muted-foreground: #9b9ea4 !important;
-  --secondary-label: #9b9ea4 !important;
-  --accent: #2c2e33 !important;
-  --accent-foreground: #eef1f8 !important;
-  --border: #2c2e33 !important;
-  --input: #4f5258 !important;
-  --ring: #a6dbff !important;
-  --sidebar: #07080d !important;
-  --sidebar-foreground: #e0e2ea !important;
-  --sidebar-row-selected: #2c2e33 !important;
-  --sidebar-row-active: #2c2e33 !important;
-  --sidebar-row-hover: #14161b !important;
-  --sidebar-border: #2c2e33 !important;
-  --sidebar-stage-fade: #07080d !important;
+  --surface-raised: #1f1f1f !important;
+  --sidebar-control-surface: #262626 !important;
+  --background: #141414 !important;
+  --app-chrome-background: #141414 !important;
+  --foreground: #e4e4e4 !important;
+  --card: #141414 !important;
+  --card-foreground: #e4e4e4 !important;
+  --popover: #1f1f1f !important;
+  --popover-foreground: #e4e4e4 !important;
+  --primary: #e4e4e4 !important;
+  --primary-foreground: #141414 !important;
+  --secondary: #262626 !important;
+  --secondary-foreground: #e4e4e4 !important;
+  --muted: #262626 !important;
+  --muted-foreground: #9a9a9a !important;
+  --secondary-label: #9a9a9a !important;
+  --accent: #262626 !important;
+  --accent-foreground: #f5f5f5 !important;
+  --border: #2a2a2a !important;
+  --input: #333333 !important;
+  --ring: #6b6b6b !important;
+  --sidebar: #141414 !important;
+  --sidebar-foreground: #e4e4e4 !important;
+  --sidebar-row-selected: #262626 !important;
+  --sidebar-row-active: #262626 !important;
+  --sidebar-row-hover: #1c1c1c !important;
+  --sidebar-border: #2a2a2a !important;
+  --sidebar-stage-fade: #141414 !important;
 }
 
 /*
- * The same measurements as OPX's editor window: 13px text, panels with 4px gaps and 8px corners on one black, thin
+ * The same measurements as OPX's editor window: 13px text, flat columns with thin lines on one black, thin
  * icons, and a 28px line at the bottom.
  */
 html {
@@ -2917,6 +2917,15 @@ html {
 
 svg.lucide {
   stroke-width: 1.4;
+}
+
+/* Calm text, as in the editor window: regular weight, and bold only where something is selected or named. */
+.font-medium {
+  font-weight: 400;
+}
+
+.font-semibold {
+  font-weight: 500;
 }
 
 .h-dvh,
@@ -2934,30 +2943,40 @@ svg.lucide {
 [data-slot="sidebar-container"] {
   bottom: 28px !important;
   height: auto !important;
-  padding: 0 0 4px 4px;
-  border: 0 !important;
-}
-
-[data-slot="sidebar-inner"],
-[data-slot="sidebar-inset"] {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
 }
 
 [data-slot="sidebar-inset"] {
-  height: calc(100dvh - 32px) !important;
+  height: calc(100dvh - 28px) !important;
   min-height: 0 !important;
-  margin: 0 4px 4px;
+}
+
+/* The box to write in: one raised grey surface with a soft line. */
+[data-chat-composer-main-surface="true"] {
+  border: 1px solid #333333 !important;
+  border-radius: 18px !important;
+  background: #1f1f1f !important;
+  box-shadow: none !important;
+}
+
+[data-chat-composer-surface="true"] {
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* The question over an empty chat is a quiet line, not a headline. */
+[data-slot="opx-hero"] {
+  font-size: 18px !important;
+  line-height: 26px !important;
+  letter-spacing: 0 !important;
+  color: var(--muted-foreground);
 }
 
 /* In the IDE's narrow pane that pane is already the panel, with the IDE's own line under it. */
 @media (max-width: 560px) {
   [data-slot="sidebar-inset"] {
     height: 100dvh !important;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
   }
 
   [data-slot="neovim-line"] {
