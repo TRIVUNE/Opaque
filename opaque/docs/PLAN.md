@@ -306,9 +306,13 @@ What a box shows: its name; a file box shows how many functions it holds; a func
 
 ### Step 5.d: Agents space (user, 2026-12-16; D31)
 - [x] AG0. VS Code's chat is called Copilot, with the Copilot icon, without a change to VS Code's files (`look/copilot.contribution.ts`, `look/copilot.css`). *Check:* dev build: the panel title, its tab, the title bar button and the empty chat. Done 2026-12-16. Command names still say Chat.
-- [ ] AG1. The user chooses the features in `research/AGENTS_SPACE.md`. *Check:* the list of ids is written here.
-- [ ] AG2. Prototype: one Claude pane in OPX that answers on the user's plan, through VS Code's agent host. *Check:* an answer in the dev build with no API key and no GitHub sign-in.
-- [ ] AG3. Units for the chosen features, planned after AG1 and AG2.
+- [x] AG1. The features (user, 2026-12-16: the suggested ones): P1 P2 P3 P4 P6, L1 to L5, C1 to C7 and C10, S1 to S4, G1 to G4 and G6 to G8, T1 T2 T4, N1 to N5. The rest of `research/AGENTS_SPACE.md` waits. Built T3 Code's way: OPX starts the user's own agent program (ADR 0004).
+- [ ] AG2. One Claude pane on the user's plan, `extensions/opaque-agents` (C1 C2 C3 C5 C6, S1 S2). *Check:* unit tests; in the dev build an answer, a permission, a queued message and the limits, with no API key and no GitHub sign-in.
+- [ ] AG3. The space: agent list with live status, continue old sessions, notifications, put aside, several panes with terminals in saved layouts, zoom and dim (P1 P2 P3 P4 P6, L1 to L5, T2 T4). *Check:* in the dev build three agents and one terminal side by side, closed and opened again from a saved layout.
+- [ ] AG4. Agents and code: the agent knows file, selection and function; `@` files; images; changes per message with keep and undo; comments on lines; a separate copy per agent; back to an earlier message (C4 C7 C10, G1 G4 G6 G7 G8). *Check:* unit tests; by hand on a small git project.
+- [ ] AG5. Agents and the graph: send a box to an agent, and mark the boxes an agent changed (G2 G3). *Check:* by hand; a screenshot.
+- [ ] AG6. Neovim feel: Space key menu, Vim keys on a switch, one set of keys for panes, list, code and graph, one calm status line (N1 to N5). *Check:* by hand, mouse untouched.
+- [ ] AG7. Codex, guided set-up, continue after a limit, commands as blocks (S3 S4, T1). Codex has to be installed by the user first. *Check:* by hand.
 
 ### Step 6: later
 - [ ] Hand-placed box positions in a hidden file (D12).
