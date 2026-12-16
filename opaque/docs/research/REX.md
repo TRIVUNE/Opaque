@@ -170,6 +170,8 @@ Rex uses Apple's SF Symbols for actions (licensed for Apple systems only) and it
 | Close or restore a tab | Cross, curved arrow back | `close`, `discard` |
 | Fold a group | One arrow that turns 90° in 0.18 s | `chevron-down` |
 
+**Which programs have an icon** (names read 2026-12-16 from the app's icon catalogue; no picture taken). Agents: claude, codex, gemini, copilot, cursor, opencode, amp, crush, goose, droid, devin, junie, kimi, kiro, grok, pi, openclaw. Shells: bash, zsh, fish, nushell; every other shell gets the plain `terminal` icon. Editors: vim, neovim, emacs, hx, nano, micro, kakoune, zed. Monitors: htop, btop, top. Tools: git, github, gitlab, jj, docker, podman, kube, k9s, node, bun, pnpm, vite, python, uv, ruby, rust, go, zig, swift, gradle, postgres, redis, sqlite, duckdb, terraform, tailscale and more. Rule: one glyph for each program, and `placeholder` when nothing is known. OPX keeps the rule and takes the pictures from T3 Code, codicons and Nerd Fonts.
+
 A tab with several panes stacks its program icons like cards. Rex draws each as a small rounded tile: the program's background colour, its glyph, a soft light at the top. Splitting or closing a pane adds or removes a card with a small spring. A card carries the state mark or a progress ring. A card bounces when its program needs the user.
 
 ### Behaviour found in the code

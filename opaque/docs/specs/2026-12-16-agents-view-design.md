@@ -2,6 +2,8 @@
 
 Status: approved by the user 2026-12-16 ("let's go"), after the builder check. Replaces the S1 to S7 plan of PLAN.md Step 5.d and ADR 0008. Research behind it: `research/AGENTS_VIEW.md`, `research/REX.md`, `research/HERDR.md`.
 
+**Changed later the same day (user):** T3 Code stays, as a chat face on each agent pane and as the tools at the right; its chats are not deleted; the view is called Multiplexer. See `2026-12-16-multiplexer-design.md`, which wins where the two differ.
+
 ## Intent
 
 OPX's agents view is a terminal tool first, like Rex: the user runs their own agent programs (Claude Code, Codex, OpenCode...) in named terminals, many side by side, sees at once which one needs them, and nothing is lost when a window closes. Simple: few features, each done well. Why: the user found Rex the most frictionless for their workflow, without Orca's bloat; T3's chat-first page and the S1 attempt drifted toward VS Code's look.

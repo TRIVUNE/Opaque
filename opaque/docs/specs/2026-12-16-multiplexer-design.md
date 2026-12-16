@@ -1,0 +1,81 @@
+# The multiplexer: terminals, with a chat face on every agent pane
+
+Status: waiting for the user's yes. Builds on `2026-12-16-agents-view-design.md` (server `hc`, Ghostty renderer, split tree, `Alt+W` keys: all built). Where the two differ, this file wins. Pictures: `.workers/proto-agents/one-1.png` and `one-2.png` (T3's real page with the panes drawn in; the chat in the pane is a real one).
+
+## What the user asked for (2026-12-16)
+
+1. Calmer, like Cursor and T3 Code, and one app: not "Rex inside VS Code".
+2. The same switch at the top corner of both windows: `Code | Multiplexer`. The word is Multiplexer, not Agents.
+3. The multiplexer view stays. Each pane is a terminal and switches to a chat and back when the user wants. No chat in the middle of the window.
+4. The side panel never changes with the switch.
+5. Browser, files, diff and pull request open at the right.
+6. The branch and the pull request are visible in terminals too.
+7. T3's icon for each AI program, in place of the dot; Rex's way for the other terminals.
+8. Copy T3's code; do not invent.
+9. No manager for several subscriptions.
+10. Notes and plans for agents in a folder, with ideas from Inkdrop and Obsidian. This is the next feature, with its own design.
+
+## The screen
+
+**Title bar, both windows.** `Code | Multiplexer` beside the window buttons, same place and size. A small dot on Multiplexer while a pane waits for the user. It replaces today's single icon.
+
+**Side panel.** T3's row for every pane: project and state on the first line, name on the second, branch and program icon on the third. "Waiting for you" is yellow, "Working" blue, "Done" green (the OPX palette); an idle pane shows its age. Panes that wait come first. Alt+W b still moves the list to tabs on top.
+
+**Panes.** Flat, touching, one 1 px line between them. The header has the program icon, the name, the program, and at the right the face switch (terminal, chat), split right, split below, zoom, close. Panes without the keyboard are dimmed.
+
+**Bar under the panes.** It follows the pane with the keyboard: project, branch, pull request with its number and state, changes not committed yet. A click opens the matching tool at the right.
+
+**Right side bar.** T3's "Open a surface" list: Browser, Files, Diff, Pull request, Terminal. It works in the folder of the pane with the keyboard. Device, Linked items and Side chat are hidden. The width is remembered; one button and one key open and close it.
+
+**Icons.** Claude, OpenAI, Antigravity, Cursor and the others from T3's `Icons.tsx` (MIT; the marks belong to their companies and only name the program). PowerShell, bash, git, node, python, vim and so on from the fonts OPX ships (codicons, Symbols Nerd Font). Rex's rule: one glyph for each program, a plain terminal for the rest.
+
+## The face switch
+
+A Claude Code session is one file that both faces read and write. Seen 2026-12-16: a session started by `claude` was imported by T3, answered there with its memory, and T3's messages were added to the same file under the same id.
+
+**Terminal to chat**
+1. OPX reads the session of the pane: `hc` gives the process id of the foreground program, and Claude Code keeps `~/.claude/sessions/<pid>.json` with `sessionId`, `cwd` and `status`.
+2. If Claude is idle, OPX ends it in the terminal (Ctrl+C twice). The terminal itself stays.
+3. OPX makes the folder a T3 project if it is none, and imports this one session.
+4. The pane shows T3's chat of it (thread `import:claudeAgent:<session id>`), without T3's side panel, header and mode line.
+
+**Chat to terminal**
+1. OPX waits until T3 has no turn running, and closes T3's hold on the session.
+2. The terminal shows again and runs `claude --resume <session id>`.
+
+**Rules**
+- Never both at once: two programs writing one session can damage it. A switch while the agent works asks: "Claude is working. Switch when it is done, or stop it now?"
+- The chat starts with T3's "approval required" permissions, not "full access". The user can change it in the chat.
+- A pane with no agent has no switch. Claude Code is first; Codex follows with `codex resume`, once it is installed here to test.
+- If the sessions file is missing (Claude Code may change it), the switch is off and says why. Nothing is guessed.
+
+## How it is built
+
+| Part | Copied or existing | New |
+| --- | --- | --- |
+| Chat in a pane | T3's page in an iframe; the `pane` view in `src/opx/host.ts` shows only the conversation | a view name `chat`, and one for each pane |
+| Tools at the right | T3's `ChatRightPanel` with its maximized state | a view name `tools` that shows only the panel |
+| Import of one session | `AgentSessionImporter` (it imports a whole project) | an optional `providerSessionId` filter |
+| Browser | VS Code's own browser editor, in a group at the right | T3's Browser row asks OPX to open it |
+| Branch, pull request | `git status --porcelain=v2 --branch`, `git diff --shortstat HEAD`, `gh pr view --json` | the bar; refreshed on focus and when a program ends, never more than once in 5 s |
+| Side panel, headers | `view/navigation.ts`, `view/terminalPane.ts` | T3's row layout, icons, flat look |
+| Title bar switch | the `titleBar` menu, `look/titleBar.css` | two commands drawn as one control |
+
+T3's browser is not used: without T3's desktop app it needs a separate Chrome download and shows a video of the page.
+The engine must be built from `opaque/agents`. Today it runs from `.build/t3-page`, and the two sources differ. The first task makes them one.
+
+## Tasks, each ends with a picture of the real window
+
+1. **One T3 source.** Bring the differences of `.build/t3-page` into `opaque/agents`, build from there, page loads and signs in. *Check:* a chat answers in the IDE's left pane.
+2. **Names and look.** Multiplexer everywhere the user reads it, the `Code | Multiplexer` switch in both windows, flat panes, T3's rows, icons. *Check:* picture beside `one-1.png`; a click switches both ways.
+3. **Chat face.** Views `chat` and the one-session import; the switch in the pane header with its rules. *Check:* a word told in the terminal is known in the chat, and the other way round; a switch while working asks first.
+4. **Right side bar.** View `tools`, the browser beside it, open and close. *Check:* a file, the diff and a local web page, each opened from a pane in two different folders.
+5. **Branch bar.** *Check:* right for two panes on two branches; a folder without git shows only its name.
+6. **Keep the layout** (Task 7 of plan 1): tabs, names and the face of each pane on the server with `doc.set`. *Check:* OPX closed and opened again.
+7. **Review and full check**, then a commit.
+
+## Risks
+
+- Task 1 is the least certain: the page's build broke the connection once before (B21).
+- Claude Code's sessions file is not a documented interface. It is read in one place, behind one function.
+- `gh` is not signed in on this PC, so the pull request stays empty until the user runs `gh auth login`.
