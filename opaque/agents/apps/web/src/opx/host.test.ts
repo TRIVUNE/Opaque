@@ -19,17 +19,11 @@ describe("the OPX window around the page", () => {
       readOpxView(""),
       readOpxView('{"opx":"other"}'),
     ]).toEqual([
-      { view: "pane", folder: "C:\\code", session: null },
-      { view: "window", folder: null, session: null },
+      { view: "pane", folder: "C:\\code" },
+      { view: "window", folder: null },
       null,
       null,
     ]);
-  });
-
-  it("takes over only a session that is a real id", () => {
-    const id = "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
-    const session = (value: string) => readOpxView(`{"opx":"chat","session":"${value}"}`)?.session;
-    expect([session(id), session("--help"), session(`${id} x`)]).toEqual([id, null, null]);
   });
 
   it("offers beside terminals only the tools that work there", () => {

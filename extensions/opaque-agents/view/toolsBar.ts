@@ -5,19 +5,33 @@
 // The tools side bar: the agents page's tools view (files, diff, pull request, terminal) for the folder of the pane
 // that has the keyboard. Each folder has its own frame, hidden while another folder shows.
 
+import type { ToolsPage } from '../src/tools.ts';
 import { element } from './dom.ts';
 import { clampToolsWidth, keepRecent, maxToolsPages } from './toolsBarModel.ts';
 
 /** What the tools bar needs of the page around it. */
 export interface ToolsBarEffects {
-	/** The address and frame name of the tools view for the folder of a pane's terminal. */
-	open(paneId: string): Promise<{ readonly url: string; readonly name: string }>;
+	/** The address and frame name of the tools view for the folder of a pane's terminal; `again` asks for a new sign-in. */
+	open(paneId: string, again: boolean): Promise<ToolsPage>;
 	openBrowser(): void;
+	/** The multiplexer's prefix was pressed while a frame had the keyboard. */
+	takePrefix(): void;
 	loadWidth(): number | undefined;
 	saveWidth(width: number): void;
 	notice(text: string): void;
 	/** The page's origin: only messages from its frames are trusted. */
 	readonly pageUrl: string;
+}
+
+/** How many times one frame may ask for a new sign-in, so a page that cannot keep one does not ask forever. */
+const maxSignIns = 3;
+
+/** One folder's page. */
+interface ToolsFrame {
+	readonly element: HTMLIFrameElement;
+	/** The pane it was opened for. */
+	readonly paneId: string;
+	signIns: number;
 }
 
 /** A side bar that shows the tools page for the focused pane's folder. */
@@ -26,12 +40,14 @@ export class ToolsBar {
 	private readonly effects: ToolsBarEffects;
 	private readonly frameHost: HTMLElement;
 	/** One frame per folder, the one used longest ago first. */
-	private readonly frames = new Map<string, HTMLIFrameElement>();
+	private readonly frames = new Map<string, ToolsFrame>();
 	/** The folders whose address is on its way. */
 	private readonly loading = new Set<string>();
 	/** The folder the bar is about, while it is shown. */
 	private folder: string | undefined;
 	private shown = false;
+	/** The first folder's page was loaded ahead of time, or tried. */
+	private prepared = false;
 	private width: number;
 
 	/**
@@ -64,13 +80,22 @@ export class ToolsBar {
 
 	/**
 	 * Shows the tools of the focused pane's folder. It is called often, and does nothing until the folder changes.
+	 * While the bar is hidden it loads one page ahead, so the first opening does not wait for it.
 	 * @param paneId The focused pane.
 	 * @param cwd The pane's folder.
 	 */
 	follow(paneId: string, cwd: string | undefined): void {
-		if (!this.shown || !cwd || cwd === this.folder) {
+		if (!cwd || cwd === this.folder) {
 			return;
 		}
+		if (!this.shown) {
+			if (!this.prepared) {
+				this.prepared = true;
+				void this.load(paneId, cwd);
+			}
+			return;
+		}
+		this.prepared = true;
 		this.folder = cwd;
 		const frame = this.frames.get(cwd);
 		if (frame !== undefined) {
@@ -92,45 +117,69 @@ export class ToolsBar {
 		}
 		this.loading.add(folder);
 		try {
-			const { url, name } = await this.effects.open(paneId);
-			const frame = document.createElement('iframe');
-			frame.className = 'tools-frame';
-			frame.title = 'Tools';
-			frame.setAttribute('allow', 'clipboard-read; clipboard-write');
+			const { url, name } = await this.effects.open(paneId, false);
+			const iframe = document.createElement('iframe');
+			iframe.className = 'tools-frame';
+			iframe.title = 'Tools';
+			iframe.setAttribute('allow', 'clipboard-read; clipboard-write');
 			// The page reads its name as it starts, so the name comes before the address.
-			frame.setAttribute('name', name);
-			frame.src = url;
-			frame.hidden = true;
-			this.frameHost.append(frame);
-			keepRecent(this.frames, folder, frame, maxToolsPages).forEach(dropped => dropped.remove());
+			iframe.setAttribute('name', name);
+			iframe.src = url;
+			iframe.hidden = true;
+			this.frameHost.append(iframe);
+			const frame: ToolsFrame = { element: iframe, paneId, signIns: 0 };
+			keepRecent(this.frames, folder, frame, maxToolsPages).forEach(dropped => dropped.element.remove());
 			// Another pane may have the keyboard by now.
 			if (this.folder === folder) {
 				this.show(folder, frame);
 			}
 		} catch (error) {
-			this.effects.notice(error instanceof Error ? error.message : String(error));
+			// A page loaded ahead fails in silence: opening the bar tries again.
+			if (this.folder === folder) {
+				this.effects.notice(error instanceof Error ? error.message : String(error));
+			}
 		} finally {
 			this.loading.delete(folder);
 		}
 	}
 
-	private show(folder: string, frame: HTMLIFrameElement): void {
+	/** Loads a frame again, signed in. Its name, and so its folder, stays. */
+	private async signIn(frame: ToolsFrame): Promise<void> {
+		if (frame.signIns >= maxSignIns) {
+			return;
+		}
+		frame.signIns++;
+		try {
+			frame.element.src = (await this.effects.open(frame.paneId, true)).url;
+		} catch (error) {
+			this.effects.notice(error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	private show(folder: string, frame: ToolsFrame): void {
 		this.hideFrames();
-		frame.hidden = false;
+		frame.element.hidden = false;
 		keepRecent(this.frames, folder, frame, maxToolsPages);
 	}
 
 	private hideFrames(): void {
 		for (const frame of this.frames.values()) {
-			frame.hidden = true;
+			frame.element.hidden = true;
 		}
 	}
 
 	private readonly onMessage = (event: MessageEvent): void => {
-		const fromFrame = event.origin === this.effects.pageUrl && [...this.frames.values()].some(frame => event.source === frame.contentWindow);
+		const frame = event.origin === this.effects.pageUrl ? [...this.frames.values()].find(candidate => event.source === candidate.element.contentWindow) : undefined;
 		const data = event.data as { readonly type?: unknown; readonly command?: unknown } | null;
-		if (fromFrame && data?.type === 'opx:command' && data.command === 'openBrowser') {
+		if (frame === undefined) {
+			return;
+		}
+		if (data?.type === 'opx:command' && data.command === 'openBrowser') {
 			this.effects.openBrowser();
+		} else if (data?.type === 'opx:sign-in') {
+			void this.signIn(frame);
+		} else if (data?.type === 'opx:prefix') {
+			this.effects.takePrefix();
 		}
 	};
 

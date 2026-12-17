@@ -61,6 +61,12 @@ export class PrefixKeys {
 		this.armed = false;
 	}
 
+	/** Takes the prefix as pressed: a frame had the keyboard and passed it on. */
+	arm(now: number): void {
+		this.armed = true;
+		this.armedAt = now;
+	}
+
 	/**
 	 * Decides what a key press means.
 	 * @param now The time of the press in milliseconds; the prefix is dropped when its second key comes more than 2 s late.
@@ -81,8 +87,7 @@ export class PrefixKeys {
 				this.armed = false;
 				return 'pass';
 			}
-			this.armed = true;
-			this.armedAt = now;
+			this.arm(now);
 			return 'swallow';
 		}
 		if (!this.armed) {

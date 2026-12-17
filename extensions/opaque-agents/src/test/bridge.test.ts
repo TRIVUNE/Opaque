@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Bridge, ensureTerminal, type BridgeConnection, type ExtensionMessage } from '../bridge.ts';
-import type { Faces } from '../faces.ts';
 import type { HcStream } from '../hc/connection.ts';
 
 /** A stream that records what the relay does to it and lets the test push output. */
@@ -271,93 +270,33 @@ test('a new terminal without a folder starts in the default folder of the extens
 	assert.deepEqual(calls.map(([, params]) => (params as { cwd?: string }).cwd), ['C:/project', 'C:/project', 'C:/work']);
 });
 
-describe('Bridge face messages', () => {
-	const session = '11111111-1111-1111-1111-111111111111';
-
-	function faces(): { readonly fake: Pick<Faces, 'find' | 'open' | 'tools'>; readonly log: string[] } {
+describe('Bridge tools messages', () => {
+	test('opens the tools of the allowed terminal, and the browser when asked', async () => {
 		const log: string[] = [];
-		const fake: Pick<Faces, 'find' | 'open' | 'tools'> = {
-			tools: async address => { log.push(`tools ${address}`); return { url: 'http://tools', name: 'tools', folder: 'C:/work' }; },
-			find: async (paneId, address) => { log.push(`find ${paneId} ${address}`); return { session, busy: false, saved: true, atPrompt: false }; },
-			open: async (paneId, id, again) => { log.push(`open ${paneId} ${id} ${again}`); return { url: 'http://chat', name: 'chat' }; },
-		};
-		return { fake, log };
-	}
-
-	function bridgeWith(fake: Pick<Faces, 'find' | 'open' | 'tools'>, openBrowser?: () => void) {
 		const posted: ExtensionMessage[] = [];
 		const connection: BridgeConnection = {
 			call: async <T>() => ({}) as T,
 			onEvent: () => ({ dispose() { } }),
 			attach: async () => { throw new Error('unused'); },
 		};
-		return { bridge: new Bridge(connection, message => posted.push(message), allowed, undefined, fake, openBrowser), posted };
-	}
-
-	test('answers find and open with the address the extension allowed', async () => {
-		const { fake, log } = faces();
-		const { bridge, posted } = bridgeWith(fake);
-		bridge.handle({ type: 'faceFind', id: 1, paneId: 'p1' });
-		bridge.handle({ type: 'faceOpen', id: 2, paneId: 'p1', session, again: true });
-		await tick();
-		assert.deepEqual(log, [`find p1 t1`, `open p1 ${session} true`]);
-		assert.deepEqual(posted, [
-			{ type: 'result', id: 1, value: { session, busy: false, saved: true, atPrompt: false } },
-			{ type: 'result', id: 2, value: { url: 'http://chat', name: 'chat' } },
-		]);
-	});
-
-	test('refuses bad pane ids, sessions and flags with an answer', async () => {
-		const { fake, log } = faces();
-		const { bridge, posted } = bridgeWith(fake);
+		const openTools = async (address: string, again: boolean) => { log.push(`tools ${address} ${again}`); return { url: 'http://tools', name: 'tools' }; };
+		const bridge = new Bridge(connection, message => posted.push(message), allowed, undefined, openTools, () => { log.push('browser'); });
 		const warn = console.warn;
 		console.warn = () => { };
 		try {
-			bridge.handle({ type: 'faceFind', id: 1, paneId: 'other' });
-			bridge.handle({ type: 'faceOpen', id: 2, paneId: 'p1', session: 'not-a-uuid', again: false });
-			bridge.handle({ type: 'faceOpen', id: 3, paneId: 'p1', session, again: 'yes' as never });
-			await tick();
-		} finally {
-			console.warn = warn;
-		}
-		assert.deepEqual(log, []);
-		assert.deepEqual(posted.map(message => message.type), ['result', 'result', 'result']);
-		assert.deepEqual(posted.map(message => (message as { id: number }).id), [1, 2, 3]);
-		assert.deepEqual(posted.map(message => typeof (message as { error?: string }).error), ['string', 'string', 'string']);
-	});
-
-	test('refuses both face messages when no face switcher was given', async () => {
-		const posted: ExtensionMessage[] = [];
-		const bridge = new Bridge({ call: async <T>() => ({}) as T, onEvent: () => ({ dispose() { } }), attach: async () => { throw new Error('unused'); } }, message => posted.push(message), allowed);
-		const warn = console.warn;
-		console.warn = () => { };
-		try {
-			bridge.handle({ type: 'faceFind', id: 1, paneId: 'p1' });
-			bridge.handle({ type: 'faceOpen', id: 2, paneId: 'p1', session, again: false });
-			await tick();
-		} finally {
-			console.warn = warn;
-		}
-		assert.deepEqual(posted.map(message => (message as { error?: string }).error), ['The request was refused', 'The request was refused']);
-	});
-
-	test('opens the tools of the allowed terminal, and the browser when asked', async () => {
-		const { fake, log } = faces();
-		const { bridge, posted } = bridgeWith(fake, () => { log.push('browser'); });
-		const warn = console.warn;
-		console.warn = () => { };
-		try {
-			bridge.handle({ type: 'toolsOpen', id: 1, paneId: 'p1' });
-			bridge.handle({ type: 'toolsOpen', id: 2, paneId: 'other' });
+			bridge.handle({ type: 'toolsOpen', id: 1, paneId: 'p1', again: true });
+			bridge.handle({ type: 'toolsOpen', id: 2, paneId: 'other', again: false });
+			bridge.handle({ type: 'toolsOpen', id: 3, paneId: 'p1', again: 'yes' as never });
 			bridge.handle({ type: 'openBrowser' });
 			await tick();
 		} finally {
 			console.warn = warn;
 		}
-		assert.deepEqual(log, ['tools t1', 'browser']);
+		assert.deepEqual(log, ['tools t1 true', 'browser']);
 		assert.deepEqual(posted, [
 			{ type: 'result', id: 2, error: 'The request was refused' },
-			{ type: 'result', id: 1, value: { url: 'http://tools', name: 'tools', folder: 'C:/work' } },
+			{ type: 'result', id: 3, error: 'The request was refused' },
+			{ type: 'result', id: 1, value: { url: 'http://tools', name: 'tools' } },
 		]);
 	});
 });

@@ -21,8 +21,7 @@ import {
   useVisibleThreadShells,
 } from "../state/entities";
 import { useEnvironments } from "../state/environments";
-import { isChatPane, isSameFolder, opxView } from "../opx/host";
-import { OpenSession } from "../opx/OpenSession";
+import { isSameFolder, opxView } from "../opx/host";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
@@ -33,9 +32,6 @@ function ChatIndexRouteView() {
     if (environments.length === 0) return <HostedEmptyState />;
   }
 
-  if (isChatPane && opxView?.folder != null && opxView.session !== null) {
-    return <OpenSession folder={opxView.folder} session={opxView.session} />;
-  }
   return <IndexDraftLanding />;
 }
 

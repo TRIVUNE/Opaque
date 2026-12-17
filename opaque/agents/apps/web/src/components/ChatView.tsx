@@ -346,7 +346,7 @@ import {
 	type ComposerPromptHistory,
 } from "./chat/composerPromptHistory";
 import { isPartOfWindow, isToolsPane, tellOpx } from "../opx/host";
-import { useOpxChat, useOpxTools } from "../opx/useOpxPanes";
+import { useOpxTools } from "../opx/useOpxPanes";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
@@ -2240,7 +2240,6 @@ export default function ChatView(props: ChatViewProps) {
 		}
 	};
 	const onInterruptStable = useStableCallback(onInterrupt);
-	useOpxChat({ ready: activeThread !== undefined, working: isWorking, stop: onInterruptStable });
 	// oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window listener for the desktop snapshot event that focuses the composer
 	useEffect(
 		() => (embedded || poppedOut ? undefined : subscribeSnapShotComposerFocus(focusComposerStable)),

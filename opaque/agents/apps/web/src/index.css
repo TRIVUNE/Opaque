@@ -2979,10 +2979,10 @@ svg.lucide {
 }
 
 /*
- * A part of an OPX window (the pane of the IDE, a chat or the tools of the Multiplexer): only the conversation, with the
+ * A part of an OPX window (the pane of the IDE, the tools of the Multiplexer): only the conversation, with the
  * box to write in at the bottom, at any width, or only the tools. The lists, headers and buttons belong to the window.
  */
-html:is([data-opx="pane"], [data-opx="chat"], [data-opx="tools"]) {
+html:is([data-opx="pane"], [data-opx="tools"]) {
   & [data-slot="sidebar"],
   & [data-chat-header],
   & [data-sidebar-control],

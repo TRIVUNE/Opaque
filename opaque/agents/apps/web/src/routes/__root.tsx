@@ -1,4 +1,5 @@
 import { NeovimLine } from "../opx/NeovimLine";
+import { SignInAgain } from "../opx/SignInAgain";
 import { type ServerLifecycleWelcomePayload } from "@t3tools/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
@@ -163,6 +164,7 @@ function RootRouteView() {
         <SharedTooltipProvider>
           <RootRouteBranch />
           <NeovimLine />
+          <SignInAgain />
         </SharedTooltipProvider>
       </AnchoredToastProvider>
     </ToastProvider>

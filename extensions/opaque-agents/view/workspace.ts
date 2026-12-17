@@ -8,9 +8,9 @@
 // pure split tree of `splitTree.ts`.
 
 import type { WebviewMessage } from '../src/bridge.ts';
+import type { ToolsPage } from '../src/tools.ts';
 import { element } from './dom.ts';
 import { Dragger, type DragHost } from './drag.ts';
-import type { FaceFindResult, FaceOpenResult } from './faceSwitch.ts';
 import { defaultBindings, isModifierKey, PrefixKeys, type ActionName } from './keys.ts';
 import { numberDuplicates } from './names.ts';
 import { Navigation, type NavigationHost, type Place } from './navigation.ts';
@@ -20,28 +20,17 @@ import { nameLabel, TerminalPane, type TerminalPaneEvents } from './terminalPane
 import { ToolsBar } from './toolsBar.ts';
 import { closedLabel, staleClosed, UndoStack, type ClosedItem } from './undo.ts';
 
-/** The result of opening the tools view for a pane. */
-export interface ToolsOpenResult {
-	readonly url: string;
-	readonly name: string;
-	readonly folder: string;
-}
-
 /** What the workspace needs of the page around it. */
 export interface WorkspaceHost {
 	send(message: WebviewMessage): void;
 	/** Runs a shell in a new `hc` terminal for the pane, and returns its address. The extension allows the pane to attach it. */
 	newTerminal(paneId: string, cwd?: string): Promise<string>;
 	call<T>(method: string, params: object): Promise<T>;
-	/** Looks for the Claude session of a pane's terminal. */
-	faceFind(paneId: string): Promise<FaceFindResult>;
-	/** Opens the page's chat of a session found for a pane. */
-	faceOpen(paneId: string, session: string, again: boolean): Promise<FaceOpenResult>;
-	/** Opens the tools view for the folder of a pane's terminal. */
-	toolsOpen(paneId: string): Promise<ToolsOpenResult>;
+	/** Opens the tools view for the folder of a pane's terminal; `again` asks for a new sign-in. */
+	toolsOpen(paneId: string, again: boolean): Promise<ToolsPage>;
 	/** Asks the extension to open the browser. */
 	openBrowser(): void;
-	/** The chat page's origin, which the webview allows as a frame. */
+	/** The tools page's origin, which the webview allows as a frame. */
 	readonly pageUrl: string;
 	/** The place of the tabs the user chose last time. */
 	loadPlace(): Place | undefined;
@@ -111,8 +100,9 @@ export class Workspace {
 		frame.append(this.stage);
 		main.append(this.nav.strip, frame);
 		this.tools = new ToolsBar({
-			open: paneId => this.host.toolsOpen(paneId),
+			open: (paneId, again) => this.host.toolsOpen(paneId, again),
 			openBrowser: () => this.host.openBrowser(),
+			takePrefix: () => this.takePrefix(),
 			loadWidth: () => this.host.loadToolsWidth(),
 			saveWidth: width => this.host.saveToolsWidth(width),
 			notice: text => this.showNotice(text),
@@ -214,10 +204,6 @@ export class Workspace {
 		const events: TerminalPaneEvents = {
 			send: message => this.host.send(message),
 			notice: text => this.showNotice(text),
-			faceFind: paneId => this.host.faceFind(paneId),
-			faceOpen: (paneId, session, again) => this.host.faceOpen(paneId, session, again),
-			faceChanged: () => this.updateNames(),
-			pageUrl: this.host.pageUrl,
 			isDragging: () => this.dragging,
 			beforeKey: event => !this.handleKey(event),
 			wantsFocus: paneId => this.activeTab?.focused === paneId && !this.renaming,
@@ -406,6 +392,13 @@ export class Workspace {
 	}
 
 	// ----- keys ----------------------------------------------------------------------------------------------
+
+	/** `Alt+W` was pressed in the tools bar: the panes get the keyboard, and the next key is the second one. */
+	private takePrefix(): void {
+		window.focus();
+		(this.activeTab === undefined ? undefined : this.panes.get(this.activeTab.focused))?.focus();
+		this.keys.arm(Date.now());
+	}
 
 	/** Runs the prefix keys. Returns whether the workspace took the key. */
 	private handleKey(event: KeyboardEvent): boolean {

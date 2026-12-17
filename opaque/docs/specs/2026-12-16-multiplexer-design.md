@@ -1,4 +1,6 @@
-# The multiplexer: terminals, with a chat face on every agent pane
+# The multiplexer: terminals, with tools at the right
+
+**Changed 2026-12-17 (user; ADR 0009):** no chat in the Multiplexer. Every pane is a terminal only; what this file says about a chat or a face switch no longer holds, and that section is removed. New: our own side panel in place of T3's page (task 4b), and a History list of past conversations (task 4c).
 
 Status: approved by the user 2026-12-16, with the bar of chips and the inbox added; build all tasks in one go. Builds on `2026-12-16-agents-view-design.md` (server `hc`, Ghostty renderer, split tree, `Alt+W` keys: all built). Where the two differ, this file wins. Pictures: `.workers/proto-agents/one-1.png` and `one-2.png` (T3's real page with the panes drawn in; the chat in the pane is a real one).
 
@@ -44,33 +46,11 @@ Status: approved by the user 2026-12-16, with the bar of chips and the inbox add
 
 **Icons.** Claude, OpenAI, Antigravity, Cursor and the others from T3's `Icons.tsx` (MIT; the marks belong to their companies and only name the program). PowerShell, bash, git, node, python, vim and so on from the fonts OPX ships (codicons, Symbols Nerd Font). Rex's rule: one glyph for each program, a plain terminal for the rest.
 
-## The face switch
-
-A Claude Code session is one file that both faces read and write. Seen 2026-12-16: a session started by `claude` was imported by T3, answered there with its memory, and T3's messages were added to the same file under the same id.
-
-**Terminal to chat**
-1. OPX reads the session of the pane: `hc` gives the process id of the foreground program, and Claude Code keeps `~/.claude/sessions/<pid>.json` with `sessionId`, `cwd` and `status`.
-2. If Claude is idle, OPX ends it in the terminal (Ctrl+C twice). The terminal itself stays.
-3. OPX makes the folder a T3 project if it is none, and imports this one session.
-4. The pane shows T3's chat of it (thread `import:claudeAgent:<session id>`), without T3's side panel, header and mode line.
-
-**Chat to terminal**
-1. OPX waits until T3 has no turn running, and closes T3's hold on the session.
-2. The terminal shows again and runs `claude --resume <session id>`.
-
-**Rules**
-- Never both at once: two programs writing one session can damage it. A switch while the agent works asks: "Claude is working. Switch when it is done, or stop it now?"
-- The chat starts with T3's "approval required" permissions, not "full access". The user can change it in the chat.
-- A pane with no agent has no switch. Claude Code is first; Codex follows with `codex resume`, once it is installed here to test.
-- If the sessions file is missing (Claude Code may change it), the switch is off and says why. Nothing is guessed.
-
 ## How it is built
 
 | Part | Copied or existing | New |
 | --- | --- | --- |
-| Chat in a pane | T3's page in an iframe; the `pane` view in `src/opx/host.ts` shows only the conversation | a view name `chat`, and one for each pane |
 | Tools at the right | T3's `ChatRightPanel` with its maximized state | a view name `tools` that shows only the panel |
-| Import of one session | `AgentSessionImporter` (it imports a whole project) | an optional `providerSessionId` filter |
 | Browser | VS Code's own browser editor, in a group at the right | T3's Browser row asks OPX to open it |
 | Chips | `git status --porcelain=v2 --branch`, `git diff --shortstat HEAD`, `gh pr view --json`; Claude's account from `~/.claude.json` | the bar and Edit Bar; refreshed on focus and when a program ends, never more than once in 5 s |
 | Inbox | `hc`'s `status` and `finished` events, `doc.set`; VS Code's notifications for Windows | the list, unread count, the rules above |
@@ -84,11 +64,13 @@ The engine must be built from `opaque/agents`. Today it runs from `.build/t3-pag
 
 1. **One T3 source.** Bring the differences of `.build/t3-page` into `opaque/agents`, build from there, page loads and signs in. *Check:* a chat answers in the IDE's left pane.
 2. **Names and look.** Multiplexer everywhere the user reads it, the `Code | Multiplexer` switch in both windows, flat panes, T3's rows, icons. *Check:* picture beside `one-1.png`; a click switches both ways.
-3. **Chat face.** Views `chat` and the one-session import; the switch in the pane header with its rules. *Check:* a word told in the terminal is known in the chat, and the other way round; a switch while working asks first.
+3. ~~Chat face.~~ Built, then removed 2026-12-17 (ADR 0009).
 4. **Right side bar.** View `tools`, the browser beside it, open and close. *Check:* a file, the diff and a local web page, each opened from a pane in two different folders.
+   - 4b. **Our own side panel.** Files, Diff, Pull request, Terminal and Browser drawn by the Multiplexer's own page, in the look of T3's panel; the data from the disk, `git`, `gh` and `hc`. T3's page and engine then leave the Multiplexer. Own design first. *Check:* the check of task 4, with no T3 engine running; the first opening timed against T3's page.
+   - 4c. **History.** Past conversations with Claude, Codex and the other agents in the side bar, by folder and date, with search. A click continues one in a terminal in its folder (`claude --resume <id>`, `codex resume <id>`). The agents' own files are only read. Own design first. *Check:* an old Claude session goes on with its memory; a list of all sessions opens without a wait.
 5. **Bar of chips**, with Edit Bar. *Check:* right for two panes on two branches; a folder without git shows only its folder; a chip moved and removed is still so after a restart.
 6. **Inbox.** *Check:* one message each for a question, an end, a failure and a program that died; none for the pane in view; the count goes down on reading; a Windows message while OPX is behind another window.
-7. **Keep the layout** (Task 7 of plan 1): tabs, names and the face of each pane on the server with `doc.set`. *Check:* OPX closed and opened again.
+7. **Keep the layout** (Task 7 of plan 1): tabs and names on the server with `doc.set`. *Check:* OPX closed and opened again.
 8. **Finish the Warp changes.** List what the user asked for from Warp earlier, check each in the real window, add what is missing. *Check:* the list, each line with a picture or a reason.
 9. **Rename and colour a terminal**, as in Warp: each PowerShell session gets a name and a colour the user picks. *Check:* a renamed, coloured session is the same after OPX is closed and opened.
 10. **One agents panel in the IDE** for Claude, Codex and the other agents, on the user's own subscriptions, on T3's page, which OPX already runs. Copilot stays separate, with its own chat and its autocomplete (user, 2026-12-16). Reference for the look: the Claude Code extension for VS Code. *Check:* a message answered by each agent in the list; Copilot's chat and completions work as before.
@@ -102,5 +84,5 @@ The engine must be built from `opaque/agents`. Today it runs from `.build/t3-pag
 ## Risks
 
 - Task 1 is the least certain: the page's build broke the connection once before (B21).
-- Claude Code's sessions file is not a documented interface. It is read in one place, behind one function.
+- Claude Code's saved sessions are not a documented interface. It is read in one place, behind one function.
 - `gh` is not signed in on this PC, so the pull request stays empty until the user runs `gh auth login`.

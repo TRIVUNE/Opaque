@@ -258,8 +258,6 @@ export class AgentSessionScanner extends Context.Service<
     readonly recentThreads: (
       workspaceRoot: string,
       completedSources?: ReadonlyArray<AgentSessionImportSource>,
-      /** OPX: read only the transcripts of this session; their file names hold its id. */
-      providerSessionId?: string,
     ) => Stream.Stream<AgentSessionRecentThread, AgentSessionScanError>;
   }
 >()("t3/project/AgentSessionScanner") {}
@@ -294,26 +292,6 @@ interface MetadataReadBudget {
   operationsRemaining: number;
   recordsRemaining: number;
   truncated: boolean;
-}
-
-/**
- * The enabled accounts of one agent: the configured ones, and the default one that exists
- * without being configured. The default account comes first.
- */
-function enabledInstances(
-  configured: Readonly<Record<string, ProviderInstanceConfig>>,
-  source: "claudeAgent" | "codex" | "pi",
-) {
-  const all = Object.entries(configured).filter(([, instance]) => instance.driver === source);
-  if (!Object.hasOwn(configured, source)) {
-    all.push([source, { driver: ProviderDriverKind.make(source) }]);
-  }
-  return all
-    .filter(([, instance]) => resolveProviderInstanceEnabled(instance))
-    .map(([instanceId, config]) => ({ instanceId: ProviderInstanceId.make(instanceId), config }))
-    .sort(
-      (left, right) => Number(right.instanceId === source) - Number(left.instanceId === source),
-    );
 }
 
 function splitOperationBudget(budget: number, count: number): Array<number> {
@@ -1997,7 +1975,32 @@ export const make = Effect.gen(function* () {
     let metadataTruncated = false;
 
     for (const source of ["claudeAgent", "codex", "pi"] as const) {
-      const instances = enabledInstances(settings.providerInstances, source);
+      const instances: Array<{
+        readonly instanceId: ProviderInstanceId;
+        readonly config: ProviderInstanceConfig;
+      }> = Object.entries(settings.providerInstances)
+        .filter(
+          ([, instance]) => instance.driver === source && resolveProviderInstanceEnabled(instance),
+        )
+        .map(([instanceId, config]) => ({
+          instanceId: ProviderInstanceId.make(instanceId),
+          config,
+        }));
+      if (!Object.hasOwn(settings.providerInstances, source)) {
+        const defaultInstance = {
+          instanceId: ProviderInstanceId.make(source),
+          config: { driver: ProviderDriverKind.make(source) },
+        };
+        if (resolveProviderInstanceEnabled(defaultInstance.config)) {
+          instances.push(defaultInstance);
+        }
+      }
+
+      instances.sort((left, right) => {
+        const leftDefault = left.instanceId === source ? 0 : 1;
+        const rightDefault = right.instanceId === source ? 0 : 1;
+        return leftDefault - rightDefault;
+      });
       const homes: Array<{ homePath: string; providerInstanceId: ProviderInstanceId }> = [];
       const seenHomes = new Set<string>();
       for (const { instanceId, config: instance } of instances) {
@@ -2221,63 +2224,9 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  /**
-   * The transcript of one Claude session, looked up by its file name in the folder Claude Code keeps for
-   * the workspace. A terminal asks for its session moments after it was written, so the cached listing
-   * does not have it, and listing every conversation again takes far too long.
-   */
-  const findNamedClaudeSession = Effect.fn("AgentSessionScanner.findNamedClaudeSession")(function* (
-    root: string,
-    providerSessionId: string,
-  ) {
-    const found: Array<RawCandidate> = [];
-    if (!/^[\w-]+$/.test(providerSessionId)) return found;
-    const settings = yield* serverSettings.getSettings.pipe(
-      Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-settings", cause })),
-    );
-    const instances = enabledInstances(settings.providerInstances, "claudeAgent");
-    const projectDirectory = root.replace(/[^a-zA-Z0-9]/g, "-");
-    for (const { instanceId, config: instance } of instances) {
-      const config = decodeClaudeSettings(instance.config ?? {});
-      if (Option.isNone(config)) continue;
-      const configured = instance.environment?.findLast(
-        (variable) => variable.name === "CLAUDE_CONFIG_DIR",
-      )?.value;
-      const homePath = resolveClaudeConfigDir(
-        config.value.homePath,
-        typeof configured === "string" ? configured : hostEnvironment.CLAUDE_CONFIG_DIR,
-      );
-      // Accounts can share a folder. Its session belongs to the first of them.
-      if (found.some((candidate) => candidate.homePath === homePath)) continue;
-      const filePath = path.join(
-        homePath,
-        "projects",
-        projectDirectory,
-        `${providerSessionId}.jsonl`,
-      );
-      const stats = yield* statOption(filePath);
-      if (Option.isNone(stats) || stats.value.type !== "File") continue;
-      const mtimeMs = Option.match(stats.value.mtime, {
-        onNone: () => null,
-        onSome: (date) => date.getTime(),
-      });
-      found.push({
-        cwd: root,
-        source: "claudeAgent",
-        providerInstanceId: instanceId,
-        homePath,
-        threadCount: 1,
-        lastActiveAtMs: mtimeMs,
-        transcripts: [{ filePath, mtimeMs }],
-      });
-    }
-    return found;
-  });
-
   const prepareRecentThreads = Effect.fn("AgentSessionScanner.prepareRecentThreads")(function* (
     workspaceRoot: string,
     completedSources: ReadonlyArray<AgentSessionImportSource>,
-    providerSessionId?: string,
   ) {
     const root = path.resolve(expandHomePath(workspaceRoot, homeDir));
     const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
@@ -2288,21 +2237,11 @@ export const make = Effect.gen(function* () {
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
     const cutoffMs = nowMs - RECENT_THREAD_WINDOW_MS;
 
-    const namedSession =
-      providerSessionId === undefined ? [] : yield* findNamedClaudeSession(root, providerSessionId);
-    let candidates: ReadonlyArray<RawCandidate> = namedSession;
-    if (namedSession.length === 0) {
-      // Imports recorded since a budget-truncated collection can free budget for transcripts it cut off.
-      // A session asked for by name may be newer than the cached listing.
-      if (
-        cachedCandidates === null ||
-        cachedCandidates.metadataTruncated ||
-        providerSessionId !== undefined
-      ) {
-        cachedCandidates = yield* collectCandidates();
-      }
-      candidates = cachedCandidates.candidates;
+    // Imports recorded since a budget-truncated collection can free budget for transcripts it cut off.
+    if (cachedCandidates === null || cachedCandidates.metadataTruncated) {
+      cachedCandidates = yield* collectCandidates();
     }
+    const { candidates } = cachedCandidates;
 
     // The scan counts a linked worktree's sessions toward its main checkout, so import them with it.
     const candidateDirectories = candidates.flatMap((candidate) => {
@@ -2480,13 +2419,7 @@ export const make = Effect.gen(function* () {
       }
       return prefixes.flat();
     });
-    const wantedTranscripts =
-      providerSessionId === undefined
-        ? eligibleTranscripts
-        : eligibleTranscripts.filter(({ transcript }) =>
-            path.basename(transcript.filePath).includes(providerSessionId),
-          );
-    return Stream.fromIteratorSucceed(wantedTranscripts.values(), 1).pipe(
+    return Stream.fromIteratorSucceed(eligibleTranscripts.values(), 1).pipe(
       Stream.mapEffect(({ candidate, transcript }) =>
         Effect.gen(function* () {
           const completed = completedByFile.get(
@@ -2622,8 +2555,7 @@ export const make = Effect.gen(function* () {
   const recentThreads: AgentSessionScanner["Service"]["recentThreads"] = (
     workspaceRoot,
     completedSources = [],
-    providerSessionId,
-  ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources, providerSessionId));
+  ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources));
 
   return AgentSessionScanner.of({ scan, recentThreads });
 });

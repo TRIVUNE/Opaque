@@ -100,51 +100,6 @@ export function isNativeHistoryPending(input: {
   return input.historyOrigin !== "v1_import" && !input.hasRun;
 }
 
-/**
- * OPX: the messages of a transcript after the last turn the thread holds: what `claude --resume` in a
- * terminal added. Turns are compared by the user's messages, because the chat and the transcript can
- * cut the agent's text differently. The longest run of equal messages wins, so a repeated "yes" does
- * not count as the place to go on. Null when no turn matches.
- */
-export function messagesAfterStored<Message extends { readonly role: string; readonly text: string }>(
-  stored: ReadonlyArray<{ readonly role: string; readonly text: string }>,
-  transcript: ReadonlyArray<Message>,
-): ReadonlyArray<Message> | null {
-  const held = stored.filter(({ role }) => role === "user").map(({ text }) => text);
-  const turns = transcript.flatMap(({ role, text }, index) =>
-    role === "user" ? [{ index, text }] : [],
-  );
-  let lastHeld = -1;
-  let longest = 0;
-  for (let turn = 0; turn < turns.length; turn++) {
-    let length = 0;
-    while (
-      length <= turn &&
-      length < held.length &&
-      turns[turn - length]?.text === held[held.length - 1 - length]
-    ) {
-      length++;
-    }
-    if (length > longest) {
-      longest = length;
-      lastHeld = turn;
-    }
-  }
-  if (lastHeld === -1) return null;
-  const next = turns[lastHeld + 1];
-  return next === undefined ? [] : transcript.slice(next.index);
-}
-
-/** OPX: whether a runtime row is the one that resumes this native session. */
-function resumesSession(resumeCursor: unknown, providerSessionId: string): boolean {
-  return (
-    typeof resumeCursor === "object" &&
-    resumeCursor !== null &&
-    "resume" in resumeCursor &&
-    resumeCursor.resume === providerSessionId
-  );
-}
-
 function dateTime(value: string): DateTime.Utc {
   return DateTime.makeUnsafe(value);
 }
@@ -222,11 +177,7 @@ const make = Effect.gen(function* () {
     // Imports run in full access, except under a policy ceiling: then in the project's default,
     // which the policy keeps under it, so imported threads never sit above the ceiling.
     const runtimeMode =
-      input.runtimeMode !== undefined
-        ? isRuntimeModeAbove(input.runtimeMode, ceiling)
-          ? (ceiling ?? input.runtimeMode)
-          : input.runtimeMode
-        : ceiling === undefined
+      ceiling === undefined
         ? DEFAULT_RUNTIME_MODE
         : yield* settingsService.getSettings.pipe(
             Effect.mapError(
@@ -263,11 +214,7 @@ const make = Effect.gen(function* () {
         ),
       );
     })).flat();
-    const outcomes = scanner.recentThreads(
-      project.workspaceRoot,
-      completedSources,
-      input.providerSessionId,
-    );
+    const outcomes = scanner.recentThreads(project.workspaceRoot, completedSources);
     const importedThreadIds = new Set<ThreadId>();
     let importedCount = 0;
     let skippedCount = 0;
@@ -363,24 +310,6 @@ const make = Effect.gen(function* () {
                     const key = `${role}:${text}`;
                     unmatched.set(key, (unmatched.get(key) ?? 0) + 1);
                   }
-                  if (input.providerSessionId !== undefined) {
-                    const added = messagesAfterStored(stored, thread.messages);
-                    if (added === null) return false;
-                    if (added.length === 0) return true;
-                    yield* eventSink.write({
-                      events: yield* Effect.forEach(
-                        added.flatMap((message, index) =>
-                          messageEvents({ threadId, index: stored.length + index, message }),
-                        ),
-                        (event) =>
-                          Effect.map(idAllocator.allocate.event({ threadId }), (id) => ({
-                            ...event,
-                            id,
-                          })),
-                      ),
-                    });
-                    return true;
-                  }
                   const holdsAll = thread.messages.every(({ role, text }) => {
                     const key = `${role}:${text}`;
                     const left = unmatched.get(key) ?? 0;
@@ -454,9 +383,8 @@ const make = Effect.gen(function* () {
             createdAt,
             updatedAt,
             archivedAt: null,
-            // OPX: a session taken over by a chat is in use, not history.
-            settledOverride: input.providerSessionId === undefined ? "settled" : null,
-            settledAt: input.providerSessionId === undefined ? updatedAt : null,
+            settledOverride: "settled",
+            settledAt: updatedAt,
             unsettledAt: null,
             snoozedUntil: null,
             snoozedAt: null,
@@ -573,26 +501,7 @@ const make = Effect.gen(function* () {
       }),
     );
 
-    if (input.providerSessionId === undefined) {
-      return { importedCount, skippedCount } satisfies AgentSessionImportResult;
-    }
-    // A thread started in the chat owns its session, so the import above made no second one.
-    const sessionId = input.providerSessionId;
-    const owners = yield* Effect.forEach(
-      runtimeRows.filter((runtime) => resumesSession(runtime.resumeCursor, sessionId)),
-      (runtime) => Effect.option(orchestrator.getThreadRecords(runtime.threadId, [])),
-    );
-    const threadId =
-      [...importedThreadIds][0] ??
-      owners
-        .flatMap(Option.toArray)
-        .find(({ thread }) => thread.projectId === input.projectId && thread.deletedAt === null)
-        ?.thread.id;
-    return {
-      importedCount,
-      skippedCount,
-      ...(threadId === undefined ? {} : { threadId }),
-    } satisfies AgentSessionImportResult;
+    return { importedCount, skippedCount } satisfies AgentSessionImportResult;
   });
 
   /**

@@ -7,9 +7,9 @@
 // flow-control credit only after this page confirms that it wrote the bytes.
 
 import type { ExtensionMessage, WebviewMessage } from '../src/bridge.ts';
-import type { FaceFindResult, FaceOpenResult } from './faceSwitch.ts';
+import type { ToolsPage } from '../src/tools.ts';
 import { assetUrls } from './ghostty/compat.ts';
-import { Workspace, type ToolsOpenResult, type WorkspaceHost } from './workspace.ts';
+import { Workspace, type WorkspaceHost } from './workspace.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: WebviewMessage): void; getState(): unknown; setState(state: unknown): void };
 
@@ -63,9 +63,7 @@ const host: WorkspaceHost = {
 	},
 	savePlace: place => vscode.setState({ ...readState(), place }),
 	call: <T>(method: string, params: object) => ask<T>(id => ({ type: 'call', id, method, params })),
-	faceFind: paneId => ask<FaceFindResult>(id => ({ type: 'faceFind', id, paneId })),
-	faceOpen: (paneId, session, again) => ask<FaceOpenResult>(id => ({ type: 'faceOpen', id, paneId, session, again })),
-	toolsOpen: paneId => ask<ToolsOpenResult>(id => ({ type: 'toolsOpen', id, paneId })),
+	toolsOpen: (paneId, again) => ask<ToolsPage>(id => ({ type: 'toolsOpen', id, paneId, again })),
 	openBrowser: () => vscode.postMessage({ type: 'openBrowser' }),
 	loadToolsWidth: () => {
 		const width = readState().toolsWidth;
@@ -96,7 +94,7 @@ function showProblem(text: string): void {
 }
 
 window.addEventListener('message', (event: MessageEvent<ExtensionMessage>) => {
-	// The chat iframe shares the page's origin: a message from it must never answer an extension call.
+	// The tools frames post to this page too: a message from one must never answer an extension call.
 	if (pageUrl !== '' && event.origin === pageUrl) {
 		return;
 	}

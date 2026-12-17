@@ -1,6 +1,6 @@
 # 0008: The multiplexer stays the window; each pane can show T3's chat
 
-Status: proposed 2026-12-16, from the user's messages of that day; waiting for the yes to build. Replaces the removal of T3 Code in step 5 of `specs/2026-12-16-agents-view-design.md`.
+Status: replaced 2026-12-17 by ADR 0009 (terminals only). First proposed 2026-12-16. Replaces the removal of T3 Code in step 5 of `specs/2026-12-16-agents-view-design.md`.
 
 T3 Code's page and engine stay in OPX. The window is our terminal multiplexer on `hc`, and one pane at a time switches between its terminal and T3's chat of the same session. T3's tools panel (files, diff, pull request) opens at the right. The user's T3 chats are **not** deleted.
 

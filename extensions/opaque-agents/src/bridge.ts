@@ -5,7 +5,7 @@
 // The relay between the Agents webview and the `hc` connection: the webview's messages become calls and frames,
 // and the connection's output and events become messages to the webview. This module does not import `vscode`.
 
-import type { Faces } from './faces.ts';
+import type { ToolsPage } from './tools.ts';
 import type { Disposable, HcStream } from './hc/connection.ts';
 
 /** Messages from the webview to the extension. */
@@ -20,15 +20,14 @@ export type WebviewMessage =
 	| { readonly type: 'call'; readonly id: number; readonly method: string; readonly params?: object }
 	/** A new terminal for a pane: the extension runs it (the default shell) and allows the pane to attach it. */
 	| { readonly type: 'newTerminal'; readonly id: number; readonly paneId: string; readonly cwd?: string }
-	/** Looks for the Claude Code session in a pane's terminal. */
-	| { readonly type: 'faceFind'; readonly id: number; readonly paneId: string }
-	/** Opens a chat of a session the extension found for a pane. */
-	| { readonly type: 'faceOpen'; readonly id: number; readonly paneId: string; readonly session: string; readonly again: boolean }
 	/** Opens the tools view for the folder of a pane's terminal. */
-	| { readonly type: 'toolsOpen'; readonly id: number; readonly paneId: string }
+	| { readonly type: 'toolsOpen'; readonly id: number; readonly paneId: string; readonly again: boolean }
 	/** Asks the extension to open the browser. */
 	| { readonly type: 'openBrowser' }
 	| { readonly type: 'retry' };
+
+/** Opens the tools page for the folder of a terminal; `again` asks for a new sign-in. */
+type OpenTools = (address: string, again: boolean) => Promise<ToolsPage>;
 
 /** Messages from the extension to the webview. */
 export type ExtensionMessage =
@@ -57,7 +56,6 @@ function ownBuffer(bytes: Uint8Array): ArrayBuffer {
 
 /** The methods the webview may call on `hc`. */
 const allowedMethods: ReadonlySet<string> = new Set(['terminal.list', 'terminal.get', 'terminal.run', 'terminal.label', 'terminal.kill', 'terminal.keep', 'doc.get', 'doc.set']);
-const sessionPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const maxInputBytes = 1024 * 1024;
 const maxGrid = 1000;
 
@@ -100,8 +98,8 @@ export class Bridge {
 	private disposed = false;
 	private readonly connection: BridgeConnection;
 	private readonly post: (message: ExtensionMessage) => void;
-	/** Finds and opens the Claude session of a pane, when the extension host provided it. */
-	private readonly faces?: Pick<Faces, 'find' | 'open' | 'tools'>;
+	/** Opens the tools page of a terminal, when the extension host provided it. */
+	private readonly openTools?: OpenTools;
 	/** Opens the browser when the page asks. */
 	private readonly openBrowser?: () => void;
 
@@ -113,8 +111,8 @@ export class Bridge {
 	/** The folder a new terminal starts in when the view names none. */
 	private readonly defaultCwd?: string;
 
-	constructor(connection: BridgeConnection, post: (message: ExtensionMessage) => void, allowed: ReadonlyMap<string, string>, defaultCwd?: string, faces?: Pick<Faces, 'find' | 'open' | 'tools'>, openBrowser?: () => void) {
-		this.faces = faces;
+	constructor(connection: BridgeConnection, post: (message: ExtensionMessage) => void, allowed: ReadonlyMap<string, string>, defaultCwd?: string, openTools?: OpenTools, openBrowser?: () => void) {
+		this.openTools = openTools;
 		this.openBrowser = openBrowser;
 		this.defaultCwd = defaultCwd;
 		this.allowed = new Map(allowed);
@@ -148,13 +146,8 @@ export class Bridge {
 			case 'call':
 				return typeof value.id === 'number' && typeof value.method === 'string' && allowedMethods.has(value.method)
 					&& (value.params === undefined || (typeof value.params === 'object' && value.params !== null));
-			case 'faceFind':
-				return this.faces !== undefined && typeof value.id === 'number' && typeof value.paneId === 'string' && this.allowed.has(value.paneId);
-			case 'faceOpen':
-				return this.faces !== undefined && typeof value.id === 'number' && typeof value.paneId === 'string' && this.allowed.has(value.paneId)
-					&& typeof value.session === 'string' && sessionPattern.test(value.session) && typeof value.again === 'boolean';
 			case 'toolsOpen':
-				return this.faces !== undefined && typeof value.id === 'number' && typeof value.paneId === 'string' && this.allowed.has(value.paneId);
+				return this.openTools !== undefined && typeof value.id === 'number' && typeof value.paneId === 'string' && this.allowed.has(value.paneId) && typeof value.again === 'boolean';
 			case 'openBrowser':
 				return true;
 			default:
@@ -179,7 +172,7 @@ export class Bridge {
 	/** A refused request that waits for an answer gets an error, so the view never waits forever. */
 	private refuse(message: unknown): void {
 		const { type, id } = (typeof message === 'object' && message !== null ? message : {}) as { type?: unknown; id?: unknown };
-		if ((type === 'newTerminal' || type === 'call' || type === 'faceFind' || type === 'faceOpen' || type === 'toolsOpen') && typeof id === 'number') {
+		if ((type === 'newTerminal' || type === 'call' || type === 'toolsOpen') && typeof id === 'number') {
 			this.post({ type: 'result', id, error: 'The request was refused' });
 		}
 	}
@@ -214,26 +207,13 @@ export class Bridge {
 					error => this.post({ type: 'result', id: message.id, error: messageOf(error) }),
 				);
 				break;
-			case 'faceFind': {
-				const faces = this.faces;
-				const address = this.allowed.get(message.paneId);
-				if (faces !== undefined && address !== undefined) {
-					this.answer(message.id, () => faces.find(message.paneId, address));
-				}
-				break;
-			}
-			case 'faceOpen': {
-				const faces = this.faces;
-				if (faces !== undefined) {
-					this.answer(message.id, () => faces.open(message.paneId, message.session, message.again));
-				}
-				break;
-			}
 			case 'toolsOpen': {
-				const faces = this.faces;
 				const address = this.allowed.get(message.paneId);
-				if (faces !== undefined && address !== undefined) {
-					this.answer(message.id, () => faces.tools(address));
+				if (this.openTools !== undefined && address !== undefined) {
+					this.openTools(address, message.again).then(
+						value => this.post({ type: 'result', id: message.id, value }),
+						error => this.post({ type: 'result', id: message.id, error: messageOf(error) }),
+					);
 				}
 				break;
 			}
@@ -241,14 +221,6 @@ export class Bridge {
 				this.openBrowser?.();
 				break;
 		}
-	}
-
-	/** Answers a face request with its value or with why it failed. */
-	private answer(id: number, work: () => Promise<unknown>): void {
-		void work().then(
-			value => this.post({ type: 'result', id, value }),
-			error => this.post({ type: 'result', id, error: messageOf(error) }),
-		);
 	}
 
 	/** Ends the stream of a pane, and cancels an attach that is still on its way. */

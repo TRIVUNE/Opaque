@@ -6,23 +6,16 @@
 // The Agents window is a window of its own: an OPX window whose workspace is a file of this extension. Closing the
 // IDE window leaves it open, and OPX can run with the Agents window alone.
 
-import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { access, readFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import * as path from 'node:path';
-import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import { Bridge, ensureTerminal, type ExtensionMessage, type WebviewMessage } from './bridge.ts';
-import { claudeFolder } from './claudeSessions.ts';
 import { AgentsEngine, agentTerminalEnvironment, pageUrl } from './engine.ts';
-import { Faces } from './faces.ts';
 import { HcConnection } from './hc/connection.ts';
 import { ensureHcRunning, findHc, stopHc } from './hc/server.ts';
 import { findAgentPrograms, type AgentProgram } from './tiles.ts';
-
-const run = promisify(execFile);
+import { openTools } from './tools.ts';
 
 const windowViewType = 'opaqueAgents.window';
 /** The engine OPX's page is signed in to. The page keeps the sign-in itself, in its own storage. */
@@ -31,38 +24,11 @@ const signedInKey = 'signedInEngine';
 const maxSignInsPerView = 3;
 /** What the IDE window last showed, so the Agents window can go back to it. */
 const lastIdeKey = 'lastIde';
-/** The folders the engine knows as projects. */
-const projectsKey = 'projects';
 /** Whether the agents were used before. Then the engine starts with OPX, so the pane is ready when it is opened. */
 const usedKey = 'used';
 
 /** The `hc` terminal that the Agents window shows. */
 const agentsTerminalName = 'opx-agents-1';
-
-/** Reads one Claude session file as text, or nothing when it cannot be read. */
-async function readSessionFile(file: string): Promise<string | undefined> {
-	try {
-		return await readFile(file, 'utf8');
-	} catch {
-		return undefined;
-	}
-}
-
-/** Lists the children of a process; an unreadable process has none. The pid is checked before it enters a command. */
-async function childProcesses(pid: number): Promise<readonly number[]> {
-	if (!Number.isInteger(pid) || pid <= 0) {
-		return [];
-	}
-	const windowsCommand = `Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid}" | ForEach-Object { $_.ProcessId }`;
-	try {
-		const { stdout } = process.platform === 'win32'
-			? await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsCommand], { timeout: 5000, windowsHide: true })
-			: await run('pgrep', ['-P', String(pid)], { timeout: 5000, windowsHide: true });
-		return stdout.split(/\s+/u).filter(part => /^\d+$/u.test(part)).map(part => Number(part));
-	} catch {
-		return [];
-	}
-}
 
 /** The only commands the page may ask for, by the names it uses. */
 const ideCommands: Readonly<Record<string, string>> = {
@@ -228,10 +194,9 @@ export function activate(context: vscode.ExtensionContext): void {
 		const uri = vscode.workspace.workspaceFolders?.[0]?.uri;
 		const folder = uri?.scheme === 'file' ? uri.fsPath : undefined;
 		await show(view.webview, { opx: 'pane', folder });
-		const known = context.globalState.get<readonly string[]>(projectsKey, []);
-		if (folder !== undefined && !known.includes(folder)) {
+		if (folder !== undefined) {
+			// Every time: the engine's data may be gone, and a folder it knows stays as it is.
 			await engine.addProject(folder);
-			await context.globalState.update(projectsKey, [...known, folder]);
 		}
 	};
 
@@ -352,19 +317,15 @@ export function activate(context: vscode.ExtensionContext): void {
 				if (mine !== generation) {
 					return;
 				}
-				const faces = new Faces({
+				const tools = {
 					connection: opened,
-					folder: claudeFolder(process.env, homedir()),
-					readFile: readSessionFile,
-					exists: file => access(file).then(() => true, () => false),
-					children: childProcesses,
-					addProject: async cwd => {
+					addProject: async (cwd: string) => {
 						await engine.start();
 						await engine.addProject(cwd);
 					},
 					nextUrl,
-				});
-				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]), folder?.scheme === 'file' ? folder.fsPath : undefined, faces, () => { void vscode.commands.executeCommand('workbench.action.browser.open'); });
+				};
+				bridge = new Bridge(opened, post, new Map([[agentsTerminalName, address]]), folder?.scheme === 'file' ? folder.fsPath : undefined, (terminal, again) => openTools(tools, terminal, again), () => { void vscode.commands.executeCommand('workbench.action.browser.open'); });
 				opened.onClose(() => {
 					if (mine === generation) {
 						post({ type: 'failed', text: vscode.l10n.t('The connection to the Multiplexer server closed.') });
@@ -453,7 +414,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	if (isAgentsWindow) {
 		void vscode.commands.executeCommand('setContext', 'opaqueAgents.isAgentsWindow', true);
 		void startHc();
-		// The engine takes a few seconds to answer. Started now, it is ready when the first chat or tool is opened.
+		// The engine takes a few seconds to answer. Started now, it is ready when the side bar is opened.
 		void engine.start();
 		const fill = (restored?: vscode.WebviewPanel) => {
 			if (!hasPage) {

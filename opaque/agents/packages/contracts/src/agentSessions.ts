@@ -1,13 +1,6 @@
 import * as Schema from "effect/Schema";
-import {
-  IsoDateTime,
-  NonNegativeInt,
-  ProjectId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "./baseSchemas.ts";
+import { IsoDateTime, NonNegativeInt, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
-import { RuntimeMode } from "./providerPolicy.ts";
 
 export const AgentSessionSource = Schema.Literals(["claudeAgent", "codex", "pi"]);
 export type AgentSessionSource = typeof AgentSessionSource.Type;
@@ -58,11 +51,6 @@ export type AgentSessionScanResult = typeof AgentSessionScanResult.Type;
 export const AgentSessionImportInput = Schema.Struct({
   projectId: ProjectId,
   expectedWorkspaceRoot: Schema.optional(TrimmedNonEmptyString),
-  // OPX: import this one session only, as the chat face of a terminal. It also takes over the
-  // turns a terminal added since, and the result names the thread that holds the session.
-  providerSessionId: Schema.optional(TrimmedNonEmptyString),
-  // OPX: the permissions of a new thread. Without it an import runs in full access.
-  runtimeMode: Schema.optional(RuntimeMode),
 });
 export type AgentSessionImportInput = typeof AgentSessionImportInput.Type;
 
@@ -87,8 +75,6 @@ export class AgentSessionImportProjectChangedError extends Schema.TaggedError<Ag
 export const AgentSessionImportResult = Schema.Struct({
   importedCount: NonNegativeInt,
   skippedCount: NonNegativeInt,
-  // OPX: only with `providerSessionId`.
-  threadId: Schema.optional(ThreadId),
 });
 export type AgentSessionImportResult = typeof AgentSessionImportResult.Type;
 
