@@ -32,8 +32,9 @@ Not tried: Claude after a server stop, dragging panes, tasks and the debugger be
 
 ## How it is built
 
-- **hc under the terminal.** A terminal's program is started in hc, and VS Code's terminal runs `hc attach <name>`. VS Code then saves name, colour, icon and group itself. Tasks, the debugger and extension terminals stay on VS Code's own runner.
-- **The shell's start options** (VS Code's command marks) must be added by OPX, because VS Code adds them only when it starts the shell itself.
+- **hc under the terminal.** `AliveTerminalInstanceService` (ours, registered after VS Code's `TerminalInstanceService`, which it extends) changes what a normal terminal starts: `cmd /c "<start program> & hc attach <name>"`. The start program asks hc for the shell with OPX's whole environment (`terminal.run`; the command `hc run` would use the server's old environment). If the name is taken, the shell is still alive, and it only clears the old text that VS Code put back. So one launch line starts, reattaches, and starts again after a PC restart. The name is VS Code's own shell integration nonce, which VS Code already saves with each terminal. Tasks, the debugger, hidden and extension terminals stay on VS Code's own runner; without hc, all do.
+- **The shell's start options** (VS Code's command marks) are added by the start program, because VS Code adds them only to a shell that it starts itself.
+- **Ending.** Killing a terminal ends its program in hc; closing the window or OPX does not. The launch line is for Windows; on Mac and Linux terminals are VS Code's own until someone can test them.
 - **Splits.** Our tiles replace `SplitPaneContainer`, on VS Code's grid. This needs about 3 lines in `terminalGroup.ts`, listed in `OPAQUE_CHANGES.md`. The shape is saved beside VS Code's own terminal layout.
 - **After a PC restart** OPX starts the shell again itself, from its saved profile and folder. `hc keep` is not enough on Windows.
 - `extensions/opaque-terminal` opens terminals as editor tabs by default (2026-12-08). The default becomes the terminal panel.
