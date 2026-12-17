@@ -1,6 +1,8 @@
 # The multiplexer: terminals, with tools at the right
 
-**Changed 2026-12-17 (user; ADR 0009):** no chat in the Multiplexer. Every pane is a terminal only; what this file says about a chat or a face switch no longer holds, and that section is removed. New: VS Code's own views in place of T3's page (task 4b), and a History list of past conversations (task 4c).
+**Replaced 2026-12-17 (user; ADR 0010):** there is one window, and the task list is in `2026-12-17-one-window-multiplexer.md`. Only the bar of chips, the inbox and the icons below still hold.
+
+**Changed earlier on 2026-12-17 (ADR 0009):** no chat in the Multiplexer. Every pane is a terminal only; what this file says about a chat or a face switch no longer holds, and that section is removed. New: VS Code's own views in place of T3's page (task 4b), and a History list of past conversations (task 4c).
 
 Status: approved by the user 2026-12-16, with the bar of chips and the inbox added; build all tasks in one go. Builds on `2026-12-16-agents-view-design.md` (server `hc`, Ghostty renderer, split tree, `Alt+W` keys: all built). Where the two differ, this file wins. Pictures: `.workers/proto-agents/one-1.png` and `one-2.png` (T3's real page with the panes drawn in; the chat in the pane is a real one).
 

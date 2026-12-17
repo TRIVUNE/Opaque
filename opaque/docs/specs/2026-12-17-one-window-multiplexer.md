@@ -1,0 +1,70 @@
+# One OPX window: the Multiplexer is VS Code's terminal, kept alive by hc
+
+Status: direction approved by the user 2026-12-17, trial done the same day. This is the only task list for the Multiplexer. It replaces the task list of `2026-12-16-multiplexer-design.md`; that file still describes the bar of chips, the inbox and the icons. Decision: ADR 0010.
+
+## What the user asked for (2026-12-17)
+
+1. One window. The `Code | Multiplexer` switch swaps the middle and the bottom. Code: text editor in the middle, terminals below. Multiplexer: terminals in the middle, text editor below. The button that hides the bottom hides whatever is there.
+2. Every option of VS Code's terminal stays: PowerShell, Git Bash and the other shells, the `+` menu, split, kill, the `...` menu, the Problems, Output, Debug Console and Ports tabs.
+3. Terminals do not end with OPX. After closing and opening, the same terminals and groups are there.
+4. A Terminals icon at the left, beside Source Control: this project's terminals in groups, usable in both modes, movable like any view. A group is the panes seen together. A click shows the terminal without switching mode.
+5. Each terminal can be renamed and given a colour. While an agent runs in it, it shows that agent's icon.
+6. Files open in the editor, wherever it is. The user can dock them elsewhere.
+7. Source control like GitHub Desktop, one copy for everything: VS Code's own, plus the GitHub Pull Requests extension. T3's right panel goes when that works.
+8. VS Code's own terminals (tasks, debugger, extensions) are not hidden.
+
+## What the trial proved (2026-12-17, dev build, throwaway profile, separate hc server)
+
+Code: branch `prototype/terminals-on-hc`. Scripts: `.workers/proto-agents/hc-terminals.cjs` and `hc-speed.cjs`.
+
+| Question | Result |
+| --- | --- |
+| Do PowerShell and Git Bash run in hc inside VS Code's terminal? | Yes, with VS Code's command marks (OSC 633) |
+| Does hc slow down typing? | No: 17.4 ms from key to text, 17.3 ms without hc (median of 60) |
+| Does hc slow down output? | 20,000 lines: 3.3 s, 2.9 s without hc (median of 5) |
+| Splits to the right and down? | Yes, in VS Code's own grid (`base/browser/ui/grid`) |
+| The swap? | Yes, with VS Code's own commands: panel on top, hide the editor |
+| Name, colour, Claude icon? | Yes; VS Code has all three, and they are back after OPX is opened again |
+| OPX closed and opened | All terminals were still running and came back in their group; the split-down shape became side by side, because VS Code saves only the order |
+| The hc server stopped and started (what a PC restart does) | A kept terminal came back in its folder, but as PowerShell instead of Git Bash, and without its old text |
+
+Not tried: Claude after a server stop, dragging panes, tasks and the debugger beside hc terminals.
+
+## How it is built
+
+- **hc under the terminal.** A terminal's program is started in hc, and VS Code's terminal runs `hc attach <name>`. VS Code then saves name, colour, icon and group itself. Tasks, the debugger and extension terminals stay on VS Code's own runner.
+- **The shell's start options** (VS Code's command marks) must be added by OPX, because VS Code adds them only when it starts the shell itself.
+- **Splits.** Our tiles replace `SplitPaneContainer`, on VS Code's grid. This needs about 3 lines in `terminalGroup.ts`, listed in `OPAQUE_CHANGES.md`. The shape is saved beside VS Code's own terminal layout.
+- **After a PC restart** OPX starts the shell again itself, from its saved profile and folder. `hc keep` is not enough on Windows.
+- `extensions/opaque-terminal` opens terminals as editor tabs by default (2026-12-08). The default becomes the terminal panel.
+
+## Tasks
+
+Each ends with a check in the real app, a local commit, and a stop for the user's input. The old number is in brackets.
+
+**Built earlier:** one T3 source (1), names and look (2). **Removed:** chat in a pane (3). **Being replaced:** T3's right panel (4).
+
+1. **Terminals that stay alive** (7). Every shell of the `+` menu runs on hc. *Check:* PowerShell, Git Bash and a running `claude` go on after OPX is closed and opened; a task and a debug session work as before; killing a terminal ends its program.
+2. **Splits in both directions** (7). Split Down beside Split, drag a pane, zoom a pane; the shape is saved. *Check:* a shape of 4 panes is the same after closing and opening.
+3. **The switch in one window** (11). *Check:* both ways in under 100 ms, with a file open; the bottom button hides the editor in one mode and the terminals in the other; the mode is remembered for each project.
+4. **Terminals icon at the left** (2, 9). Groups with names, drag between groups, rename, colour, agent icon while it runs, and the state of the agent: working, waiting for you, done. *Check:* three agents show three icons and states in both modes; names and colours are there after opening again.
+5. **After a PC restart** (7). The same shells in the same folders and groups; Claude goes on with its last chat. *Check:* hc stopped and started with PowerShell, Git Bash and Claude; then one real restart by the user.
+6. **Source control like GitHub Desktop** (4b). Branch list on; the GitHub Pull Requests extension, tried first in a test profile. *Check:* change branch with open changes, stash, commit, undo, push and open a pull request on a test repository. The user signs in.
+7. **Remove what is replaced** (4b). The second window, our own terminal page, T3's right panel. The agents pane in the IDE stays. *Check:* OPX starts without the T3 engine; search finds no leftover.
+8. **History** (4c). Past chats with Claude, Codex and the others by folder and date, with search; a click continues one in a terminal. *Check:* an old Claude chat goes on with its memory.
+9. **Bar of chips** (5). VS Code's status bar, following the active terminal. *Check:* right for two panes on two branches; a chip moved and removed stays so.
+10. **Inbox** (6). *Check:* one message each for a question, an end, a failure and a program that died; none for the pane in view; a Windows message while OPX is behind.
+11. **Look: Warp's terminal, icons, the rest of the Warp list** (8, 11, 14). *Check:* PowerShell and Claude beside the same two in Warp.
+12. **Command input at the bottom**, if possible (15). *Check:* three commands in PowerShell; a full-screen program still works.
+13. **One agents panel in the IDE** for Claude, Codex and the others; Copilot stays separate (10). *Check:* a message answered by each agent.
+14. **Notes**, with ideas from Inkdrop and Obsidian (12). Own design first.
+15. **The server, then the phone** (13). *Check:* the server stopped by the described way; a terminal opened from the user's phone.
+16. **Review and full check of 1 to 15** (16), then a commit.
+
+Tasks 1 to 7 are the new Multiplexer. Tasks 8 to 15 can change order.
+
+## Risks
+
+- VS Code's terminal code changes between releases; our tiles depend on it. Task 2 writes a journey test for them, to run after each merge of a VS Code release.
+- The GitHub extension asks for VS Code functions that only some extensions may use. A packaged OPX must allow it in `product-opx.json`.
+- A program in hc uses memory until it is killed, also while OPX is closed. Task 15 adds the way to see and stop them.

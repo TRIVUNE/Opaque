@@ -195,3 +195,12 @@ A tab with several panes stacks its program icons like cards. Rex draws each as 
 4. Later: opening a tab by hovering while dragging, a gliding focus edge.
 
 Left out: cards with light and shadow effects (OPX stays flat), scrolling titles, glow, sounds.
+
+## Second look at the Mac app: who owns what (2026-12-17)
+
+Read from the 5,587 type descriptions in the Apple-silicon half of `Rex` 1.0.1 and the function names of `rex.exe`. Nothing was decompiled; REA cannot open Mac programs on Windows.
+
+- **The server owns the layout.** It sends a window as layers (tiled or floating); a tiled layer is a tree where each split has a direction, a ratio and two sides (`LayerView`, `LayoutNode`, `LayoutSplit`). The app only draws it.
+- **The app splits with its own view** (`SuperSplit`), with the terminal inside as plain content. So the split view and the terminal do not depend on each other. OPX takes this idea: VS Code's terminal inside VS Code's grid.
+- **The server rests idle terminals** and writes them to sealed files (`suspendLocked`, `sealfile`), and restores a terminal with its shell (`Creator.Restore`, `resumeJobWatcher`).
+- **Sidebar:** sessions with their panes, groups that close, an order by what needs the user first (`SidebarPriorityGrouping`), a switch to show idle programs.

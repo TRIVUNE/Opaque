@@ -1,6 +1,6 @@
 # Glossary
 
-The words this project uses for the graph view. One meaning each.
+The words this project uses for the graph view and the terminals. One meaning each.
 
 - **Box:** one statement, one call or one function value, drawn as a rectangle. Box 0 holds the inputs of its graph.
 - **Cord:** a line from the box that writes a name (its outlet) to the box that reads it (its inlet).
@@ -13,3 +13,12 @@ The words this project uses for the graph view. One meaning each.
 - **Reader:** the code that turns a Tree-sitter syntax tree into a graph, the same for every language. A language gets a table entry only where its grammar needs one.
 - **Coverage table:** `opaque/docs/research/COVERAGE.md`, one row per language, one cell per feature the reader should read.
 - **Gap:** a coverage cell that stays MISSING, with its reason written in `expected.json` and printed under Known gaps.
+
+## Terminals
+
+- **Multiplexer:** the mode of the window where the terminals are in the middle and the text editor is below. Not a separate window (ADR 0010).
+- **Switch:** the `Code | Multiplexer` control in the title bar. It swaps the terminals and the text editor.
+- **Terminal:** one shell or program, in VS Code's terminal, kept running by hc.
+- **Pane:** the place on screen where one terminal shows.
+- **Group:** the panes seen together. It has a name and is listed in the Terminals view.
+- **hc:** the program (herdr-core) that keeps terminals running while OPX is closed.

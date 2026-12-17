@@ -1,6 +1,6 @@
 # 0006: The Agents window is VS Code's own, in OPX's look
 
-Status: accepted (user, 2026-12-16). Replaces ADR 0005 and decisions 1 and 3 of ADR 0004.
+Status: replaced 2026-12-17 by ADR 0010 (one window). Accepted by the user 2026-12-16. Replaced ADR 0005 and decisions 1 and 3 of ADR 0004.
 
 ## Decisions
 
