@@ -158,6 +158,7 @@ import './contrib/workspaces/electron-browser/workspaces.contribution.js';
 
 // Terminal
 import './contrib/terminal/electron-browser/terminal.contribution.js';
+import './contrib/opaque/electron-browser/terminal/aliveTerminals.contribution.js';
 
 // Themes
 import './contrib/themes/browser/themes.test.contribution.js';

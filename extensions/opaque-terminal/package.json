@@ -397,9 +397,6 @@
         "when": "terminalFocus"
       }
     ],
-    "configurationDefaults": {
-      "terminal.integrated.defaultLocation": "editor"
-    },
     "jsonValidation": [
       {
         "fileMatch": "**/.opaque/terminals.json",
