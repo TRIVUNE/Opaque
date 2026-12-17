@@ -3,8 +3,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 // The Agents window and the Agents pane. Both show the same page of the same engine, so every chat is in both.
-// The Agents window is a window of its own: an OPX window whose workspace is a file of this extension. Closing the
-// IDE window leaves it open, and OPX can run with the Agents window alone.
+// The Agents window is a window of its own: an Opaque window whose workspace is a file of this extension. Closing the
+// IDE window leaves it open, and Opaque can run with the Agents window alone.
 
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -18,13 +18,13 @@ import { findAgentPrograms, type AgentProgram } from './tiles.ts';
 import { openTools } from './tools.ts';
 
 const windowViewType = 'opaqueAgents.window';
-/** The engine OPX's page is signed in to. The page keeps the sign-in itself, in its own storage. */
+/** The engine Opaque's page is signed in to. The page keeps the sign-in itself, in its own storage. */
 const signedInKey = 'signedInEngine';
 /** How often one webview may ask for a new sign-in, so a page that cannot keep one does not ask forever. */
 const maxSignInsPerView = 3;
 /** What the IDE window last showed, so the Agents window can go back to it. */
 const lastIdeKey = 'lastIde';
-/** Whether the agents were used before. Then the engine starts with OPX, so the pane is ready when it is opened. */
+/** Whether the agents were used before. Then the engine starts with Opaque, so the pane is ready when it is opened. */
 const usedKey = 'used';
 
 /** The `hc` terminal that the Agents window shows. */
@@ -141,8 +141,8 @@ export function activate(context: vscode.ExtensionContext): void {
 	let signingIn: Promise<string | undefined> | undefined;
 
 	/**
-	 * The address for one more webview: the page, or a one-time sign-in when OPX is not signed in yet.
-	 * @param again Whether the page said that it has no sign-in, whatever OPX remembers.
+	 * The address for one more webview: the page, or a one-time sign-in when Opaque is not signed in yet.
+	 * @param again Whether the page said that it has no sign-in, whatever Opaque remembers.
 	 */
 	const nextUrl = async (again: boolean): Promise<string | undefined> => {
 		const id = await engine.start();
@@ -264,7 +264,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		return found;
 	};
 
-	/** Starts the `hc` server. It keeps running after OPX quits, so a second start finds it running. */
+	/** Starts the `hc` server. It keeps running after Opaque quits, so a second start finds it running. */
 	const startHc = async (): Promise<void> => {
 		const hcPath = locateHc();
 		if (hcPath !== undefined) {

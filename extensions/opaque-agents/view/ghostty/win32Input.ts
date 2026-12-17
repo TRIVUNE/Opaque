@@ -3,7 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 // Microsoft's win32-input-mode (DEC private mode 9001): the program asks for every key press and release as
-// `CSI Vk ; Sc ; Uc ; Kd ; Cs ; Rc _`, as Windows' ConPTY does. Ghostty's key encoder has no such option, so OPX
+// `CSI Vk ; Sc ; Uc ; Kd ; Cs ; Rc _`, as Windows' ConPTY does. Ghostty's key encoder has no such option, so Opaque
 // writes it here. Pure data in, text out: no DOM.
 
 /** The parts of a key event that the encoding reads. A `KeyboardEvent` has all of them. */

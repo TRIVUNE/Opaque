@@ -1,4 +1,4 @@
-// Copied from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc., https://github.com/pingdotgg/t3code), apps/web/src/terminal/ghostty/keyCodes.ts. Imports changed to ./compat; nothing else, except where marked "OPX".
+// Copied from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc., https://github.com/pingdotgg/t3code), apps/web/src/terminal/ghostty/keyCodes.ts. Imports changed to ./compat; nothing else, except where marked "Opaque".
 import { isMacPlatform, US_SHIFTED_TO_UNSHIFTED_KEYS } from "./compat";
 
 // This order mirrors GhosttyKey in ghostty/vt/key/event.h. The values are

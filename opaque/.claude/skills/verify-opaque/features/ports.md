@@ -5,7 +5,7 @@ Ports name the inputs and outputs of a box. P opens a quick input taking `in(a, 
 ## Sub-features
 
 - `ports-set` P on a selected box takes `in(a, b) out(c)` and shows those ports on the box.
-- `ports-comment` the file gains `// opx in(a, b) out(c)` above the box's line.
+- `ports-comment` the file gains `// opaque in(a, b) out(c)` above the box's line.
 
 ## How to get to it (user POV)
 
@@ -20,7 +20,7 @@ Preconditions:
 
 - **Open.** Click the box, press P. A quick input (`.quick-input-widget`) appears.
 - **Enter.** `page.keyboard.type('in(a, b) out(c)')` then Enter. The box text lists the names `a`, `b` and `c`.
-- **Proof.** Toggle back to text and read the line above the box's statement: `// opx in(a, b) out(c)`. Screenshot the graph and the text.
+- **Proof.** Toggle back to text and read the line above the box's statement: `// opaque in(a, b) out(c)`. Screenshot the graph and the text.
 
 ## Gotchas
 

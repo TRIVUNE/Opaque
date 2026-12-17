@@ -1,7 +1,7 @@
 // Journey: the graph pane's zoom (UI6a): the corner card's buttons and percent, Ctrl+wheel around the pointer, the
 // keys = - 0 (0 fits), a code box at real size while zoomed, and the Show Code button that switches to the text.
 import type { Page } from 'playwright';
-import { check, dismissFirstRun, openFile, runJourney, shot, toggleGraph } from '../scripts/opx.ts';
+import { check, dismissFirstRun, openFile, runJourney, shot, toggleGraph } from '../scripts/opaque.ts';
 
 const LABEL = 'const sum = a + b;';
 

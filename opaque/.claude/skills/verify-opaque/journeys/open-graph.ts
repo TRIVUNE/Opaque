@@ -1,5 +1,5 @@
 // Journey: open demo.ts, click inside the function, toggle the graph, toggle back.
-import { check, dismissFirstRun, openFile, readBoxes, runJourney, shot, toggleGraph } from '../scripts/opx.ts';
+import { check, dismissFirstRun, openFile, readBoxes, runJourney, shot, toggleGraph } from '../scripts/opaque.ts';
 
 await runJourney('open-graph', async (page, result) => {
 	await dismissFirstRun(page);

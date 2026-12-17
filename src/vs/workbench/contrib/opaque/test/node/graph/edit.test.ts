@@ -468,7 +468,7 @@ suite('Opaque - Graph edit', () => {
 		assert.ok(box);
 
 		assert.deepStrictEqual(applyEdits(typescriptSource, [setPortLine(typescriptSource, box, ports, '//')]), `function mix(input: number[], gain: number) {
-	// opx in(a: number) out(c)
+	// opaque in(a: number) out(c)
 	const sum = total(input);
 	const y = scale(sum, 2);
 	return y;
@@ -486,14 +486,14 @@ suite('Opaque - Graph edit', () => {
 
 		assert.deepStrictEqual(applyEdits(source, [setPortLine(source, box, ports, '#')]), `def mix(input, gain):
     if gain > 1:
-        # opx in(a: number) out(c)
+        # opaque in(a: number) out(c)
         sum = total(input)
     return sum`);
 	});
 
 	test('replaces the port line above the box', async () => {
 		const source = `function mix(input: number[]) {
-	// opx in(x) out(y)
+	// opaque in(x) out(y)
 	const sum = total(input);
 }`;
 		const { graph } = await readTestGraph(source, 'typescript', languages.typescript);
@@ -501,14 +501,14 @@ suite('Opaque - Graph edit', () => {
 		assert.ok(box);
 
 		assert.deepStrictEqual(applyEdits(source, [setPortLine(source, box, ports, '//')]), `function mix(input: number[]) {
-	// opx in(a: number) out(c)
+	// opaque in(a: number) out(c)
 	const sum = total(input);
 }`);
 	});
 
 	test('removes the port line above the box, and nothing when there is none', async () => {
 		const source = `function mix(input: number[]) {
-	// opx in(x) out(y)
+	// opaque in(x) out(y)
 	const sum = total(input);
 }`;
 		const { graph } = await readTestGraph(source, 'typescript', languages.typescript);
@@ -532,7 +532,7 @@ suite('Opaque - Graph edit', () => {
 		assert.ok(box);
 
 		assert.deepStrictEqual(applyEdits(source, [setPortLine(source, box, ports, '//')]),
-			'fn mix(input: &[f32], gain: f32) -> f32 {\r\n    // opx in(a: number) out(c)\r\n    let sum = total(input);\r\n    scale(sum, gain)\r\n}');
+			'fn mix(input: &[f32], gain: f32) -> f32 {\r\n    // opaque in(a: number) out(c)\r\n    let sum = total(input);\r\n    scale(sum, gain)\r\n}');
 	});
 
 	test('nameValue writes the language assignment for a bare expression', async () => {
@@ -573,13 +573,13 @@ suite('Opaque - Graph edit', () => {
 	});
 
 	test('a comment after code on the line above is not a port line, so it is kept', async () => {
-		const source = 'function f(a: number) {\n\tfoo(a); // opx in() out(z)\n\tbar(a);\n}';
+		const source = 'function f(a: number) {\n\tfoo(a); // opaque in() out(z)\n\tbar(a);\n}';
 		const { graph } = await readTestGraph(source, 'typescript', languages.typescript);
 		const box = findBox(graph, 'bar');
 		assert.ok(box);
 
 		assert.deepStrictEqual(applyEdits(source, [setPortLine(source, box, ports, '//')]),
-			'function f(a: number) {\n\tfoo(a); // opx in() out(z)\n\t// opx in(a: number) out(c)\n\tbar(a);\n}');
+			'function f(a: number) {\n\tfoo(a); // opaque in() out(z)\n\t// opaque in(a: number) out(c)\n\tbar(a);\n}');
 	});
 
 	test('startsItsLine is false for the second statement of a line', async () => {

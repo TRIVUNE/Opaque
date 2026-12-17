@@ -1727,7 +1727,7 @@ export class GraphEditor extends EditorPane {
 		const after = !drop ? anchor : drop.inlet ? notBelowTarget(shown.boxes, anchor, drop.box) : notAboveSource(shown.boxes, anchor, drop.box);
 		const form = drop?.inlet ? assignmentForm(model.getLanguageId()) : undefined;
 		if (drop?.inlet && !form) {
-			this._notificationService.info(localize('opaqueGraph.noFormForInlet', "OPX does not know how to write a new value in this language. Write the line in the code."));
+			this._notificationService.info(localize('opaqueGraph.noFormForInlet', "Opaque does not know how to write a new value in this language. Write the line in the code."));
 			return;
 		}
 		const source = model.getValue();
@@ -1868,7 +1868,7 @@ export class GraphEditor extends EditorPane {
 		}
 		const existing = portLineAbove(source, box, token)?.line;
 		const current: PortLine = existing ?? { inlets: box.inlets.map(name => ({ name })), outlets: box.outlets.map(name => ({ name })) };
-		const value = formatPortLine(current).slice('opx '.length);
+		const value = formatPortLine(current).slice('opaque '.length);
 		const text = await this._quickInputService.input({
 			value,
 			prompt: localize('opaqueGraph.setPortsPrompt', "Ports of this box, e.g. in(a: number, b) out(c). Empty removes the line."),
@@ -1937,7 +1937,7 @@ export class GraphEditor extends EditorPane {
 			return;
 		}
 		const form = assignmentForm(model.getLanguageId());
-		const refusal = localize('opaqueGraph.cannotNameValue', "OPX cannot name the value of {0} here. Write the assignment in the code.", labelOf(sender));
+		const refusal = localize('opaqueGraph.cannotNameValue', "Opaque cannot name the value of {0} here. Write the assignment in the code.", labelOf(sender));
 		await this._edit((root, table, source) => {
 			const naming = nameValue(source, root, table, sender, name.trim(), form);
 			const connecting = inlet !== undefined ? renameInlet(root, table, receiver, inlet, name.trim()) : addArgument(root, table, receiver, name.trim());

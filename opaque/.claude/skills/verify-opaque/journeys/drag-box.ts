@@ -1,7 +1,7 @@
 // Journey: drag a box in the graph, check that it moved and that its cord followed, that the place is kept after
 // the graph is closed and opened again, that Escape during a drag puts the box back, and that Tidy forgets the place.
 import type { Page } from 'playwright';
-import { check, dismissFirstRun, openFile, runJourney, shot, toggleGraph } from '../scripts/opx.ts';
+import { check, dismissFirstRun, openFile, runJourney, shot, toggleGraph } from '../scripts/opaque.ts';
 
 const LABEL = 'const sum = a + b;';
 

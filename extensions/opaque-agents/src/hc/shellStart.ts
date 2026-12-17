@@ -7,7 +7,7 @@
 
 import * as path from 'node:path';
 
-/** What OPX asks the start program for, as JSON in the variable OPX_TERMINAL_START. */
+/** What Opaque asks the start program for, as JSON in the variable OPAQUE_TERMINAL_START. */
 export interface TerminalRequest {
 	readonly hcPath: string;
 	readonly name: string;
@@ -32,11 +32,11 @@ const powerShellLoginArgs = ['-login', '-l'];
 const bashLoginArgs = ['--login', '-l'];
 const bashInteractiveArgs = ['-i', '--interactive'];
 /** The variables that only the start program needs: they are not passed to the shell. */
-const droppedEnvironmentName = /^(ELECTRON_RUN_AS_NODE|OPX_TERMINAL_START|HC_)/i;
+const droppedEnvironmentName = /^(ELECTRON_RUN_AS_NODE|OPAQUE_TERMINAL_START|HC_)/i;
 
 /**
  * Decides how the shell starts.
- * @param request What OPX asked for.
+ * @param request What Opaque asked for.
  */
 export function shellStart(request: TerminalRequest): ShellStart {
 	if (typeof request.args === 'string') {

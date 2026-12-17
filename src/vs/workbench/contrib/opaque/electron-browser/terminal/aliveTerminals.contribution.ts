@@ -41,7 +41,7 @@ const hiddenOptions: ITerminalProcessOptions = {
 type CreateProcess = ITerminalBackend['createProcess'];
 
 /**
- * Starts the normal terminals of the local backend in `hc`, so their shells outlive OPX. Killing a terminal ends its shell.
+ * Starts the normal terminals of the local backend in `hc`, so their shells outlive Opaque. Killing a terminal ends its shell.
  * The window cannot start programs itself, so `hc kill` runs as a hidden process through the backend.
  */
 export class AliveTerminalInstanceService extends TerminalInstanceService {
@@ -141,7 +141,7 @@ export class AliveTerminalInstanceService extends TerminalInstanceService {
 		const store = new DisposableStore();
 		store.add(Event.once(instance.onDisposed)(() => store.dispose()));
 		store.add(instance.onWillDispose(() => this._killIfOurs(instance)));
-		// An exit without a code is VS Code letting go of the terminal, for example as OPX closes: the shell still runs.
+		// An exit without a code is VS Code letting go of the terminal, for example as Opaque closes: the shell still runs.
 		store.add(instance.onExit(code => code !== undefined && this._forget(this._nameOf(instance))));
 		if (instance.shellLaunchConfig.attachPersistentProcess) {
 			this._restore(instance);

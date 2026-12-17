@@ -3,7 +3,7 @@
 // Writes a three-file TypeScript sample into the scratch workspace (src/main.ts imports src/util/math.ts and format.ts).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runJourney, readRun, dismissFirstRun, runCommand, shot, check } from '../scripts/opx.ts';
+import { runJourney, readRun, dismissFirstRun, runCommand, shot, check } from '../scripts/opaque.ts';
 
 await runJourney('workspace-graph', async (page, result) => {
 	const workspace = readRun().workspace;

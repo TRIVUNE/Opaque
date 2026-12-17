@@ -14,6 +14,11 @@ The words this project uses for the graph view and the terminals. One meaning ea
 - **Coverage table:** `opaque/docs/research/COVERAGE.md`, one row per language, one cell per feature the reader should read.
 - **Gap:** a coverage cell that stays MISSING, with its reason written in `expected.json` and printed under Known gaps.
 
+## Products
+
+- **Opaque:** the editor: our VS Code with the graph view and the Multiplexer. Command `opaque`.
+- **OPX:** the coding agent: our version of OpenCode, in any terminal. Command `opx`. Before 2026-12-17 "OPX" meant the editor, so older notes, plans and decisions use it that way.
+
 ## Terminals
 
 - **Multiplexer:** the mode of the window where the terminals are in the middle and the text editor is below. Not a separate window (ADR 0010).
@@ -21,4 +26,4 @@ The words this project uses for the graph view and the terminals. One meaning ea
 - **Terminal:** one shell or program, in VS Code's terminal, kept running by hc.
 - **Pane:** the place on screen where one terminal shows.
 - **Group:** the panes seen together. It has a name and is listed in the Terminals view.
-- **hc:** the program (herdr-core) that keeps terminals running while OPX is closed.
+- **hc:** the program (herdr-core) that keeps terminals running while Opaque is closed.

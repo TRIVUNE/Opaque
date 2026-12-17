@@ -16,7 +16,7 @@ export interface AgentProgram {
 	readonly command: string;
 }
 
-/** The agents OPX knows. Each one signs in by itself, with the user's own plan. */
+/** The agents Opaque knows. Each one signs in by itself, with the user's own plan. */
 const agentPrograms: readonly AgentProgram[] = [
 	{ name: 'Claude Code', command: 'claude' },
 	{ name: 'Codex', command: 'codex' },

@@ -15,10 +15,10 @@
   "contributes": {
     "themes": [
       {
-        "id": "OPX Neovim",
-        "label": "%opxNeovimThemeLabel%",
+        "id": "Opaque Neovim",
+        "label": "%opaqueNeovimThemeLabel%",
         "uiTheme": "vs-dark",
-        "path": "./themes/opx-neovim.json"
+        "path": "./themes/opaque-neovim.json"
       },
       {
         "id": "Opaque Classic",

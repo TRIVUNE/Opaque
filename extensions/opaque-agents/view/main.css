@@ -1,5 +1,5 @@
-@font-face { font-family: "OPX Codicon"; src: url("./codicon.ttf") format("truetype"); }
-@font-face { font-family: "OPX Nerd"; src: url("./SymbolsNerdFontMono-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Opaque Codicon"; src: url("./codicon.ttf") format("truetype"); }
+@font-face { font-family: "Opaque Nerd"; src: url("./SymbolsNerdFontMono-Regular.woff2") format("woff2"); }
 /* The colours of the states live here and nowhere else. */
 :root {
 	--win: #141414; --pane: #141414; --raised: #202020; --edge: rgba(255, 255, 255, 0.08); --edge-on: #5c5c5c;
@@ -24,8 +24,8 @@ button { font: inherit; color: inherit; }
 /* The program icon: an SVG, or one glyph of the codicon font or of the symbols font */
 .pico { flex: none; width: 14px; height: 14px; display: inline-grid; place-items: center; color: var(--mid); line-height: 1; user-select: none; }
 .pico svg { width: 14px; height: 14px; }
-.pico.codicon { font: normal 14px/1 "OPX Codicon"; }
-.pico.nerd { font: normal 14px/1 "OPX Nerd"; }
+.pico.codicon { font: normal 14px/1 "Opaque Codicon"; }
+.pico.nerd { font: normal 14px/1 "Opaque Nerd"; }
 .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b { border: 0; background: none; padding: 0; cursor: pointer; width: 24px; height: 22px; display: grid; place-items: center; border-radius: 5px; color: var(--mid); transition: color 120ms ease-out, background-color 120ms ease-out; }
 .b:hover { background: #2c2c2c; color: #fff; }

@@ -1,6 +1,6 @@
 # Look
 
-OPX draws VS Code with Cursor's colours. The default theme, Opaque Classic, has window chrome `#141414` and editor `#191919`.
+Opaque draws VS Code with Cursor's colours. The default theme, Opaque Classic, has window chrome `#141414` and editor `#191919`.
 
 ## Sub-features
 
@@ -10,7 +10,7 @@ OPX draws VS Code with Cursor's colours. The default theme, Opaque Classic, has 
 
 ## How to get to it (user POV)
 
-- Open OPX with the default theme. Nothing to click.
+- Open Opaque with the default theme. Nothing to click.
 
 ## Driving it with Playwright
 

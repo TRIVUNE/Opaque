@@ -1,6 +1,6 @@
-# OPX verification map
+# Opaque verification map
 
-This directory is the maintained source for verifying the user-facing behavior of OPX. Read the index before driving the app, then use the matching feature file as the recipe.
+This directory is the maintained source for verifying the user-facing behavior of Opaque. Read the index before driving the app, then use the matching feature file as the recipe.
 
 ## Baseline preconditions
 
@@ -12,7 +12,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Driving conventions
 
 - Start each recipe from the freshly started state, or say what it needs.
-- Use the helpers in `scripts/opx.ts`. Prefer stable handles: `.opaque-graph-editor`, `g.box`, `.new-box`, `.tab[data-resource-name]`.
+- Use the helpers in `scripts/opaque.ts`. Prefer stable handles: `.opaque-graph-editor`, `g.box`, `.new-box`, `.tab[data-resource-name]`.
 - Keys, not commands: open files with Ctrl+P, toggle with Ctrl+Alt+G, add boxes with N.
 - Wait for what a user sees. A short settle after typing is the only fixed pause allowed.
 - Screenshots come at 2x device pixel ratio.

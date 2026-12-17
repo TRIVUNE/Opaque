@@ -1,7 +1,7 @@
 // Journey: add a code box in Faust, Clarity, Agda and Roc and compare the saved files on disk.
 import {
 	addCodeBox, check, dismissFirstRun, openFile, readBoxes, readWorkspaceFile, runJourney, saveFile, shot, toggleGraph,
-} from '../scripts/opx.ts';
+} from '../scripts/opaque.ts';
 
 const cases = [
 	{

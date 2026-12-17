@@ -1,7 +1,7 @@
 // The colours and rules are those of Neovim's own default dark colour scheme (src/nvim/highlight_group.c, Apache 2.0).
 {
 	"$schema": "vscode://schemas/color-theme",
-	"name": "OPX Neovim",
+	"name": "Opaque Neovim",
 	"include": "../../theme-defaults/themes/dark_modern.json",
 	"semanticHighlighting": true,
 	"colors": {

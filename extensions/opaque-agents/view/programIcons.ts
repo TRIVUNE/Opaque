@@ -4,7 +4,7 @@
 
 // The icon of a program in the lists and pane headers: one glyph for each program, a plain terminal for the rest
 // (Rex's rule). The marks of the agents are the paths of T3 Code's `Icons.tsx` (MIT; listed in opaque/THIRD_PARTY.md);
-// they belong to their companies and only name the program. Everything else is a glyph of a font OPX ships. Pure.
+// they belong to their companies and only name the program. Everything else is a glyph of a font Opaque ships. Pure.
 
 /** What to draw for a program. A glyph is one character of the font named. */
 export type ProgramIcon =

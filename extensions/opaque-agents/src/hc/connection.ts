@@ -7,6 +7,7 @@
 // JSON-RPC; every other channel is a terminal stream. This module does not import `vscode`.
 
 import { spawn } from 'node:child_process';
+import { homedir } from 'node:os';
 import { encodeFrame, FrameKind, FrameReader, type Frame } from './frames.ts';
 
 /** Something to dispose, like `vscode.Disposable` without the dependency. */
@@ -264,7 +265,7 @@ export class HcConnection {
 
 	/** Spawns `hc connect` and completes the handshake. */
 	static open(hcPath: string): Promise<HcConnection> {
-		const child = spawn(hcPath, ['connect'], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+		const child = spawn(hcPath, ['connect'], { cwd: homedir(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
 		const dataListeners: ((bytes: Uint8Array) => void)[] = [];
 		const closeListeners: (() => void)[] = [];
 		let ended = false;

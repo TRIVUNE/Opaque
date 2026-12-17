@@ -1,4 +1,4 @@
-// Copied from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc., https://github.com/pingdotgg/t3code), apps/web/src/terminal/ghostty/core.ts. Imports changed to ./compat; nothing else, except where marked "OPX".
+// Copied from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc., https://github.com/pingdotgg/t3code), apps/web/src/terminal/ghostty/core.ts. Imports changed to ./compat; nothing else, except where marked "Opaque".
 import { ghosttyConsumedMods, ghosttyKeyForEvent, ghosttyUnshiftedCodepoint } from "./keyCodes";
 import { getKeyboardLayoutMap } from "./compat";
 import { GhosttyRuntime, loadGhosttyRuntime } from "./runtime";

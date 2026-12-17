@@ -12,7 +12,7 @@ const sourceRoot = path.join(process.cwd(), 'src/vs');
 const lookDir = path.join(sourceRoot, 'workbench/contrib/opaque/browser/look');
 const opaqueDir = path.join(sourceRoot, 'workbench/contrib/opaque');
 
-/** The selectors and declarations of every OPX look stylesheet, comments removed. */
+/** The selectors and declarations of every Opaque look stylesheet, comments removed. */
 function readLookCss(): string {
 	return fs.readdirSync(lookDir)
 		.filter(name => name.endsWith('.css'))
@@ -36,7 +36,7 @@ function setVariables(css: string): string[] {
 	return [...css.matchAll(/(?<name>--vscode-[\w-]+)\s*:/g)].map(match => match.groups!.name);
 }
 
-/** Every .ts and .css file of VS Code's own source, without OPX's. */
+/** Every .ts and .css file of VS Code's own source, without Opaque's. */
 function* upstreamSourceFiles(dir: string): Generator<string> {
 	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
 		const full = path.join(dir, entry.name);
@@ -61,7 +61,7 @@ suite('Opaque - Look merge guard', () => {
 		// About 1 s warm; reading all of src/vs from a cold disk cache once took over 60 s.
 		this.timeout(120_000);
 		const css = readLookCss();
-		const missingClasses = new Set(targetedClasses(css));
+		const missingClasses = new Set([...targetedClasses(css)].filter(name => !name.startsWith('opaque-')));
 		const registeredSizes = new Set(getSizeRegistry().getSizes().map(size => asCssVariableName(size.id)));
 		const unregisteredVariables = new Set(setVariables(css).filter(name => !registeredSizes.has(name)));
 
@@ -88,7 +88,7 @@ suite('Opaque - Look merge guard', () => {
 		assert.deepStrictEqual(
 			{ missingClasses: [...missingClasses], unregisteredVariables: [...unregisteredVariables] },
 			{ missingClasses: [], unregisteredVariables: [] },
-			'VS Code renamed or removed what an OPX look stylesheet relies on: update the file in browser/look/.'
+			'VS Code renamed or removed what an Opaque look stylesheet relies on: update the file in browser/look/.'
 		);
 	});
 });

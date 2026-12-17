@@ -2,8 +2,9 @@
 
 Opaque is a **fork of Code - OSS (as Cursor is) that adds a graph view of code**: any function can be seen and
 edited as boxes joined by cords, beside the normal text editor, for any kind of project. The code is the only
-truth; the graph is drawn from it and graph edits are text edits. The app is named **OPX** (title bar, product
-name; user, 2026-12-08); Opaque is the project. No audio, video, engine or the earlier, separate "opx" idea for now
+truth; the graph is drawn from it and graph edits are text edits. The editor is named
+**Opaque** (command `opaque`). **OPX** (command `opx`) is the coding agent, our version of OpenCode, not built yet
+(user, 2026-12-17; older notes say OPX for the editor). No audio, video, engine or the earlier, separate "opx" idea for now
 (user, 2026-12-08): do not bring them into plans, tasks or reviews. Later: an audio engine (its notes are kept
 in `opaque/docs/`) and a visual engine (reference: TouchDesigner).
 The plan, its decisions (D1–D18) and checkboxes: `opaque/docs/PLAN.md` (the only plan). Tick a box only when the
@@ -25,7 +26,7 @@ step is done and tested.
   VSX as the gallery, no Microsoft telemetry, default layout and start screen. List every change outside
   `extensions/opaque-*` and `src/vs/workbench/contrib/opaque/` in `opaque/OPAQUE_CHANGES.md`. Everything else goes in
   `extensions/opaque-*`, or in `src/vs/workbench/contrib/opaque/` when it must be built in (D22: the graph editor; D23:
-  the OPX stylesheet), loaded by one import line.
+  the Opaque stylesheet), loaded by one import line.
 - **No merge conflicts with VS Code releases.** New Opaque files go only in `opaque/`, `extensions/opaque-*` or
   `src/vs/workbench/contrib/opaque/` (upstream has none of them), never at the repo root or in upstream folders. Before editing an upstream file, prefer
   an extension API or a contribution point; if the edit is unavoidable, keep it to a few lines.
@@ -44,7 +45,7 @@ step is done and tested.
 - Build: `pnpm run build-fast --client-only` (client only) or `pnpm run build-fast` (with extensions).
 - Built-in extensions only: `pnpm run gulp compile-extensions`.
 - Run the dev build: `scripts\code.bat`.
-- Prove a change in the running app with the `verify-opx` skill: `opaque/.claude/skills/verify-opx/SKILL.md`.
+- Prove a change in the running app with the `verify-opaque` skill: `opaque/.claude/skills/verify-opaque/SKILL.md`.
 - Unit tests: `scripts\test.bat --grep <name>`; integration tests: `scripts\test-integration.bat`.
 - Lint changed files: `pnpm run oxlint <files>`. Layer check only when imports between layers change:
   `pnpm run valid-layers-check`.
@@ -68,7 +69,7 @@ Single-context: `opaque/GLOSSARY.md` and `opaque/docs/adr/`. See `opaque/docs/ag
   Test, Review, Deploy, Maintain. Load the `t_stack` skill and follow the t_stack section of the global CLAUDE.md.
 - A change of a few lines skips them: make the change in the session, run the check, commit. No agents.
 - Opaque's own tools in those workflows. Plan: `opaque/docs/PLAN.md`, `opaque/GLOSSARY.md`, `opaque/docs/adr/`.
-  Test: the `verify-opx` skill. Deploy: a local commit; nothing is pushed unless the user asks.
+  Test: the `verify-opaque` skill. Deploy: a local commit; nothing is pushed unless the user asks.
 - Before any t_stack agent starts, send one line per agent: role, task, model, effort, why. Mark your suggestion.
   Start only after the user says yes or names other models. A yes covers that task only.
 - Suggested models (start from these, change one when the task needs it, and say why):

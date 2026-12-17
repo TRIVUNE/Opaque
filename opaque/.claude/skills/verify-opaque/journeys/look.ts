@@ -1,5 +1,5 @@
 // Journey: Cursor's colours (UI1) and look/tokens.css (UI2) win in the running workbench.
-import { check, dismissFirstRun, openFile, runJourney, shot } from '../scripts/opx.ts';
+import { check, dismissFirstRun, openFile, runJourney, shot } from '../scripts/opaque.ts';
 
 // The values of browser/look/tokens.css, as the browser reports them.
 const tokens: Record<string, string> = {
@@ -16,7 +16,7 @@ interface PartRule {
 	expected: string;
 }
 
-// UI3: one row per part rule worth checking; each proves the OPX rule wins over VS Code's own.
+// UI3: one row per part rule worth checking; each proves the Opaque rule wins over VS Code's own.
 const partRules: PartRule[] = [
 	{ selector: '.part.titlebar > .titlebar-container > .titlebar-right > .action-toolbar-container', property: 'padding-right', expected: '8px' },
 	{ selector: '.monaco-pane-view .pane > .pane-header', property: 'height', expected: '22px' },
@@ -35,7 +35,7 @@ await runJourney('look', async (page, result) => {
 		return Object.fromEntries(names.map(name => [name, style.getPropertyValue(name).trim()]));
 	}, Object.keys(tokens));
 	result.seen.variables = variables;
-	// OPX keeps VS Code's Modern UI (user, 2026-12-10); its own values outrank tokens.css on purpose.
+	// Opaque keeps VS Code's Modern UI (user, 2026-12-10); its own values outrank tokens.css on purpose.
 	const modernUi = await page.locator('.monaco-workbench.modern-ui').count() > 0;
 	result.seen.modernUi = modernUi;
 	if (!modernUi) {

@@ -4,7 +4,7 @@
 
 /**
  * The real-code lever: reads the grammar repositories of every programming language in opaque/docs/research/COVERAGE.md
- * (downloaded by hand, never run) and measures what OPX's reader does on the real files and snippets in them: the functions
+ * (downloaded by hand, never run) and measures what Opaque's reader does on the real files and snippets in them: the functions
  * it finds, the parse errors, the graphs it draws, the boxes in them, the graphs that look wrong, the time, the exceptions.
  * It also runs each repository's queries/tags.scm and queries/locals.scm on the same files and lists where they and the reader disagree.
  * Prints opaque/docs/research/REAL_CODE.md, or writes it with --write. Run in its own process with --liftoff-only,

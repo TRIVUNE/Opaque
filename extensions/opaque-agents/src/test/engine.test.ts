@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { engineEnvironment, keeperAddress, readSignInUrl } from '../engine.ts';
 
-test('gives agents no API key and none of OPX\'s own variables', () => {
+test('gives agents no API key and none of Opaque\'s own variables', () => {
 	assert.deepStrictEqual(engineEnvironment({ PATH: 'p', ANTHROPIC_API_KEY: 'k', OPENAI_API_KEY: 'k', VSCODE_PID: '1', ELECTRON_RUN_AS_NODE: '1', CLAUDE_CONFIG_DIR: 'c' }, 'home'), {
 		PATH: 'p', CLAUDE_CONFIG_DIR: 'c', T3CODE_HOME: 'home', T3CODE_TELEMETRY_ENABLED: 'false',
 	});

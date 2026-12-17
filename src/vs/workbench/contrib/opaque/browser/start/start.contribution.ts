@@ -27,7 +27,7 @@ Registry.as<IEditorPaneRegistry>(EditorExtensions.EditorPane).registerEditorPane
 
 Registry.as<IEditorFactoryRegistry>(EditorExtensions.EditorFactory).registerEditorSerializer(StartEditorInput.ID, StartEditorInputSerializer);
 
-// No Welcome page: an empty window shows VS Code's own view (the faint OPX mark and the shortcut list); the start page
+// No Welcome page: an empty window shows VS Code's own view (the faint Opaque mark and the shortcut list); the start page
 // opens from the command "Show Start Page". VS Code's first-launch onboarding (sign-in, theme, keymap) stays.
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([{
 	overrides: {
@@ -40,7 +40,7 @@ registerAction2(class extends Action2 {
 		super({
 			id: 'opaque.start.show',
 			title: localize2('opaqueStart.show', "Show Start Page"),
-			category: localize2('opaqueStart.category', "OPX"),
+			category: localize2('opaqueStart.category', "Opaque"),
 			f1: true,
 		});
 	}

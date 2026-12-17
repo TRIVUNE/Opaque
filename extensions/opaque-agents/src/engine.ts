@@ -2,7 +2,7 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-// The agents engine: our own copy of T3 Code's server, started by OPX on this computer. No vscode in this file.
+// The agents engine: our own copy of T3 Code's server, started by Opaque on this computer. No vscode in this file.
 
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,12 +20,12 @@ const port = 3775;
 export const pageUrl = `http://127.0.0.1:${port}`;
 const startTimeoutMs = 60_000;
 
-/** Variables an agent must not get: API keys would replace the user's plan, and the rest belongs to OPX itself. */
+/** Variables an agent must not get: API keys would replace the user's plan, and the rest belongs to Opaque itself. */
 const removedVariables = /^(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|OPENAI_API_KEY|NODE_OPTIONS|CLAUDECODE|CLAUDE_CODE_.*|VSCODE_.*|ELECTRON_.*)$/u;
 
 /**
  * What a terminal that runs an agent changes in the environment: the removed variables are taken out.
- * @param environment OPX's own environment.
+ * @param environment Opaque's own environment.
  */
 export function agentTerminalEnvironment(environment: NodeJS.ProcessEnv): Record<string, null> {
 	return Object.fromEntries(Object.keys(environment).filter(name => removedVariables.test(name) && !/^(VSCODE|ELECTRON)_/u.test(name)).map(name => [name, null]));
@@ -33,7 +33,7 @@ export function agentTerminalEnvironment(environment: NodeJS.ProcessEnv): Record
 
 /**
  * The environment of the engine and of every agent it starts.
- * @param environment OPX's own environment.
+ * @param environment Opaque's own environment.
  * @param home The engine's folder.
  */
 export function engineEnvironment(environment: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
@@ -93,7 +93,7 @@ export class AgentsEngine {
 	/** Makes a one-time sign-in address. It is a secret: it is never logged or stored. */
 	async createSignInUrl(): Promise<string | undefined> {
 		try {
-			const args = [this.program, 'auth', 'pairing', 'create', '--label', 'OPX', '--ttl', '5m', '--base-url', pageUrl, '--json'];
+			const args = [this.program, 'auth', 'pairing', 'create', '--label', 'Opaque', '--ttl', '5m', '--base-url', pageUrl, '--json'];
 			const { stdout } = await run(process.execPath, args, { env: this.environment(), cwd: homedir(), timeout: 30_000, windowsHide: true });
 			return readSignInUrl(stdout);
 		} catch {
@@ -120,7 +120,7 @@ export class AgentsEngine {
 	}
 
 	private environment(): NodeJS.ProcessEnv {
-		// OPX's own program runs the engine as Node.js, so the user needs no other install.
+		// Opaque's own program runs the engine as Node.js, so the user needs no other install.
 		return { ...engineEnvironment(process.env, this.home), ELECTRON_RUN_AS_NODE: '1' };
 	}
 

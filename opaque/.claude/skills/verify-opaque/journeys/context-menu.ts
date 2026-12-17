@@ -2,7 +2,7 @@
 // click, that the box stays where the user clicked, and that the box menus offer the right items and Delete works.
 // Then edit a box's code by double-click and by Edit Code, save with Ctrl+S in the graph, and open a box with Enter.
 import type { Page } from 'playwright';
-import { check, dismissFirstRun, openFile, readBoxes, readWorkspaceFile, runJourney, shot, toggleGraph } from '../scripts/opx.ts';
+import { check, dismissFirstRun, openFile, readBoxes, readWorkspaceFile, runJourney, shot, toggleGraph } from '../scripts/opaque.ts';
 
 // The box nearest the click among those whose bottom edge is just above it (const sum = a + b; ends at the same height).
 const ABOVE = 'a * 0.5;';

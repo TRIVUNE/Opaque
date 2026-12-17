@@ -11,12 +11,12 @@ const vscodeProduct = '{\n\t"nameShort": "Code - OSS",\n\t"dataFolderName": ".vs
 test('the product overlay replaces values, keeps key order, appends new keys and keeps VS Code\'s format', () => {
 	assert.equal(applyProductOverlay(vscodeProduct, {}), vscodeProduct);
 	assert.equal(
-		applyProductOverlay(vscodeProduct, { dataFolderName: '.opx', nameShort: 'OPX', applicationName: 'opx' }),
-		'{\n\t"nameShort": "OPX",\n\t"dataFolderName": ".opx",\n\t"win32MutexName": "code-oss",\n\t"serverGreeting": [],\n\t"urlProtocol": "code-oss",\n\t"applicationName": "opx"\n}\n',
+		applyProductOverlay(vscodeProduct, { dataFolderName: '.opaque', nameShort: 'Opaque', applicationName: 'opaque' }),
+		'{\n\t"nameShort": "Opaque",\n\t"dataFolderName": ".opaque",\n\t"win32MutexName": "code-oss",\n\t"serverGreeting": [],\n\t"urlProtocol": "code-oss",\n\t"applicationName": "opaque"\n}\n',
 	);
 });
 
-test('command ids come from keybindings, runCommands arguments, menus and executeCommand, without OPX\'s own', () => {
+test('command ids come from keybindings, runCommands arguments, menus and executeCommand, without Opaque\'s own', () => {
 	const packageJson = {
 		contributes: {
 			commands: [{ command: 'opaque.mine' }],

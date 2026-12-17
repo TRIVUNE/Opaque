@@ -25,7 +25,7 @@ Preconditions:
 - **Toggle.** `toggleGraph(page, 'graph')`. `.opaque-graph-editor` becomes visible.
 - **Read.** `readBoxes(page)` returns one text per `g.box`. One contains `const sum = a + b;`.
 - **Back.** `toggleGraph(page, 'text')`. `.opaque-graph-editor` is gone and the text editor shows the original lines.
-- **Proof.** Run `node opaque/.claude/skills/verify-opx/journeys/open-graph.ts`. Screenshots `open-graph-1-graph.png` and `open-graph-2-text.png` plus `open-graph.result.json`.
+- **Proof.** Run `node opaque/.claude/skills/verify-opaque/journeys/open-graph.ts`. Screenshots `open-graph-1-graph.png` and `open-graph-2-text.png` plus `open-graph.result.json`.
 
 ## Gotchas
 

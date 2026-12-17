@@ -16,8 +16,8 @@ if (-not (Test-Path -LiteralPath $currentFile)) {
 }
 $run = Get-Content -LiteralPath $currentFile -Raw -Encoding utf8 | ConvertFrom-Json
 
-# The launcher's cleanup.ps1 only stops processes named "Code - OSS.exe". OPX's product
-# name makes the executable "OPX.exe", so stop every process of this run first, found by
+# The launcher's cleanup.ps1 only stops processes named "Code - OSS.exe". Opaque's product
+# name makes the executable "Opaque.exe", so stop every process of this run first, found by
 # its unique runDir in the command line (never by name alone).
 for ($attempt = 0; $attempt -lt 5; $attempt++) {
 	$ours = @(Get-CimInstance Win32_Process | Where-Object {

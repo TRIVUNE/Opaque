@@ -1259,14 +1259,14 @@ func f(items []int) int {
 		});
 	});
 
-	test('uses an opx port line above a statement', async () => {
+	test('uses a port line above a statement', async () => {
 		const typescriptSource = `function f(a: number, b: number) {
-	// opx in(a) out(y)
+	// opaque in(a) out(y)
 	const x = foo(a, b);
 	return y;
 }`;
 		const pythonSource = `def f(a, b):
-    # opx in(a) out(y)
+    # opaque in(a) out(y)
     x = foo(a, b)
     return y`;
 		const expected = [
@@ -1298,7 +1298,7 @@ func f(items []int) int {
 	});
 
 	test('a port line above an if keeps its branches and takes its ports', async () => {
-		const source = 'function f(x: number) {\n\t// opx in(x) out(y)\n\tif (x) {\n\t\tlog(x);\n\t}\n\treturn x;\n}';
+		const source = 'function f(x: number) {\n\t// opaque in(x) out(y)\n\tif (x) {\n\t\tlog(x);\n\t}\n\treturn x;\n}';
 		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 		assert.ok(graph);
 		const box = graph.boxes[1];
@@ -1307,7 +1307,7 @@ func f(items []int) int {
 	});
 
 	test('a port line above a return keeps it leaving', async () => {
-		const source = 'function f(y: number) {\n\t// opx in(y) out()\n\treturn y;\n}';
+		const source = 'function f(y: number) {\n\t// opaque in(y) out()\n\treturn y;\n}';
 		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 		assert.ok(graph);
 		const box = graph.boxes[1];
@@ -1316,7 +1316,7 @@ func f(items []int) int {
 	});
 
 	test('a port comment after code on the line above is ordinary text', async () => {
-		const source = 'function f(a: number) {\n\tfoo(a); // opx in() out(z)\n\tbar(a);\n}';
+		const source = 'function f(a: number) {\n\tfoo(a); // opaque in() out(z)\n\tbar(a);\n}';
 		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 		assert.ok(graph);
 
@@ -1327,7 +1327,7 @@ func f(items []int) int {
 	});
 
 	test('a port line above a line of two statements belongs to the first one', async () => {
-		const source = 'function f(a: number) {\n\t// opx in() out(z)\n\tfoo(a); bar(a);\n}';
+		const source = 'function f(a: number) {\n\t// opaque in() out(z)\n\tfoo(a); bar(a);\n}';
 		const graph = readGraph(source, await loadLanguage(wasmDirs, 'typescript'), languages.typescript, 0);
 		assert.ok(graph);
 

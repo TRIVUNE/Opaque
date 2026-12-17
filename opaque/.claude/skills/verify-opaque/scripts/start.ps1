@@ -1,4 +1,4 @@
-# Starts a clean OPX for verification. Builds nothing: run `pnpm run build-fast --client-only` first.
+# Starts a clean Opaque for verification. Builds nothing: run `pnpm run build-fast --client-only` first.
 # Writes <evidence>\run.json and .workers\verify\current.json, prints the evidence path.
 [CmdletBinding()]
 param(
@@ -14,7 +14,7 @@ $repo = (Resolve-Path (Join-Path $skillDir '..\..\..\..')).Path
 $launch = Join-Path $repo '.agents\skills\launch\scripts\launch.ps1'
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$scratch = Join-Path $env:TEMP "opx-verify-$stamp"
+$scratch = Join-Path $env:TEMP "opaque-verify-$stamp"
 $workspace = Join-Path $scratch 'workspace'
 $seed = Join-Path $scratch 'seed'
 $evidence = Join-Path $repo ".workers\verify\$stamp-$Label"
@@ -41,7 +41,7 @@ $seedSettings | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $seed 'Us
 Push-Location $repo
 try {
 	$output = & $launch --repo $repo --skip-prelaunch --disable-workspace-trust `
-		--source-user-data-dir $seed --session-title "OPX verify $Label" '--' $workspace
+		--source-user-data-dir $seed --session-title "Opaque verify $Label" '--' $workspace
 	if ($LASTEXITCODE -ne 0) {
 		throw "launch.ps1 failed with exit code $LASTEXITCODE"
 	}

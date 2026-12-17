@@ -10,36 +10,40 @@ suite('Opaque - Port line', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('parses names with and without types', () => {
-		assert.deepStrictEqual(parsePortLine('// opx in(a: number, b) out(c: string)'), {
+		assert.deepStrictEqual(parsePortLine('// opaque in(a: number, b) out(c: string)'), {
 			inlets: [{ name: 'a', type: 'number' }, { name: 'b' }],
 			outlets: [{ name: 'c', type: 'string' }],
 		});
 	});
 
+	test('still reads the older word opx', () => {
+		assert.deepStrictEqual(parsePortLine('// opx in(a) out(b)'), parsePortLine('// opaque in(a) out(b)'));
+	});
+
 	test('parses empty lists', () => {
-		assert.deepStrictEqual(parsePortLine('# opx in() out()'), {
+		assert.deepStrictEqual(parsePortLine('# opaque in() out()'), {
 			inlets: [],
 			outlets: [],
 		});
 	});
 
 	test('splits generic types at top-level commas only', () => {
-		assert.deepStrictEqual(parsePortLine('// opx in(a: Map<string, number>, b: Array<[number, string]>) out(c)'), {
+		assert.deepStrictEqual(parsePortLine('// opaque in(a: Map<string, number>, b: Array<[number, string]>) out(c)'), {
 			inlets: [{ name: 'a', type: 'Map<string, number>' }, { name: 'b', type: 'Array<[number, string]>' }],
 			outlets: [{ name: 'c' }],
 		});
 	});
 
 	test('accepts different comment marks', () => {
-		assert.deepStrictEqual(parsePortLine('# opx in(a) out(b)'), { inlets: [{ name: 'a' }], outlets: [{ name: 'b' }] });
-		assert.deepStrictEqual(parsePortLine('-- opx in(a) out(b)'), { inlets: [{ name: 'a' }], outlets: [{ name: 'b' }] });
-		assert.deepStrictEqual(parsePortLine('/* opx in(a) out(b) */'), { inlets: [{ name: 'a' }], outlets: [{ name: 'b' }] });
+		assert.deepStrictEqual(parsePortLine('# opaque in(a) out(b)'), { inlets: [{ name: 'a' }], outlets: [{ name: 'b' }] });
+		assert.deepStrictEqual(parsePortLine('-- opaque in(a) out(b)'), { inlets: [{ name: 'a' }], outlets: [{ name: 'b' }] });
+		assert.deepStrictEqual(parsePortLine('/* opaque in(a) out(b) */'), { inlets: [{ name: 'a' }], outlets: [{ name: 'b' }] });
 	});
 
 	test('returns undefined when the pattern is absent or invalid', () => {
 		assert.strictEqual(parsePortLine('// just a comment'), undefined);
-		assert.strictEqual(parsePortLine('// opx in(: number) out(a)'), undefined);
-		assert.strictEqual(parsePortLine('// opx in(a: ) out(b)'), undefined);
+		assert.strictEqual(parsePortLine('// opaque in(: number) out(a)'), undefined);
+		assert.strictEqual(parsePortLine('// opaque in(a: ) out(b)'), undefined);
 	});
 
 	test('reads typed ports only when the whole text fits and every name is an identifier', () => {
@@ -59,6 +63,6 @@ suite('Opaque - Port line', () => {
 	test('round trips through format', () => {
 		const line = { inlets: [{ name: 'a', type: 'number' }, { name: 'b' }], outlets: [{ name: 'c' }] };
 		assert.deepStrictEqual(parsePortLine(`// ${formatPortLine(line)}`), line);
-		assert.strictEqual(formatPortLine(line), 'opx in(a: number, b) out(c)');
+		assert.strictEqual(formatPortLine(line), 'opaque in(a: number, b) out(c)');
 	});
 });

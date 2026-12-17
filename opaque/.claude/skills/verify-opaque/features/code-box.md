@@ -27,8 +27,8 @@ Preconditions:
 - **Focus.** `document.activeElement.className` contains `opaque-graph-editor`.
 - **Cancel.** Press N, wait for `.new-box`, press Escape. `readBoxes(page).length` is unchanged.
 - **Save.** `toggleGraph(page, 'text')`, `saveFile(page)`, then `readWorkspaceFile('demo.ts')` equals the expected text, with `\tconst q = sum * 3;` between `a * 0.5;` and `return sum;`.
-- **Proof.** Run `node opaque/.claude/skills/verify-opx/journeys/code-box.ts`. Screenshots `code-box-1-graph.png`, `code-box-2-added.png`, `code-box-3-text.png` plus `code-box.result.json`.
-- **Proof (languages).** Run `node opaque/.claude/skills/verify-opx/journeys/code-box-languages.ts`. One screenshot per language plus `code-box-languages.result.json`.
+- **Proof.** Run `node opaque/.claude/skills/verify-opaque/journeys/code-box.ts`. Screenshots `code-box-1-graph.png`, `code-box-2-added.png`, `code-box-3-text.png` plus `code-box.result.json`.
+- **Proof (languages).** Run `node opaque/.claude/skills/verify-opaque/journeys/code-box-languages.ts`. One screenshot per language plus `code-box-languages.result.json`.
 
 ## Gotchas
 

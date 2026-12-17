@@ -5,11 +5,11 @@
 import { IProcessEnvironment } from '../../../../../base/common/platform.js';
 import { IShellLaunchConfig } from '../../../../../platform/terminal/common/terminal.js';
 
-// Pure rules for terminals that stay alive when OPX closes: their shell runs in `hc`, and VS Code shows it with
+// Pure rules for terminals that stay alive when Opaque closes: their shell runs in `hc`, and VS Code shows it with
 // `hc attach`. The start program (extensions/opaque-agents/src/startTerminal.ts) asks `hc` to run the shell.
 
 /** The name of the variable that carries the request to the start program. */
-export const aliveRequestVariable = 'OPX_TERMINAL_START';
+export const aliveRequestVariable = 'OPAQUE_TERMINAL_START';
 
 const maxNameLength = 32;
 const historyLines = 5000;
@@ -28,7 +28,7 @@ export interface AliveContext {
 export interface AliveLaunch {
 	readonly hcPath: string;
 	readonly name: string;
-	/** The program of OPX, which runs the start program as Node. */
+	/** The program of Opaque, which runs the start program as Node. */
 	readonly execPath: string;
 	readonly startProgram: string;
 	/** Absent: the shell starts without shell integration. */

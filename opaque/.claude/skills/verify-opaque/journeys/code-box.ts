@@ -1,7 +1,7 @@
 // Journey: add a code box with N, cancel a second one, save, and compare demo.ts on disk.
 import {
 	addCodeBox, check, dismissFirstRun, openFile, readBoxes, readWorkspaceFile, runJourney, saveFile, shot, toggleGraph,
-} from '../scripts/opx.ts';
+} from '../scripts/opaque.ts';
 
 const expectedSource = [
 	'export function mix(a: number, b: number): number {',

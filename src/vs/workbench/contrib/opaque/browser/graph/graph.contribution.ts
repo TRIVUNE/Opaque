@@ -76,7 +76,7 @@ class GraphEditorResolverContribution extends Disposable implements IWorkbenchCo
 
 registerWorkbenchContribution2(GraphEditorResolverContribution.ID, GraphEditorResolverContribution, WorkbenchPhase.BlockStartup);
 
-const category = localize2('opaqueGraph.category', "OPX");
+const category = localize2('opaqueGraph.category', "Opaque");
 
 /**
  * Swaps the active text editor for the graph of the same file in place, at the cursor, and the graph back for the text.

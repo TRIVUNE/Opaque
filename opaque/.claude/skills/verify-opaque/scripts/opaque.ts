@@ -1,4 +1,4 @@
-// Shared steps for the verify-opx journeys. Each journey imports from here.
+// Shared steps for the verify-opaque journeys. Each journey imports from here.
 import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ export function readRun(): RunInfo {
 	return JSON.parse(text);
 }
 
-/** Attaches to the running OPX over CDP and returns its workbench page. */
+/** Attaches to the running Opaque over CDP and returns its workbench page. */
 export async function connect(): Promise<{ browser: Browser; page: Page; run: RunInfo }> {
 	const run = readRun();
 	const browser = await chromium.connectOverCDP(`http://127.0.0.1:${run.cdpPort}`);

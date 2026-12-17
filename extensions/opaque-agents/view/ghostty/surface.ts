@@ -1,4 +1,4 @@
-// Copied from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc., https://github.com/pingdotgg/t3code), apps/web/src/terminal/ghostty/surface.ts. Imports changed to ./compat; the encodeKey option is OPX's.
+// Copied from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc., https://github.com/pingdotgg/t3code), apps/web/src/terminal/ghostty/surface.ts. Imports changed to ./compat; the encodeKey option is Opaque's.
 import {
   assetUrls,
   collectWrappedTerminalLinkLine,
@@ -571,7 +571,7 @@ export interface GhosttyTerminalSurfaceOptions {
   readonly onResize: (cols: number, rows: number) => void;
   readonly onSelectionChange: () => void;
   readonly beforeKey: (event: KeyboardEvent) => boolean;
-  /** OPX: encodes a key in the program's own format (win32-input-mode). Empty or undefined: Ghostty's encoder is used. */
+  /** Opaque: encodes a key in the program's own format (win32-input-mode). Empty or undefined: Ghostty's encoder is used. */
   readonly encodeKey?: (event: KeyboardEvent, down: boolean) => string | undefined;
   readonly onLinkActivate: (text: string, event: MouseEvent) => void;
   readonly canActivateLink?: (text: string) => boolean;

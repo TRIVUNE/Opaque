@@ -2,12 +2,13 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-// The start program of an OPX terminal: OPX runs it as the terminal's shell, and it reads the request from the
-// variable OPX_TERMINAL_START. It asks `hc` (the server that keeps programs alive) to run the shell. The program exists
-// because `hc run` starts a shell with the server's environment, not OPX's; only the API takes one. `hc attach`, which
+// The start program of an Opaque terminal: Opaque runs it as the terminal's shell, and it reads the request from the
+// variable OPAQUE_TERMINAL_START. It asks `hc` (the server that keeps programs alive) to run the shell. The program exists
+// because `hc run` starts a shell with the server's environment, not Opaque's; only the API takes one. `hc attach`, which
 // runs after this program, then shows the shell.
 
 import { spawn } from 'node:child_process';
+import { homedir } from 'node:os';
 import { shellEnvironment, shellStart, type TerminalRequest } from './hc/shellStart.ts';
 
 const replyTimeoutMs = 15_000;
@@ -19,9 +20,9 @@ interface RunReply {
 	readonly error?: { readonly message: string; readonly data?: { readonly kind?: string } };
 }
 
-/** Reads the request that OPX put in the environment. */
+/** Reads the request that Opaque put in the environment. */
 function readRequest(): TerminalRequest {
-	return JSON.parse(process.env.OPX_TERMINAL_START ?? '') as TerminalRequest;
+	return JSON.parse(process.env.OPAQUE_TERMINAL_START ?? '') as TerminalRequest;
 }
 
 /** The screen size of this terminal, when Node knows it. */
@@ -36,7 +37,8 @@ function terminalSize(): { readonly cols: number; readonly rows: number } | unde
 function main(): void {
 	const request = readRequest();
 	const start = shellStart(request);
-	const child = spawn(request.hcPath, ['connect'], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+	// The first call starts the server, which keeps its folder locked as long as it runs: never the user's project.
+	const child = spawn(request.hcPath, ['connect'], { cwd: homedir(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
 	let received = '';
 	let finished = false;
 

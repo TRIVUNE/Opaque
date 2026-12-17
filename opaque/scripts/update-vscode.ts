@@ -2,13 +2,13 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-// Merges a new VS Code release into OPX: node opaque/scripts/update-vscode.ts <upstream-ref> | --check [--skip-build]
+// Merges a new VS Code release into Opaque: node opaque/scripts/update-vscode.ts <upstream-ref> | --check [--skip-build]
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 
-/** The commit OPX forked from. The base for `--check` until the first VS Code merge. */
+/** The commit Opaque forked from. The base for `--check` until the first VS Code merge. */
 const forkBase = '517c9036633';
 
 interface PackageJson {
@@ -24,7 +24,7 @@ export function applyProductOverlay(productText: string, overlay: Record<string,
 	return JSON.stringify(Object.assign(JSON.parse(productText), overlay), null, '\t') + '\n';
 }
 
-/** The VS Code command ids OPX uses: from keybindings, menus and `executeCommand('<id>'`, minus the ids OPX contributes itself. */
+/** The VS Code command ids Opaque uses: from keybindings, menus and `executeCommand('<id>'`, minus the ids Opaque contributes itself. */
 export function collectCommandIds(packageJsons: object[], sources: string[]): string[] {
 	const used = new Set<string>();
 	const contributed = new Set<string>(['setContext']);
@@ -69,7 +69,7 @@ function isListed(file: string, changesMd: string): boolean {
 	return listed.some(pattern => new RegExp('^' + pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*') + '$').test(file));
 }
 
-/** True for a conflicted file that a merge must resolve by keeping OPX's version: an icon or logo that OPAQUE_CHANGES.md lists. */
+/** True for a conflicted file that a merge must resolve by keeping Opaque's version: an icon or logo that OPAQUE_CHANGES.md lists. */
 export function isKeptOurs(file: string, changesMd: string): boolean {
 	return (file.startsWith('resources/') || file.endsWith('.svg')) && isListed(file, changesMd);
 }
@@ -107,7 +107,7 @@ function merge(ref: string, changesMd: string): boolean {
 		}
 	}
 	// `git show` and not `checkout --theirs`: it also works when product.json merged without a conflict.
-	const overlay = JSON.parse(readFileSync('opaque/product-opx.json', 'utf8'));
+	const overlay = JSON.parse(readFileSync('opaque/product-opaque.json', 'utf8'));
 	writeFileSync('product.json', applyProductOverlay(git(['show', `${ref}:product.json`]), overlay));
 	git(['add', 'product.json']);
 	if (unresolved.length > 0) {
@@ -138,7 +138,7 @@ function check(ref: string | undefined, skipBuild: boolean, changesMd: string): 
 	const grep = spawnSync('git', ['grep', '-h', '-o', '-F', ...ids.flatMap(names).flatMap(name => ['-e', `'${name}'`, '-e', `"${name}"`]), '--', ':(glob)src/vs/**/*.ts'], { encoding: 'utf8', maxBuffer: 1 << 26 });
 	const found = new Set(grep.stdout.split('\n').map(line => line.slice(1, -1)));
 	const missing = ids.filter(id => !names(id).some(name => found.has(name)));
-	report('a. VS Code commands that OPX uses exist', missing.length > 0 ? `missing ${missing.join(', ')}` : undefined);
+	report('a. VS Code commands that Opaque uses exist', missing.length > 0 ? `missing ${missing.join(', ')}` : undefined);
 
 	// Without a ref: the VS Code commit of the latest merge since the fork, or the fork point itself.
 	const lastMerge = git(['log', '--first-parent', '--merges', '-1', '--format=%P', `${forkBase}..HEAD`]).split(' ')[1];

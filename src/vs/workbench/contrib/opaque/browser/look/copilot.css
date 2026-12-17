@@ -2,7 +2,7 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-/* VS Code's own chat is called Copilot in OPX (see copilot.contribution.ts), so its chat icon is the Copilot icon everywhere. */
+/* VS Code's own chat is called Copilot in Opaque (see copilot.contribution.ts), so its chat icon is the Copilot icon everywhere. */
 body .monaco-workbench .codicon-chat-sparkle::before,
 body .monaco-workbench .codicon-chat-view-icon::before {
 	content: var(--vscode-icon-copilot-content);

@@ -13,15 +13,15 @@ suite('Opaque - aliveTerminal', () => {
 	const launch: AliveLaunch = {
 		hcPath: 'C:\\Users\\A B\\hc.exe',
 		name: 'abc123',
-		execPath: 'C:\\Program Files\\OPX\\OPX.exe',
-		startProgram: 'C:\\Program Files\\OPX\\resources\\app\\extensions\\opaque-agents\\dist\\startTerminal.js',
+		execPath: 'C:\\Program Files\\Opaque\\Opaque.exe',
+		startProgram: 'C:\\Program Files\\Opaque\\resources\\app\\extensions\\opaque-agents\\dist\\startTerminal.js',
 	};
 	const context: AliveContext = { isWindows: true, hcPath: launch.hcPath, shouldPersist: true, nonce: 'n' };
 
 	test('command line keeps paths with spaces in quotes', () => {
 		assert.deepStrictEqual(
 			aliveCommandLine(launch),
-			'/d /s /c "set "ELECTRON_RUN_AS_NODE=1"&&"C:\\Program Files\\OPX\\OPX.exe" "C:\\Program Files\\OPX\\resources\\app\\extensions\\opaque-agents\\dist\\startTerminal.js"&"C:\\Users\\A B\\hc.exe" attach abc123 --history 5000"'
+			'/d /s /c "set "ELECTRON_RUN_AS_NODE=1"&&"C:\\Program Files\\Opaque\\Opaque.exe" "C:\\Program Files\\Opaque\\resources\\app\\extensions\\opaque-agents\\dist\\startTerminal.js"&"C:\\Users\\A B\\hc.exe" attach abc123 --history 5000"'
 		);
 	});
 
@@ -33,8 +33,8 @@ suite('Opaque - aliveTerminal', () => {
 			env: aliveEnvironment({ B: '2' }, config, launch),
 			name: aliveTerminalName('0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9'),
 		}, {
-			config: { executable: 'cmd.exe', args: aliveCommandLine(launch), env: { A: '1', OPX_TERMINAL_START: request }, name: 'x' },
-			env: { B: '2', OPX_TERMINAL_START: request },
+			config: { executable: 'cmd.exe', args: aliveCommandLine(launch), env: { A: '1', OPAQUE_TERMINAL_START: request }, name: 'x' },
+			env: { B: '2', OPAQUE_TERMINAL_START: request },
 			name: '0a1b2c3d4e5f60718293a4b5c6d7e8f9',
 		});
 	});

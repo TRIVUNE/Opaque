@@ -8,7 +8,7 @@ import { Registry } from '../../../../../platform/registry/common/platform.js';
 import { Extensions as ViewExtensions, type IViewContainersRegistry, type IViewDescriptor, type IViewsRegistry, type ViewContainer } from '../../../../common/views.js';
 import { ChatViewContainerId, ChatViewId } from '../../../chat/browser/chat.js';
 
-// VS Code's own chat is called Copilot in OPX; the name Agents is kept for OPX's own space (user, 2026-12-16).
+// VS Code's own chat is called Copilot in Opaque; the name Agents is kept for Opaque's own space (user, 2026-12-16).
 // Changing the registered titles here, before any view is drawn, leaves VS Code's files as they are.
 const title = localize2('opaque.copilot', "Copilot");
 

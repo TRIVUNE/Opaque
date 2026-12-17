@@ -2,7 +2,7 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-// Runs the agents engine for as long as any OPX window uses it. It is a small program of its own, so closing the
+// Runs the agents engine for as long as any Opaque window uses it. It is a small program of its own, so closing the
 // window that started the engine does not stop the agents of another window. Every window holds one connection to it;
 // when the last connection ends, also after a crash, the engine stops a few seconds later. Nothing stays behind.
 

@@ -2,7 +2,7 @@
 // with their branch names, and no inner box can be selected by id. Writes branch.ts into the scratch workspace.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runJourney, readRun, dismissFirstRun, openFile, toggleGraph, shot, check } from '../scripts/opx.ts';
+import { runJourney, readRun, dismissFirstRun, openFile, toggleGraph, shot, check } from '../scripts/opaque.ts';
 
 const source = [
 	'export function clip(values: number[], limit: number): number {',

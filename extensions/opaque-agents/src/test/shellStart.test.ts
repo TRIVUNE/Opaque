@@ -46,7 +46,7 @@ test('drops the variables only the start program needs and adds the given ones',
 	assert.deepStrictEqual(shellEnvironment({
 		PATH: 'C:\\bin',
 		ELECTRON_RUN_AS_NODE: '1',
-		OPX_TERMINAL_START: '{}',
+		OPAQUE_TERMINAL_START: '{}',
 		HC_SERVER: 'x',
 		hc_path: 'y',
 		UNSET: undefined,

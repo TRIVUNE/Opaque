@@ -13,7 +13,7 @@ body .monaco-workbench .part.statusbar > .items-container > .statusbar-item {
 
 /*
  * On the first start of a new profile the window is drawn before the theme's file is read, in VS Code's plain dark
- * colours with a blue status bar. Until a theme is loaded (its class has "-themes-"), the parts take OPX's own colour.
+ * colours with a blue status bar. Until a theme is loaded (its class has "-themes-"), the parts take Opaque's own colour.
  */
 .monaco-workbench.vs-dark:not([class*='-themes-']),
 .monaco-workbench.vs-dark:not([class*='-themes-']) .part {

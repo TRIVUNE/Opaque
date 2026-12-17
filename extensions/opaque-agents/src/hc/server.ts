@@ -2,10 +2,11 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-// Finds herdr-core's `hc` program and starts or stops its server. `hc` keeps running after OPX quits, so only
+// Finds herdr-core's `hc` program and starts or stops its server. `hc` keeps running after Opaque quits, so only
 // the "Stop Agents Server" command stops it, and only through `hc server stop`.
 
 import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
 import * as path from 'node:path';
 
 /** Runs `hc` with arguments and reports its exit code. A program that cannot start reports a code of -1. */
@@ -39,9 +40,12 @@ export function findHc(env: NodeJS.ProcessEnv, exists: (path: string) => boolean
 	return undefined;
 }
 
-/** Runs `hc` for real. Its output is not needed: the exit code tells whether the server answers. */
+/**
+ * Runs `hc` for real. Its output is not needed: the exit code tells whether the server answers. It runs in the home
+ * folder, because a server it starts keeps its folder locked: in the program's own folder that would block updates.
+ */
 export const runHc: HcRun = (hcPath, args) => new Promise(resolve => {
-	execFile(hcPath, [...args], { windowsHide: true, timeout: 30_000 }, error => {
+	execFile(hcPath, [...args], { cwd: homedir(), windowsHide: true, timeout: 30_000 }, error => {
 		resolve({ code: error === null ? 0 : typeof error.code === 'number' ? error.code : -1 });
 	});
 });

@@ -1,4 +1,4 @@
-# Read-only: is the running OPX worth driving? One line per check; exit 1 if any fails.
+# Read-only: is the running Opaque worth driving? One line per check; exit 1 if any fails.
 [CmdletBinding()]
 param()
 
@@ -32,9 +32,9 @@ Write-Check ($underTemp -and -not $isDevProfile) "profile is a throwaway under T
 
 # 2. Our process
 $ours = @(Get-CimInstance Win32_Process | Where-Object {
-	$_.Name -in 'OPX.exe', 'Code - OSS.exe' -and $null -ne $_.CommandLine -and $_.CommandLine.Contains($run.runDir)
+	$_.Name -in 'Opaque.exe', 'Code - OSS.exe' -and $null -ne $_.CommandLine -and $_.CommandLine.Contains($run.runDir)
 })
-Write-Check ($ours.Count -gt 0) "OPX.exe (Code - OSS.exe) processes with our runDir: $($ours.Count)"
+Write-Check ($ours.Count -gt 0) "Opaque.exe (Code - OSS.exe) processes with our runDir: $($ours.Count)"
 
 # 3. CDP port
 $cdpUrl = "http://127.0.0.1:$($run.cdpPort)/json/version"

@@ -1,5 +1,5 @@
-// Journey: the OPX mark in the title bar, the faint mark of an empty window, and the start page from its command.
-import { check, connect, dismissFirstRun, runCommand, runJourney, shot } from '../scripts/opx.ts';
+// Journey: the Opaque mark in the title bar, the faint mark of an empty window, and the start page from its command.
+import { check, connect, dismissFirstRun, runCommand, runJourney, shot } from '../scripts/opaque.ts';
 
 // Phase 1: close the folder; the window reloads as an empty window.
 {
@@ -20,7 +20,7 @@ await runJourney('brand', async (page, result) => {
 		return { mask: style.maskImage, image: style.backgroundImage };
 	});
 	result.seen.appIcon = appIcon;
-	check(appIcon.mask.includes('svg') && appIcon.image === 'none', 'the title bar draws the mono OPX mark as a mask');
+	check(appIcon.mask.includes('svg') && appIcon.image === 'none', 'the title bar draws the mono Opaque mark as a mask');
 
 	const letterpress = page.locator('.editor-group-watermark .letterpress');
 	await letterpress.waitFor();

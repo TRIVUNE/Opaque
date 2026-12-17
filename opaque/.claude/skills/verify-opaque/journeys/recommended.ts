@@ -1,7 +1,7 @@
 // Journey: the start page installs each recommended extension from Open VSX with one click (X1).
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { check, dismissFirstRun, readRun, runCommand, runJourney, shot } from '../scripts/opx.ts';
+import { check, dismissFirstRun, readRun, runCommand, runJourney, shot } from '../scripts/opaque.ts';
 
 // Row label on the start page, and the extensions it installs.
 const rows: [string, string[]][] = [

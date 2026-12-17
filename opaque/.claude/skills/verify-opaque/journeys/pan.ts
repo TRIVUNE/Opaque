@@ -1,7 +1,7 @@
 // Journey: the graph's look (3px corners, grey cords, accent only on the selection), and panning the empty
 // canvas: it scrolls 1:1, keeps gliding after a flick, and a press that does not move still clears the selection.
 import type { Page } from 'playwright';
-import { check, dismissFirstRun, openFile, runJourney, shot, toggleGraph } from '../scripts/opx.ts';
+import { check, dismissFirstRun, openFile, runJourney, shot, toggleGraph } from '../scripts/opaque.ts';
 
 const LABEL = 'const sum = a + b;';
 

@@ -5,7 +5,7 @@
 import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../../platform/configuration/common/configurationRegistry.js';
 import { Registry } from '../../../../../platform/registry/common/platform.js';
 
-// Application settings, which an extension's `configurationDefaults` may not set, so OPX sets them here:
+// Application settings, which an extension's `configurationDefaults` may not set, so Opaque sets them here:
 // Cursor's title bar has no search box in the middle (CURSOR_STUDY.md, section 3), and its pop-ups are solid (D26).
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([{
 	overrides: {
@@ -15,9 +15,9 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 		'workbench.experimental.modernUI': false,
 		// Copilot's own panel offers its sign-in; the title bar stays quiet.
 		'chat.titleBar.signIn.enabled': false,
-		// OPX's theme and layout. Set here, and not by the theme's extension, so a window has them from its first frame.
-		'workbench.colorTheme': 'OPX Neovim',
-		'workbench.preferredDarkColorTheme': 'OPX Neovim',
+		// Opaque's theme and layout. Set here, and not by the theme's extension, so a window has them from its first frame.
+		'workbench.colorTheme': 'Opaque Neovim',
+		'workbench.preferredDarkColorTheme': 'Opaque Neovim',
 		'workbench.activityBar.location': 'top',
 		'editor.guides.indentation': false,
 		'editor.guides.highlightActiveIndentation': false,

@@ -3,7 +3,7 @@
 // opx-plan.md (a copy of PLAN.md; a name of its own, as Windows ignores case) into the scratch workspace.
 import { copyFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runJourney, readRun, dismissFirstRun, openFile, toggleGraph, readWorkspaceFile, shot, check } from '../scripts/opx.ts';
+import { runJourney, readRun, dismissFirstRun, openFile, toggleGraph, readWorkspaceFile, shot, check } from '../scripts/opaque.ts';
 
 const source = [
 	'# Plan',

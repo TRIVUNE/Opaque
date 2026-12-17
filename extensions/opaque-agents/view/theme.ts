@@ -3,7 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 // The terminal colours: read from the webview's `--vscode-terminal-*` variables, each with a fixed fallback that equals
-// `extensions/opaque-theme-classic/themes/opx-neovim.json`. Pure: the page's variables come in through a reader. The
+// `extensions/opaque-theme-classic/themes/opaque-neovim.json`. Pure: the page's variables come in through a reader. The
 // types have the shape of Ghostty's, which this file does not import so that the tests need no page.
 
 /** A colour, as Ghostty's engine takes it. */

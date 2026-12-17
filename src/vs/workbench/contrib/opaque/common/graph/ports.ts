@@ -11,16 +11,17 @@ export interface Port {
 	type?: string;
 }
 
-/** The ports of a box set by hand, kept in the code as the comment `opx in(a: number, b) out(c)` above it (D24). */
+/** The ports of a box set by hand, kept in the code as the comment `opaque in(a: number, b) out(c)` above it (D24). */
 export interface PortLine {
 	inlets: Port[];
 	outlets: Port[];
 }
 
 // shortcut: a type holding `)` (a function type) ends the list early; allow nested parentheses if someone needs one.
-const PORT_LINE = /\bopx\s+in\s*\(([^)]*)\)\s+out\s*\(([^)]*)\)/;
+/** `opx` is the older word for it (until 2026-12-17). */
+const PORT_LINE = /\b(?:opaque|opx)\s+in\s*\(([^)]*)\)\s+out\s*\(([^)]*)\)/;
 
-/** The ports as the user types them, after the comment mark and `opx`: nothing else may follow. */
+/** The ports as the user types them, after the comment mark and `opaque`: nothing else may follow. */
 const PORT_INPUT = /^\s*in\s*\(([^)]*)\)\s+out\s*\(([^)]*)\)\s*$/;
 
 /** The result of reading typed ports: the line, or what is wrong with the text. */
@@ -46,9 +47,9 @@ export function parsePortInput(text: string): PortInput {
 	return badPort ? { error: 'name', name: badPort.name } : { line: { inlets, outlets } };
 }
 
-/** The port line without its comment mark: `opx in(a: number, b) out(c)`. */
+/** The port line without its comment mark: `opaque in(a: number, b) out(c)`. */
 export function formatPortLine(line: PortLine): string {
-	return `opx in(${formatPorts(line.inlets)}) out(${formatPorts(line.outlets)})`;
+	return `opaque in(${formatPorts(line.inlets)}) out(${formatPorts(line.outlets)})`;
 }
 
 function formatPorts(ports: Port[]): string {

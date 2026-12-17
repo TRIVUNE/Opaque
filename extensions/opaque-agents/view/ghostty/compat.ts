@@ -1,7 +1,7 @@
 // Small local stand-ins for what T3 Code's terminal files import from the rest of T3 Code's web app and its
 // shared packages. The parts copied from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.,
 // https://github.com/pingdotgg/t3code) are the key matching, the thread search and the wrapped-line collector.
-// Terminal links are not read in OPX yet: extractTerminalLinks finds none.
+// Terminal links are not read in Opaque yet: extractTerminalLinks finds none.
 
 // ---- assets: the webview tells where its bundled files are ----
 export const assetUrls = { ghosttyWasm: "", ghosttyWritePtyWasm: "", symbolsFont: "" };
@@ -14,7 +14,7 @@ export const SELECTION_MULTI_CLICK_INTERVAL_MS = 500;
 export function getKeyboardLayoutMap(): undefined {
   return undefined;
 }
-/** OPX draws its own font list; every family is accepted. */
+/** Opaque draws its own font list; every family is accepted. */
 export function isMonospaceFamily(_family: string): boolean {
   return true;
 }
@@ -295,7 +295,7 @@ export function extractTerminalLinks(_text: string, _folder?: string): TerminalL
   return [];
 }
 
-// T3 Code's desktop app puts a bridge on the window; OPX has none, so the property is always absent.
+// T3 Code's desktop app puts a bridge on the window; Opaque has none, so the property is always absent.
 declare global {
   interface Window {
     desktopBridge?: { getPrimaryPasteEnabled?(): boolean };
