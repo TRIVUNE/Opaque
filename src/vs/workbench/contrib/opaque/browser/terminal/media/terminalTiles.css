@@ -1,0 +1,29 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+/* The grid of a terminal group fills the group, as the split view of VS Code did. */
+.monaco-workbench .pane-body.integrated-terminal .terminal-group > .monaco-grid-view {
+	height: 100%;
+}
+
+/*
+ * VS Code's drop overlay covers the whole pane, and its before/after rules only match its own split view. Our drop
+ * target adds one of these classes, so the overlay covers the half the terminal will be placed in. The selectors start
+ * like VS Code's own and are longer, so they win.
+ */
+.monaco-workbench .pane-body.integrated-terminal .terminal-split-pane.opaque-drop-left .terminal-drop-overlay {
+	right: 50%;
+}
+
+.monaco-workbench .pane-body.integrated-terminal .terminal-split-pane.opaque-drop-right .terminal-drop-overlay {
+	left: 50%;
+}
+
+.monaco-workbench .pane-body.integrated-terminal .terminal-split-pane.opaque-drop-up .terminal-drop-overlay {
+	bottom: 50%;
+}
+
+.monaco-workbench .pane-body.integrated-terminal .terminal-split-pane.opaque-drop-down .terminal-drop-overlay {
+	top: 50%;
+}

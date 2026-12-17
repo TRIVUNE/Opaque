@@ -17,6 +17,7 @@ import { getWindow } from '../../../../base/browser/dom.js';
 import { asArray } from '../../../../base/common/arrays.js';
 import { hasKey, isNumber, type SingleOrMany } from '../../../../base/common/types.js';
 import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
+import { TerminalTiles } from '../../opaque/browser/terminal/terminalTiles.js';
 
 const enum Constants {
 	/**
@@ -242,7 +243,7 @@ class SplitPane implements IView {
 
 export class TerminalGroup extends Disposable implements ITerminalGroup {
 	private _terminalInstances: ITerminalInstance[] = [];
-	private _splitPaneContainer: SplitPaneContainer | undefined;
+	private _splitPaneContainer: SplitPaneContainer | TerminalTiles | undefined;
 	private _groupElement: HTMLElement | undefined;
 	private _panelPosition: Position = Position.BOTTOM;
 	private _terminalLocation: ViewContainerLocation = ViewContainerLocation.Panel;
@@ -481,7 +482,7 @@ export class TerminalGroup extends Disposable implements ITerminalGroup {
 			this._panelPosition = this._layoutService.getPanelPosition();
 			this._terminalLocation = this._viewDescriptorService.getViewLocationById(TERMINAL_VIEW_ID)!;
 			const orientation = this._terminalLocation === ViewContainerLocation.Panel && isHorizontal(this._panelPosition) ? Orientation.HORIZONTAL : Orientation.VERTICAL;
-			this._splitPaneContainer = this._instantiationService.createInstance(SplitPaneContainer, this._groupElement, orientation);
+			this._splitPaneContainer = this._instantiationService.createInstance(TerminalTiles, this._groupElement, orientation);
 			this.terminalInstances.forEach(instance => this._splitPaneContainer!.split(instance, this._activeInstanceIndex + 1));
 		}
 	}

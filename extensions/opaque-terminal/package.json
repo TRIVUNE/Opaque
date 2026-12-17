@@ -24,6 +24,18 @@
     "virtualWorkspaces": false
   },
   "contributes": {
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "opaqueTerminal.splitRight",
+          "when": "activeEditor == terminalEditor"
+        },
+        {
+          "command": "opaqueTerminal.splitDown",
+          "when": "activeEditor == terminalEditor"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "opaqueTerminal.toggleFullWindow",
@@ -209,7 +221,7 @@
             "opaqueTerminal.splitRight"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+shift+e",
@@ -219,7 +231,7 @@
             "opaqueTerminal.splitDown"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+alt+left",
@@ -229,7 +241,7 @@
             "workbench.action.focusLeftGroup"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+alt+right",
@@ -239,7 +251,7 @@
             "workbench.action.focusRightGroup"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+alt+up",
@@ -249,7 +261,7 @@
             "workbench.action.focusAboveGroup"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+alt+down",
@@ -259,7 +271,7 @@
             "workbench.action.focusBelowGroup"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+alt+shift+left",
@@ -269,7 +281,7 @@
             "workbench.action.decreaseViewWidth"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+alt+shift+right",
@@ -279,7 +291,7 @@
             "workbench.action.increaseViewWidth"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+alt+shift+up",
@@ -289,7 +301,7 @@
             "workbench.action.decreaseViewHeight"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+alt+shift+down",
@@ -299,7 +311,7 @@
             "workbench.action.increaseViewHeight"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+shift+enter",
@@ -309,7 +321,7 @@
             "workbench.action.toggleMaximizeEditorGroup"
           ]
         },
-        "when": "terminalFocus"
+        "when": "terminalFocus && terminalEditorFocus"
       },
       {
         "key": "ctrl+1",
