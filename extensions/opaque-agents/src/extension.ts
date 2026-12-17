@@ -453,6 +453,8 @@ export function activate(context: vscode.ExtensionContext): void {
 	if (isAgentsWindow) {
 		void vscode.commands.executeCommand('setContext', 'opaqueAgents.isAgentsWindow', true);
 		void startHc();
+		// The engine takes a few seconds to answer. Started now, it is ready when the first chat or tool is opened.
+		void engine.start();
 		const fill = (restored?: vscode.WebviewPanel) => {
 			if (!hasPage) {
 				void fillAgentsWindow(restored);
