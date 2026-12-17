@@ -65,6 +65,8 @@ interface ScannerTestInput {
     readonly sources: ReadonlyArray<AgentSessionImportSource>;
   };
   readonly processRunner?: Layer.Layer<ProcessRunner.ProcessRunner>;
+  /** Replaces the configured Claude accounts. Without a `claudeAgent` one, the default is implied. */
+  readonly claudeAccounts?: ContractServerSettings["providerInstances"];
 }
 
 const layerRuntimeRepository = (imported: ScannerTestInput["importedTranscripts"]) =>
@@ -98,10 +100,12 @@ const layerScannerTest = (input: ScannerTestInput) =>
       Layer.mergeAll(
         ServerSettings.layerTest({
           providerInstances: {
-            [ProviderInstanceId.make("claudeAgent")]: {
-              driver: ProviderDriverKind.make("claudeAgent"),
-              config: { homePath: input.claudeHomePath },
-            },
+            ...(input.claudeAccounts ?? {
+              [ProviderInstanceId.make("claudeAgent")]: {
+                driver: ProviderDriverKind.make("claudeAgent"),
+                config: { homePath: input.claudeHomePath },
+              },
+            }),
             [ProviderInstanceId.make("codex")]: {
               driver: ProviderDriverKind.make("codex"),
               config: { homePath: input.codexHomePath },
@@ -1596,6 +1600,81 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
         }).pipe(Effect.provide(layerScannerTest({ claudeHomePath, codexHomePath })));
 
         expect(found).toEqual(["late-session"]);
+      }),
+    );
+
+    it.effect("reads a named session of the default Claude account once, without listing all", () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const nowMs = Date.parse("2026-08-24T12:00:00.000Z");
+        yield* TestClock.setTime(nowMs);
+        const claudeHomePath = yield* makeTempDir("t3code-named-default-claude-");
+        const codexHomePath = yield* makeTempDir("t3code-named-default-codex-");
+        const workspace = yield* makeTempDir("t3code-named-default-workspace-");
+        const projectsDir = path.join(claudeHomePath, "projects");
+        yield* writeTranscript({
+          filePath: path.join(
+            projectsDir,
+            path.resolve(workspace).replace(/[^a-zA-Z0-9]/g, "-"),
+            "named-session.jsonl",
+          ),
+          contents: [
+            {
+              type: "user",
+              cwd: workspace,
+              sessionId: "named-session",
+              timestamp: "2026-08-24T10:00:00.000Z",
+              message: { role: "user", content: "Fix the project" },
+            },
+            {
+              type: "assistant",
+              sessionId: "named-session",
+              timestamp: "2026-08-24T10:01:00.000Z",
+              message: { role: "assistant", content: [{ type: "text", text: "Done" }] },
+            },
+          ]
+            .map((record) => encodeTranscriptRecord(record))
+            .join("\n"),
+          mtimeMs: nowMs - 60 * 1000,
+        });
+
+        const listed: Array<string> = [];
+        const found = yield* Effect.gen(function* () {
+          const scanner = yield* AgentSessionScanner.AgentSessionScanner;
+          const outcomes = yield* scanner
+            .recentThreads(workspace, [], "named-session")
+            .pipe(Stream.runCollect);
+          return Array.from(outcomes).flatMap((outcome) =>
+            outcome._tag === "Importable" ? [outcome.thread.providerSessionId] : [],
+          );
+        }).pipe(
+          Effect.provide(
+            layerScannerTest({
+              claudeHomePath,
+              codexHomePath,
+              // A second account that uses the default account's folder.
+              claudeAccounts: {
+                [ProviderInstanceId.make("claude-work")]: {
+                  driver: ProviderDriverKind.make("claudeAgent"),
+                },
+              },
+            }),
+          ),
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fileSystem,
+            readDirectory: (directory, options) => {
+              listed.push(directory);
+              return fileSystem.readDirectory(directory, options);
+            },
+          }),
+          Effect.provideService(HostProcess.Environment, { CLAUDE_CONFIG_DIR: claudeHomePath }),
+        );
+
+        expect({ found, listedProjects: listed.includes(projectsDir) }).toEqual({
+          found: ["named-session"],
+          listedProjects: false,
+        });
       }),
     );
 

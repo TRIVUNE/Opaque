@@ -296,6 +296,26 @@ interface MetadataReadBudget {
   truncated: boolean;
 }
 
+/**
+ * The enabled accounts of one agent: the configured ones, and the default one that exists
+ * without being configured. The default account comes first.
+ */
+function enabledInstances(
+  configured: Readonly<Record<string, ProviderInstanceConfig>>,
+  source: "claudeAgent" | "codex" | "pi",
+) {
+  const all = Object.entries(configured).filter(([, instance]) => instance.driver === source);
+  if (!Object.hasOwn(configured, source)) {
+    all.push([source, { driver: ProviderDriverKind.make(source) }]);
+  }
+  return all
+    .filter(([, instance]) => resolveProviderInstanceEnabled(instance))
+    .map(([instanceId, config]) => ({ instanceId: ProviderInstanceId.make(instanceId), config }))
+    .sort(
+      (left, right) => Number(right.instanceId === source) - Number(left.instanceId === source),
+    );
+}
+
 function splitOperationBudget(budget: number, count: number): Array<number> {
   return Array.from(
     { length: count },
@@ -1977,32 +1997,7 @@ export const make = Effect.gen(function* () {
     let metadataTruncated = false;
 
     for (const source of ["claudeAgent", "codex", "pi"] as const) {
-      const instances: Array<{
-        readonly instanceId: ProviderInstanceId;
-        readonly config: ProviderInstanceConfig;
-      }> = Object.entries(settings.providerInstances)
-        .filter(
-          ([, instance]) => instance.driver === source && resolveProviderInstanceEnabled(instance),
-        )
-        .map(([instanceId, config]) => ({
-          instanceId: ProviderInstanceId.make(instanceId),
-          config,
-        }));
-      if (!Object.hasOwn(settings.providerInstances, source)) {
-        const defaultInstance = {
-          instanceId: ProviderInstanceId.make(source),
-          config: { driver: ProviderDriverKind.make(source) },
-        };
-        if (resolveProviderInstanceEnabled(defaultInstance.config)) {
-          instances.push(defaultInstance);
-        }
-      }
-
-      instances.sort((left, right) => {
-        const leftDefault = left.instanceId === source ? 0 : 1;
-        const rightDefault = right.instanceId === source ? 0 : 1;
-        return leftDefault - rightDefault;
-      });
+      const instances = enabledInstances(settings.providerInstances, source);
       const homes: Array<{ homePath: string; providerInstanceId: ProviderInstanceId }> = [];
       const seenHomes = new Set<string>();
       for (const { instanceId, config: instance } of instances) {
@@ -2240,12 +2235,9 @@ export const make = Effect.gen(function* () {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-settings", cause })),
     );
-    const instances = Object.entries(settings.providerInstances).filter(
-      ([, instance]) =>
-        instance.driver === "claudeAgent" && resolveProviderInstanceEnabled(instance),
-    );
+    const instances = enabledInstances(settings.providerInstances, "claudeAgent");
     const projectDirectory = root.replace(/[^a-zA-Z0-9]/g, "-");
-    for (const [instanceId, instance] of instances) {
+    for (const { instanceId, config: instance } of instances) {
       const config = decodeClaudeSettings(instance.config ?? {});
       if (Option.isNone(config)) continue;
       const configured = instance.environment?.findLast(
@@ -2255,6 +2247,8 @@ export const make = Effect.gen(function* () {
         config.value.homePath,
         typeof configured === "string" ? configured : hostEnvironment.CLAUDE_CONFIG_DIR,
       );
+      // Accounts can share a folder. Its session belongs to the first of them.
+      if (found.some((candidate) => candidate.homePath === homePath)) continue;
       const filePath = path.join(
         homePath,
         "projects",
@@ -2270,7 +2264,7 @@ export const make = Effect.gen(function* () {
       found.push({
         cwd: root,
         source: "claudeAgent",
-        providerInstanceId: ProviderInstanceId.make(instanceId),
+        providerInstanceId: instanceId,
         homePath,
         threadCount: 1,
         lastActiveAtMs: mtimeMs,
