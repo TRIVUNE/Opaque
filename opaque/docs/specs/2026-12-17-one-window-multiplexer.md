@@ -59,9 +59,10 @@ Each ends with a check in the real app, a local commit, and a stop for the user'
 13. **One agents panel in the IDE** for Claude, Codex and the others; Copilot stays separate (10). *Check:* a message answered by each agent.
 14. **Notes**, with ideas from Inkdrop and Obsidian (12). Own design first.
 15. **The server, then the phone** (13). *Check:* the server stopped by the described way; a terminal opened from the user's phone.
-16. **Review and full check of 1 to 15** (16), then a commit.
+16. **Neovim's text in the code and the terminals** (new, user, 2026-12-17). OPX already has Neovim's colours, the block cursor and relative line numbers. What is missing is the text itself: the editor spaces its lines at 1.35 and the terminal at 1.0, and the terminal changes some colours for contrast (`minimumContrastRatio` 4.5). Make both the same: one font, size, weight and line height, and the theme's exact colours. Settings in `look.contribution.ts` only. First pictures of the same file in OPX and in real Neovim, with 3 choices of font and line height (Cascadia Mono, JetBrains Mono, one more); the user picks. Real Neovim also runs in a terminal pane for whoever wants it. Vim keys are not part of this task. *Check:* the same file in the editor, in a terminal and in Neovim, side by side in one picture.
+17. **Review and full check of 1 to 16** (16), then a commit.
 
-Tasks 1 to 7 are the new Multiplexer. Tasks 8 to 15 can change order.
+Tasks 1 to 7 are the new Multiplexer. Tasks 8 to 16 can change order; 16 needs nothing from the others.
 
 ## Risks
 
