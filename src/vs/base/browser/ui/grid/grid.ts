@@ -476,12 +476,23 @@ export class Grid<T extends IView = IView> extends Disposable {
 	 * @param sizing Either a fixed size, or a dynamic {@link Sizing} strategy.
 	 * @param referenceView Another view to place the view next to.
 	 * @param direction The direction the view should be placed next to the reference view.
+	 * @param inBranch Whether a view whose branch holds the reference view moves next to the child that holds it, with a
+	 * fixed `sizing`, in one layout. By default the view moves next to the reference view itself.
 	 */
-	moveView(view: T, sizing: number | Sizing, referenceView: T, direction: Direction): void {
+	moveView(view: T, sizing: number | Sizing, referenceView: T, direction: Direction, inBranch = false): void {
 		const sourceLocation = this.getViewLocation(view);
 		const [sourceParentLocation, from] = tail(sourceLocation);
 
 		const referenceLocation = this.getViewLocation(referenceView);
+
+		// Opaque: the panel and the editor swap places and heights in one layout (the Code | Multiplexer switch)
+		const depth = sourceParentLocation.length;
+		if (inBranch && typeof sizing === 'number' && referenceLocation.length > depth && equals(referenceLocation.slice(0, depth), sourceParentLocation) && getLocationOrientation(this.gridview.orientation, sourceLocation) === getDirectionOrientation(direction)) {
+			const child = referenceLocation[depth];
+			this.gridview.moveView(sourceParentLocation, from, direction === Direction.Down || direction === Direction.Right ? child + 1 : child, sizing);
+			return;
+		}
+
 		const targetLocation = getRelativeLocation(this.gridview.orientation, referenceLocation, direction);
 		const [targetParentLocation, to] = tail(targetLocation);
 

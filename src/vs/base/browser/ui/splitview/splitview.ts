@@ -275,7 +275,7 @@ abstract class ViewItem<TLayoutContext, TView extends IView<TLayoutContext>> {
 	}
 
 	constructor(
-		protected container: HTMLElement,
+		readonly container: HTMLElement,
 		readonly view: TView,
 		size: ViewItemSize,
 		private disposable: IDisposable
@@ -760,10 +760,22 @@ export class SplitView<TLayoutContext = undefined, TView extends IView<TLayoutCo
 	 *
 	 * @param from The source index.
 	 * @param to The target index.
+	 * @param size The size the view takes at its new place, from the other views. When left out, the view is removed and added again with its size.
 	 */
-	moveView(from: number, to: number): void {
+	moveView(from: number, to: number, size?: number): void {
 		if (this.state !== State.Idle) {
 			throw new Error('Cant modify splitview');
+		}
+
+		// Opaque: a visible view moved with a size takes it from the others in one layout (removing and adding it took two)
+		const item = this.viewItems[from];
+		if (typeof size === 'number' && item?.visible) {
+			this.viewItems.splice(from, 1);
+			this.viewItems.splice(to, 0, item);
+			this.viewContainer.insertBefore(item.container, this.viewItems[to + 1]?.container ?? null);
+			item.size = clamp(size, item.minimumSize, item.maximumSize);
+			this.relayout([to]);
+			return;
 		}
 
 		const cachedVisibleSize = this.getViewCachedVisibleSize(from);

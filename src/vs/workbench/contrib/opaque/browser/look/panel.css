@@ -18,3 +18,19 @@ body .monaco-workbench .xterm {
 body .monaco-workbench .xterm .xterm-scrollable-element {
 	margin-left: -20px;
 }
+
+/*
+ * Modern UI (floating panels): a panel on top sits above the editor whatever its alignment (the Multiplexer; see
+ * `adjustPartPositions` in layout.ts), so the side bars keep their own top margin and the panel no gap for a side bar.
+ */
+body .monaco-workbench.floating-panels.panel-position-top:not(.panel-alignment-center) :is(.part.sidebar, .part.auxiliarybar):is(.left, .right) {
+	margin-top: var(--modern-ui-floating-card-inner-margin);
+}
+
+body .monaco-workbench.floating-panels.top-window-edge.panel-position-top:not(.panel-alignment-center) :is(.part.sidebar, .part.auxiliarybar):is(.left, .right) {
+	margin-top: var(--modern-ui-floating-card-outer-margin);
+}
+
+body .monaco-workbench.floating-panels.panel-position-top:not(.panel-alignment-center) .part.panel.top:not(.floating-part-outer-right) {
+	margin-right: var(--modern-ui-floating-card-inner-margin);
+}

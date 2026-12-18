@@ -485,8 +485,30 @@ suite('Workbench layout chat part', () => {
 			sideBarLeft: ['activitybar', 'sidebar', 'chat', 'editor', 'panel', 'auxiliarybar'],
 			panelLeft: ['activitybar', 'sidebar', 'panel', 'chat', 'editor', 'auxiliarybar'],
 			panelTop: ['activitybar', 'sidebar', ['panel', ['chat', 'editor']], 'auxiliarybar'],
-			justified: ['activitybar', ['panel', ['sidebar', 'chat', 'editor', 'auxiliarybar']]],
+			// Opaque: a panel on top sits above the editor whatever its alignment (the Multiplexer)
+			justified: ['activitybar', 'sidebar', ['panel', ['chat', 'editor']], 'auxiliarybar'],
 		});
+	});
+
+	// Opaque: the Multiplexer is the panel on top, above the editor
+	test('a panel on top saves the height of the editor below it and gets the rest after a reload, so the editor keeps its height, and a maximized one saves its own', () => {
+		const configuration: ILayoutConfiguration = { sideBar: Position.LEFT, panel: Position.TOP, alignment: 'center' };
+		const sizeToSave = (layout: Layout) => (Reflect.get(layout, 'getPanelSizeToSave') as (panelSize: number) => number).call(layout, 123);
+		const before = createGridLayout(configuration);
+		const editor = before.views.get(Parts.EDITOR_PART)!;
+		before.grid.resizeView(editor, { width: before.grid.getViewSize(editor).width, height: 300 });
+		const saved = before.save();
+		const after = createGridLayout(configuration, { ...saved, initialization: new Map([...saved.initialization!, ['panel.size', sizeToSave(before.layout)]]) });
+		const editorAfterReload = after.grid.getViewSize(after.views.get(Parts.EDITOR_PART)!).height;
+		after.layout.toggleMaximizedPanel();
+		assert.deepStrictEqual({ saved: sizeToSave(before.layout), editorAfterReload, maximized: sizeToSave(after.layout) }, { saved: 300, editorAfterReload: 300, maximized: 123 });
+	});
+
+	test('a maximized panel on top stays maximized as its alignment changes, as it sits above the editor whatever its alignment', () => {
+		const { layout } = createGridLayout({ sideBar: Position.LEFT, panel: Position.TOP, alignment: 'center' });
+		layout.toggleMaximizedPanel();
+		layout.setPanelAlignment('justify');
+		assert.deepStrictEqual({ maximized: layout.isPanelMaximized(), editorVisible: layout.isVisible(Parts.EDITOR_PART) }, { maximized: true, editorVisible: false });
 	});
 
 	test('the auxiliary bar hides Maximize while any claim is held, and tells only as it starts and stops', () => {

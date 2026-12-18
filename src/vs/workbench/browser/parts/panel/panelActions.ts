@@ -27,6 +27,10 @@ const closeIcon = registerIcon('panel-close', Codicon.close, localize('closeIcon
 const panelIcon = registerIcon('panel-layout-icon', Codicon.layoutPanel, localize('togglePanelOffIcon', 'Icon to toggle the panel off when it is on.'));
 const panelOffIcon = registerIcon('panel-layout-icon-off', Codicon.layoutPanelOff, localize('togglePanelOnIcon', 'Icon to toggle the panel on when it is off.'));
 
+// Opaque: a panel on top (the Multiplexer) has the editor below it, so the bottom button shows and hides the editor.
+const panelOnTop = PanelPositionContext.isEqualTo('top');
+const bottomVisible = ContextKeyExpr.or(ContextKeyExpr.and(panelOnTop.negate(), PanelVisibleContext), ContextKeyExpr.and(panelOnTop, PanelMaximizedContext.negate()))!;
+
 export class TogglePanelAction extends Action2 {
 
 	static readonly ID = 'workbench.action.togglePanel';
@@ -37,7 +41,7 @@ export class TogglePanelAction extends Action2 {
 			id: TogglePanelAction.ID,
 			title: TogglePanelAction.LABEL,
 			toggled: {
-				condition: PanelVisibleContext,
+				condition: bottomVisible,
 				title: localize('closePanel', 'Hide Panel'),
 				icon: closeIcon,
 				mnemonicTitle: localize({ key: 'miTogglePanelMnemonic', comment: ['&& denotes a mnemonic'] }, "&&Panel"),
@@ -65,6 +69,9 @@ export class TogglePanelAction extends Action2 {
 
 	override async run(accessor: ServicesAccessor): Promise<void> {
 		const layoutService = accessor.get(IWorkbenchLayoutService);
+		if (layoutService.getPanelPosition() === Position.TOP) {
+			return layoutService.toggleMaximizedPanel();
+		}
 		layoutService.setPartHidden(layoutService.isVisible(Parts.PANEL_PART), Parts.PANEL_PART);
 	}
 }
@@ -329,7 +336,7 @@ MenuRegistry.appendMenuItems([
 				id: TogglePanelAction.ID,
 				title: localize('togglePanel', "Toggle Panel"),
 				icon: panelOffIcon,
-				toggled: { condition: PanelVisibleContext, icon: panelIcon }
+				toggled: { condition: bottomVisible, icon: panelIcon }
 			},
 			when:
 				ContextKeyExpr.and(

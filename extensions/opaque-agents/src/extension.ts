@@ -394,7 +394,8 @@ export function activate(context: vscode.ExtensionContext): void {
 				}
 			}
 		}),
-		// The Code side of the title bar's switch (windowSwitch.contribution.ts); the other side is openWindow.
+		// The separate agents window. The title bar's switch no longer calls these two: it swaps the editor and the
+		// panel in one window (windowSwitch.contribution.ts). The agents window goes away in task 7.
 		vscode.commands.registerCommand('opaqueAgents.openIde', openIde),
 		vscode.commands.registerCommand('opaqueAgents.openWindow', async () => {
 			if (isAgentsWindow) {

@@ -553,7 +553,7 @@ class BranchNode implements ISplitView<ILayoutContext>, IDisposable {
 		return result;
 	}
 
-	moveChild(from: number, to: number): void {
+	moveChild(from: number, to: number, size?: number): void {
 		from = validateIndex(from, this.children.length);
 		to = validateIndex(to, this.children.length);
 
@@ -565,7 +565,7 @@ class BranchNode implements ISplitView<ILayoutContext>, IDisposable {
 			to -= 1;
 		}
 
-		this.splitview.moveView(from, to);
+		this.splitview.moveView(from, to, size);
 		this.children.splice(to, 0, this.children.splice(from, 1)[0]);
 
 		this.updateBoundarySashes();
@@ -1371,8 +1371,9 @@ export class GridView implements IDisposable {
 	 * @param parentLocation The {@link GridLocation location} of the {@link IView view}'s parent.
 	 * @param from The index of the {@link IView view} to move.
 	 * @param to The index where the {@link IView view} should move to.
+	 * @param size The size the {@link IView view} takes at its new place. It keeps its size when left out.
 	 */
-	moveView(parentLocation: GridLocation, from: number, to: number): void {
+	moveView(parentLocation: GridLocation, from: number, to: number, size?: number): void {
 		if (this.hasMaximizedView()) {
 			this.exitMaximizedView();
 		}
@@ -1383,7 +1384,7 @@ export class GridView implements IDisposable {
 			throw new Error('Invalid location');
 		}
 
-		parent.moveChild(from, to);
+		parent.moveChild(from, to, size);
 
 		this.trySet2x2();
 	}

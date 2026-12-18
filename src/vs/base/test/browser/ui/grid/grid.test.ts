@@ -328,6 +328,33 @@ suite('Grid', function () {
 		});
 	});
 
+	test('moveView in its branch goes next to the child that holds the reference view, with the given size', function () {
+		const editorView = store.add(new TestView(50, Number.MAX_VALUE, 50, Number.MAX_VALUE));
+		const grid = store.add(new Grid(editorView));
+		container.appendChild(grid.element);
+		grid.layout(800, 600);
+
+		const panelView = store.add(new TestView(50, Number.MAX_VALUE, 50, Number.MAX_VALUE));
+		grid.addView(panelView, 200, editorView, Direction.Down);
+
+		const chatView = store.add(new TestView(50, Number.MAX_VALUE, 50, Number.MAX_VALUE));
+		grid.addView(chatView, 300, editorView, Direction.Right);
+
+		grid.moveView(panelView, 400, editorView, Direction.Up, true);
+
+		assert.deepStrictEqual({
+			panel: panelView.size,
+			editor: editorView.size,
+			chat: chatView.size,
+			belowPanel: grid.getNeighborViews(panelView, Direction.Down),
+		}, {
+			panel: [800, 400],
+			editor: [500, 200],
+			chat: [300, 200],
+			belowPanel: [editorView, chatView],
+		});
+	});
+
 	test('sizing should be correct after branch demotion #50675', function () {
 		const view1 = store.add(new TestView(50, Number.MAX_VALUE, 50, Number.MAX_VALUE));
 		const grid = store.add(new Grid(view1));

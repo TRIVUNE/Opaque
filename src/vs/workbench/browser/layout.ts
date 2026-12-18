@@ -1838,7 +1838,7 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 				: isHorizontal(this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_POSITION))
 					? this.workbenchGrid.getViewSize(this.panelPartView).height
 					: this.workbenchGrid.getViewSize(this.panelPartView).width;
-			this.stateModel.setInitializationValue(LayoutStateKeys.PANEL_SIZE, panelSize as number);
+			this.stateModel.setInitializationValue(LayoutStateKeys.PANEL_SIZE, this.getPanelSizeToSave(panelSize as number)); // Opaque
 
 			// Auxiliary Bar Size
 			const auxiliaryBarSize = this.stateModel.getRuntimeValue(LayoutStateKeys.AUXILIARYBAR_HIDDEN)
@@ -2551,6 +2551,12 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 
 	private adjustPartPositions(sideBarPosition: Position, panelAlignment: PanelAlignment, panelPosition: Position): void {
 
+		// Opaque: a panel on top sits above the editor whatever its alignment, so it takes the whole height when the editor
+		// is hidden (the Multiplexer); the alignment shapes only a panel at the bottom
+		if (panelPosition === Position.TOP) {
+			panelAlignment = 'center';
+		}
+
 		// Move activity bar and side bars
 		const isPanelVertical = !isHorizontal(panelPosition);
 		const sideBarSiblingToEditor = isPanelVertical || !(panelAlignment === 'center' || (sideBarPosition === Position.LEFT && panelAlignment === 'right') || (sideBarPosition === Position.RIGHT && panelAlignment === 'left'));
@@ -2624,7 +2630,8 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		}
 
 		// the workbench grid currently prevents us from supporting panel maximization with non-center panel alignment
-		if (alignment !== 'center' && this.isPanelMaximized()) {
+		// Opaque: except for a panel on top, which sits above the editor whatever its alignment (see `isPanelMaximized`)
+		if (alignment !== 'center' && this.isPanelMaximized() && this.getPanelPosition() === Position.BOTTOM) {
 			this.toggleMaximizedPanel();
 		}
 
@@ -2861,10 +2868,24 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 	}
 
 	isPanelMaximized(): boolean {
+		// Opaque: a panel on top sits above the editor whatever its alignment (see `adjustPartPositions`)
 		return (
 			this.getPanelAlignment() === 'center' || 	// the workbench grid currently prevents us from supporting panel
-			!isHorizontal(this.getPanelPosition())		// maximization with non-center panel alignment
+			this.getPanelPosition() !== Position.BOTTOM	// maximization with non-center panel alignment
 		) && !this.isVisible(Parts.EDITOR_PART, mainWindow) && !this.isAuxiliaryBarMaximized() && !this.isEditorHiddenByChat();
+	}
+
+	/**
+	 * Opaque: whether the panel sits on top with the editor shown below it (the Multiplexer). Such a panel saves the
+	 * editor's height as its size, so the part at the bottom keeps its height in every project.
+	 */
+	private isPanelOnTopBesideEditor(): boolean {
+		return this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_POSITION) === Position.TOP && !this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_HIDDEN) && !this.stateModel.getRuntimeValue(LayoutStateKeys.EDITOR_HIDDEN);
+	}
+
+	/** Opaque: the panel size to save, which for a panel on top beside the editor is the editor's height. */
+	private getPanelSizeToSave(panelSize: number): number {
+		return this.isPanelOnTopBesideEditor() ? this.workbenchGrid.getViewSize(this.editorPartView).height : panelSize;
 	}
 
 	toggleMaximizedPanel(): void {
@@ -2899,7 +2920,8 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 	}
 
 	private panelOpensMaximized(): boolean {
-		if (this.getPanelAlignment() !== 'center' && isHorizontal(this.getPanelPosition())) {
+		// Opaque: as in `isPanelMaximized`, only a bottom panel needs the center alignment
+		if (this.getPanelAlignment() !== 'center' && this.getPanelPosition() === Position.BOTTOM) {
 			return false; // The workbench grid currently prevents us from supporting panel maximization with non-center panel alignment
 		}
 
@@ -3494,10 +3516,15 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 
 		const hadFocus = this.hasFocus(Parts.PANEL_PART);
 
+		// Opaque: between bottom and top the panel and the editor swap heights, in one layout (the Code | Multiplexer switch).
+		// A panel with another alignment than center leaves the column of the side bars on its way up (see `adjustPartPositions`)
+		const swapsWithEditor = newPositionValue !== oldPositionValue && isHorizontal(positionFromString(oldPositionValue));
+		const panelHeight = swapsWithEditor ? this.workbenchGrid.getViewSize(this.editorPartView).height : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_HEIGHT);
+		const inBranch = swapsWithEditor && (position === Position.BOTTOM || this.getPanelAlignment() === 'center');
 		if (position === Position.BOTTOM) {
-			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.height : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_HEIGHT), this.editorPartView, Direction.Down);
+			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.height : panelHeight, this.editorPartView, Direction.Down, inBranch);
 		} else if (position === Position.TOP) {
-			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.height : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_HEIGHT), this.editorPartView, Direction.Up);
+			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.height : panelHeight, this.editorPartView, Direction.Up, inBranch);
 		} else if (position === Position.RIGHT) {
 			this.workbenchGrid.moveView(this.panelPartView, editorHidden ? size.width : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_LAST_NON_MAXIMIZED_WIDTH), this.getChatPartOrEditorView(Direction.Right), Direction.Right);
 		} else {
@@ -3522,7 +3549,9 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 			this.setAuxiliaryBarHidden(true);
 		}
 
-		if (isHorizontal(position)) {
+		// Opaque: from the bottom to the top, and back for a center panel, the side bars stay where they are; moving them
+		// again took about 150 ms
+		if (isHorizontal(position) && (!isHorizontal(positionFromString(oldPositionValue)) || (position === Position.BOTTOM && this.getPanelAlignment() !== 'center'))) {
 			this.adjustPartPositions(this.getSideBarPosition(), this.getPanelAlignment(), position);
 		}
 
@@ -3684,7 +3713,8 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 				result.push(nodes.activityBar);
 			}
 		} else {
-			const panelAlignment = this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_ALIGNMENT);
+			// Opaque: a panel on top sits above the editor whatever its alignment (see `adjustPartPositions`)
+			const panelAlignment = panelPostion === Position.TOP ? 'center' : this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_ALIGNMENT);
 			const sideBarNextToEditor = !(panelAlignment === 'center' || (sideBarPosition === Position.LEFT && panelAlignment === 'right') || (sideBarPosition === Position.RIGHT && panelAlignment === 'left'));
 			const auxiliaryBarNextToEditor = !(panelAlignment === 'center' || (sideBarPosition === Position.RIGHT && panelAlignment === 'right') || (sideBarPosition === Position.LEFT && panelAlignment === 'left'));
 
@@ -3806,7 +3836,8 @@ export abstract class Layout extends Disposable implements IWorkbenchLayoutServi
 		const panelNode: ISerializedLeafNode = {
 			type: 'leaf',
 			data: { type: Parts.PANEL_PART },
-			size: panelSize,
+			// Opaque: a panel on top gets the height that the saved height of the part at the bottom leaves
+			size: this.isPanelOnTopBesideEditor() ? Math.max(middleSectionHeight - panelSize, this.panelPartView.minimumHeight) : panelSize,
 			visible: !this.stateModel.getRuntimeValue(LayoutStateKeys.PANEL_HIDDEN)
 		};
 

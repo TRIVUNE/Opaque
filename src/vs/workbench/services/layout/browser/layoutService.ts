@@ -332,7 +332,8 @@ export function getFloatingPaneCompositeHorizontalMargins(layoutService: IWorkbe
 export function getFloatingSidebarSiblingToEditorStatus(
 	layoutService: IWorkbenchLayoutService
 ): { sideBar: boolean; auxBar: boolean } {
-	const alignment = layoutService.getPanelAlignment();
+	// Opaque: a panel on top sits above the editor whatever its alignment, as in `adjustPartPositions`
+	const alignment = layoutService.getPanelPosition() === Position.TOP ? 'center' : layoutService.getPanelAlignment();
 	const sideBarOnLeft = layoutService.getSideBarPosition() === Position.LEFT;
 	return {
 		sideBar: !(alignment === 'center' || (sideBarOnLeft && alignment === 'right') || (!sideBarOnLeft && alignment === 'left')),

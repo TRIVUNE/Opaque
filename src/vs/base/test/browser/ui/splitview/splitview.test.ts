@@ -485,6 +485,36 @@ suite('Splitview', () => {
 		});
 	});
 
+	test('moveView with a size keeps the other sizes and lays out each view once', () => {
+		const views = [store.add(new TestView(20, Number.POSITIVE_INFINITY)), store.add(new TestView(20, Number.POSITIVE_INFINITY)), store.add(new TestView(20, Number.POSITIVE_INFINITY))];
+		const splitview = store.add(new SplitView(container));
+		splitview.layout(300);
+		splitview.addView(views[0], 50);
+		splitview.addView(views[1], 100);
+		splitview.addView(views[2], 150);
+		const layouts: number[][] = [[], [], []];
+		views.forEach((view, index) => store.add(view.onDidLayout(event => layouts[index].push(event.size))));
+		const [first, second, third] = [0, 1, 2].map(index => splitview.getViewSize(index));
+
+		splitview.moveView(2, 0, third);
+
+		const order = [...container.querySelectorAll('.split-view-view')].map(element => views.findIndex(view => view.element.parentElement === element));
+		assert.deepStrictEqual({ sizes: [0, 1, 2].map(index => splitview.getViewSize(index)), order, layouts }, { sizes: [third, first, second], order: [2, 0, 1], layouts: [[first], [second], [third]] });
+	});
+
+	test('moveView with a size gives the moved view that size, from the others', () => {
+		const views = [store.add(new TestView(20, Number.POSITIVE_INFINITY)), store.add(new TestView(20, Number.POSITIVE_INFINITY))];
+		const splitview = store.add(new SplitView(container));
+		splitview.layout(300);
+		splitview.addView(views[0], 200);
+		splitview.addView(views[1], 100);
+		const [first, second] = [0, 1].map(index => splitview.getViewSize(index));
+
+		splitview.moveView(1, 0, first);
+
+		assert.deepStrictEqual({ before: [first, second], sizes: views.map(view => view.size) }, { before: [200, 100], sizes: [second, first] });
+	});
+
 	test('add views before layout', () => {
 		const view1 = store.add(new TestView(20, Number.POSITIVE_INFINITY));
 		const view2 = store.add(new TestView(20, Number.POSITIVE_INFINITY));

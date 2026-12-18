@@ -38,7 +38,7 @@ body .monaco-workbench .menubar .toolbar-toggle-more {
 }
 
 /*
- * The switch "Code | Multiplexer" (windowSwitch.contribution.ts): two icon buttons in one small track; the window you
+ * The switch "Code | Multiplexer" (windowSwitch.contribution.ts): two icon buttons in one small track; the mode you
  * are in is the raised one.
  */
 body .monaco-workbench .part.titlebar .action-item.opaque-window-switch {
