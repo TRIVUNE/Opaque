@@ -1,0 +1,166 @@
+// Journey: a kept PowerShell after Opaque is closed and opened again (bug B28). The first line typed into it must sit right
+// after the prompt. This journey starts its own two runs of Opaque on one profile, so it needs no start.ps1 run. It uses its own
+// `hc` server: start it with HC_SESSION=opxtrial. Set B28_LOG to a file to get the resize log of the pty host (when the
+// build has the temporary logging) and B28_BASE to the profile folder (default: a folder under TEMP).
+import { chromium, type Page } from 'playwright-core';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { check } from '../scripts/opaque.ts';
+
+const repo = resolve(import.meta.dirname, '..', '..', '..', '..', '..');
+const base = process.env.B28_BASE ?? join(tmpdir(), 'opaque-b28');
+const port = 9575;
+const hc = join(process.env.LOCALAPPDATA ?? '', 'Programs', 'herdr-core', 'hc.exe');
+const wait = (ms: number) => new Promise(resolveWait => setTimeout(resolveWait, ms));
+
+const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(CLAUDE|VSCODE_|HC_|ELECTRON_RUN_AS_NODE)/.test(key))) as Record<string, string>;
+Object.assign(env, { NODE_ENV: 'development', VSCODE_DEV: '1', VSCODE_CLI: '1', HC_SESSION: 'opxtrial' });
+
+/** Runs `hc` against the test server and returns what it prints. */
+function runHc(...args: string[]): string {
+	try {
+		return execFileSync(hc, args, { env, encoding: 'utf8' });
+	} catch (error) {
+		return String((error as { stdout?: string }).stdout ?? error);
+	}
+}
+
+/** The sizes (columns by rows) `hc` has for its live terminals. */
+function hcSizes(): string {
+	const parsed = JSON.parse(runHc('ls', '--json') || '[]');
+	const terminals: { name: string }[] = Array.isArray(parsed) ? parsed : parsed.terminals ?? parsed.items ?? [];
+	return terminals.map(terminal => {
+		const info = JSON.parse(runHc('get', terminal.name, '--json'));
+		return `${info.cols}x${info.rows}`;
+	}).join(' ');
+}
+
+/** Starts Opaque on the profile, runs the steps, then closes it with Alt+F4 as a user does. */
+async function session(steps: (page: Page) => Promise<void>): Promise<void> {
+	const child = spawn(join(repo, '.build', 'electron', 'Opaque.exe'), [repo, join(base, 'w'), '--disable-workspace-trust', '--disable-extension=vscode.vscode-api-tests',
+		`--user-data-dir=${join(base, 'u')}`, `--extensions-dir=${join(base, 'e')}`, `--shared-data-dir=${join(base, 's')}`, `--remote-debugging-port=${port}`], { cwd: repo, env, stdio: 'ignore' });
+	let browser;
+	try {
+		for (let tries = 0; tries < 200 && !browser; tries++) {
+			await wait(300);
+			browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => undefined);
+		}
+		check(!!browser, 'Opaque answers on the debug port');
+		let page: Page | undefined;
+		for (let tries = 0; tries < 200 && !page; tries++) {
+			page = browser.contexts().flatMap(context => context.pages()).find(candidate => candidate.url().includes('workbench'));
+			await wait(200);
+		}
+		check(!!page, 'the workbench page exists');
+		await page.waitForFunction(() => performance.getEntriesByName('code/didStartWorkbench').length > 0, null, { timeout: 90000 });
+		await wait(6000);
+		await steps(page);
+		await page.keyboard.press('Alt+F4').catch(() => { });
+	} finally {
+		await browser?.close().catch(() => { });
+		for (let waited = 0; child.exitCode === null && waited < 15000; waited += 200) {
+			await wait(200);
+		}
+		if (child.exitCode === null) {
+			child.kill();
+		}
+	}
+}
+
+/** The text of every visible row of the visible terminals. */
+function readRows(page: Page): Promise<string[]> {
+	return page.evaluate(() => [...document.querySelectorAll('.terminal-group')].filter(group => (group as HTMLElement).offsetParent)
+		.flatMap(group => [...group.querySelectorAll('.xterm-rows > div')].map(row => (row.textContent ?? '').replace(/\u00a0/g, ' ').trimEnd())));
+}
+
+/** The place of the cursor in the visible terminal: its row and its column in the row. */
+function readCursor(page: Page): Promise<{ row: number; column: number; text: string } | undefined> {
+	return page.evaluate(() => {
+		const cursor = [...document.querySelectorAll('.terminal-group .xterm-rows .xterm-cursor')].find(element => (element as HTMLElement).offsetParent);
+		const row = cursor?.parentElement;
+		if (!cursor || !row) {
+			return undefined;
+		}
+		const rows = [...row.parentElement!.children];
+		const before = [...row.childNodes].slice(0, [...row.childNodes].indexOf(cursor)).reduce((sum, node) => sum + (node.textContent ?? '').length, 0);
+		return { row: rows.indexOf(row), column: before, text: (row.textContent ?? '').replace(/\u00a0/g, ' ').trimEnd() };
+	});
+}
+
+mkdirSync(join(base, 'u', 'User'), { recursive: true });
+mkdirSync(join(base, 'w'), { recursive: true });
+writeFileSync(join(base, 'u', 'User', 'settings.json'), JSON.stringify({
+	'workbench.startupEditor': 'none', 'update.mode': 'none', 'workbench.welcomePage.experimentalOnboarding': false,
+	'terminal.integrated.gpuAcceleration': 'off', 'terminal.integrated.cwd': homedir(), // a short prompt, as the user has 'security.workspace.trust.enabled': false,
+}));
+writeFileSync(join(base, 'u', 'User', 'keybindings.json'), JSON.stringify([
+	{ key: 'ctrl+alt+shift+1', command: 'workbench.action.terminal.newWithProfile', args: { profileName: 'PowerShell' } },
+]));
+runHc('server', 'stop');
+if (process.env.B28_LOG && existsSync(process.env.B28_LOG)) {
+	rmSync(process.env.B28_LOG);
+}
+
+const seen: Record<string, unknown> = {};
+let failure: string | undefined;
+try {
+	await session(async page => {
+		await page.keyboard.press('Control+Alt+Shift+Digit1');
+		await page.locator('.terminal-group .xterm-rows').first().waitFor({ timeout: 30000 });
+		for (let tries = 0; tries < 100 && !(await readRows(page)).some(row => /^PS .*> ?$/.test(row)); tries++) {
+			await wait(200);
+		}
+		await wait(1500);
+		await page.keyboard.type('1..40 | % { "line $_" }\r');
+		await wait(1500);
+		await page.keyboard.type('echo first\r');
+		await wait(2000);
+		seen.hcSizesFirstRun = hcSizes();
+	});
+
+	const sizes: string[] = [];
+	const started = Date.now();
+	let lastSizes = '';
+	const timer = setInterval(() => {
+		const now = hcSizes();
+		if (now !== lastSizes) {
+			lastSizes = now;
+			sizes.push(`${Date.now() - started}ms ${now}`);
+		}
+	}, 150);
+	try {
+		await session(async page => {
+			clearInterval(timer);
+			for (let tries = 0; tries < 100 && !(await readRows(page)).some(row => /echo first/.test(row)); tries++) {
+				await wait(200);
+			}
+			await wait(Number(process.env.B28_SETTLE ?? 4000));
+			await page.locator('.terminal-group .xterm-screen').first().click();
+			await page.keyboard.type('echo typed');
+			await wait(1500);
+			const rows = await readRows(page);
+			const cursor = await readCursor(page);
+			seen.rows = rows.filter(Boolean).slice(-8);
+			seen.cursor = cursor;
+			seen.hcSizesSecondRun = hcSizes();
+			await page.screenshot({ path: join(base, 'terminal-reopen-size.png') });
+			const typedRows = rows.filter(row => row.includes('echo typed'));
+			check(typedRows.length === 1, `the typed text is on one row (seen ${JSON.stringify(seen.rows)})`);
+			check(/^PS [^>]*> echo typed$/.test(typedRows[0]), `the typed text sits right after the prompt (seen "${typedRows[0]}")`);
+			check(rows.filter(Boolean).at(-1) === typedRows[0], `the typed row is the last row (seen ${JSON.stringify(seen.rows)})`);
+		});
+	} finally {
+		clearInterval(timer);
+		seen.hcSizeSequence = sizes;
+	}
+} catch (error) {
+	failure = error instanceof Error ? error.message : String(error);
+}
+if (process.env.B28_LOG && existsSync(process.env.B28_LOG)) {
+	seen.ptyLog = readFileSync(process.env.B28_LOG, 'utf8').trim().split('\n');
+}
+runHc('server', 'stop');
+console.log(JSON.stringify({ journey: 'terminal-reopen-size', passed: !failure, failure, seen }, null, '\t'));
+process.exit(failure ? 1 : 0);
