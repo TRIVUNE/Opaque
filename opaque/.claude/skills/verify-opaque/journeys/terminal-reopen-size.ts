@@ -97,7 +97,27 @@ writeFileSync(join(base, 'u', 'User', 'settings.json'), JSON.stringify({
 }));
 writeFileSync(join(base, 'u', 'User', 'keybindings.json'), JSON.stringify([
 	{ key: 'ctrl+alt+shift+1', command: 'workbench.action.terminal.newWithProfile', args: { profileName: 'PowerShell' } },
+	{ key: 'ctrl+alt+shift+2', command: 'opaque.mode.multiplexer' },
+	{ key: 'ctrl+alt+shift+3', command: 'workbench.action.togglePanel' },
+	{ key: 'ctrl+alt+shift+4', command: 'workbench.action.increaseViewSize' },
 ]));
+
+/** B28_VARIANT: what changes in the first session before it closes: window, panel, multiplexer, or hidden (panel hidden, shown again after the reopen). */
+const variant = process.env.B28_VARIANT ?? '';
+async function changeBeforeClose(page: Page): Promise<void> {
+	if (variant === 'window') {
+		await page.evaluate(() => window.resizeTo(1000, 700));
+	} else if (variant === 'panel') {
+		for (let count = 0; count < 4; count++) {
+			await page.keyboard.press('Control+Alt+Shift+Digit4');
+		}
+	} else if (variant === 'multiplexer') {
+		await page.keyboard.press('Control+Alt+Shift+Digit2');
+	} else if (variant === 'hidden') {
+		await page.keyboard.press('Control+Alt+Shift+Digit3');
+	}
+	await wait(2500);
+}
 runHc('server', 'stop');
 if (process.env.B28_LOG && existsSync(process.env.B28_LOG)) {
 	rmSync(process.env.B28_LOG);
@@ -117,6 +137,7 @@ try {
 		await wait(1500);
 		await page.keyboard.type('echo first\r');
 		await wait(2000);
+		await changeBeforeClose(page);
 		seen.hcSizesFirstRun = hcSizes();
 	});
 
@@ -133,6 +154,10 @@ try {
 	try {
 		await session(async page => {
 			clearInterval(timer);
+			if (variant === 'hidden') {
+				await wait(Number(process.env.B28_SETTLE ?? 4000));
+				await page.keyboard.press('Control+Alt+Shift+Digit3');
+			}
 			for (let tries = 0; tries < 100 && !(await readRows(page)).some(row => /echo first/.test(row)); tries++) {
 				await wait(200);
 			}
