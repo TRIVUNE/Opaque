@@ -41,21 +41,35 @@ test('the keeper runs the program while somebody holds it, and stops it afterwar
 			await wait(50);
 		}
 	};
-	const beats = async () => {
-		const before = existsSync(mark) ? readFileSync(mark, 'utf8') : '';
+	const read = () => existsSync(mark) ? readFileSync(mark, 'utf8') : '';
+	// While the program runs, wait for its next heartbeat: starting node can take longer than any fixed time on a busy computer.
+	const beatsWhileRunning = async () => {
+		const before = read();
+		const deadline = Date.now() + 10_000;
+		while (Date.now() < deadline) {
+			await wait(50);
+			if (read() !== before) {
+				return true;
+			}
+		}
+		return false;
+	};
+	// After the program ended nothing writes the mark, so a fixed look is exact.
+	const beatsAfterEnd = async () => {
+		const before = read();
 		await wait(700);
-		return existsSync(mark) && readFileSync(mark, 'utf8') !== before;
+		return read() !== before;
 	};
 	const keeper = start();
 	const ended = new Promise(resolve => keeper.on('exit', resolve));
 	const first = await hold();
 	const second = await hold();
-	const withTwo = await beats();
+	const withTwo = await beatsWhileRunning();
 	first.destroy();
 	await wait(600);
-	const withOne = await beats();
+	const withOne = await beatsWhileRunning();
 	second.destroy();
 	await ended;
-	assert.deepStrictEqual([withTwo, withOne, await beats()], [true, true, false]);
+	assert.deepStrictEqual([withTwo, withOne, await beatsAfterEnd()], [true, true, false]);
 	rmSync(home, { recursive: true, force: true });
 });
