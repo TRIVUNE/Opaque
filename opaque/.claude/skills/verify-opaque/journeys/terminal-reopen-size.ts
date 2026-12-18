@@ -1,6 +1,6 @@
 // Journey: a kept PowerShell after Opaque is closed and opened again (bug B28). The first line typed into it must sit right
 // after the prompt. This journey starts its own two runs of Opaque on one profile, so it needs no start.ps1 run. It uses its own
-// `hc` server: start it with HC_SESSION=opxtrial. Set B28_LOG to a file to get the resize log of the pty host (when the
+// `hc` server: start it with HC_SESSION=opxtrial. Set B28_HC to test another `hc`, B28_LOG to a file to get the resize log of the pty host (when the
 // build has the temporary logging) and B28_BASE to the profile folder (default: a folder under TEMP).
 import { chromium, type Page } from 'playwright-core';
 import { spawn, execFileSync } from 'node:child_process';
@@ -12,7 +12,8 @@ import { check } from '../scripts/opaque.ts';
 const repo = resolve(import.meta.dirname, '..', '..', '..', '..', '..');
 const base = process.env.B28_BASE ?? join(tmpdir(), 'opaque-b28');
 const port = 9575;
-const hc = join(process.env.LOCALAPPDATA ?? '', 'Programs', 'herdr-core', 'hc.exe');
+/** B28_HC: the `hc` to test (default: the installed one); Opaque gets it through `opaqueAgents.hcPath`. */
+const hc = process.env.B28_HC ?? join(process.env.LOCALAPPDATA ?? '', 'Programs', 'herdr-core', 'hc.exe');
 const wait = (ms: number) => new Promise(resolveWait => setTimeout(resolveWait, ms));
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(CLAUDE|VSCODE_|HC_|ELECTRON_RUN_AS_NODE)/.test(key))) as Record<string, string>;
@@ -93,7 +94,7 @@ mkdirSync(join(base, 'u', 'User'), { recursive: true });
 mkdirSync(join(base, 'w'), { recursive: true });
 writeFileSync(join(base, 'u', 'User', 'settings.json'), JSON.stringify({
 	'workbench.startupEditor': 'none', 'update.mode': 'none', 'workbench.welcomePage.experimentalOnboarding': false,
-	'terminal.integrated.gpuAcceleration': 'off', 'terminal.integrated.cwd': homedir(), // a short prompt, as the user has 'security.workspace.trust.enabled': false,
+	'terminal.integrated.gpuAcceleration': 'off', 'terminal.integrated.cwd': homedir(), 'opaqueAgents.hcPath': hc, // a short prompt, as the user has 'security.workspace.trust.enabled': false,
 }));
 writeFileSync(join(base, 'u', 'User', 'keybindings.json'), JSON.stringify([
 	{ key: 'ctrl+alt+shift+1', command: 'workbench.action.terminal.newWithProfile', args: { profileName: 'PowerShell' } },

@@ -1,0 +1,50 @@
+B28 fix for herdr-core 0.1.23 (hc). Tested: built with Zig 0.16.0 and ghostty 1e5cdb8 (vendor/ghostty).
+On Windows the screen no longer pulls history into view when the grid grows taller (ghostty's
+GHOSTTY_TERMINAL_OPT_RESIZE_PULL_SCROLLBACK = false), so it keeps ConPTY's rows, as xterm.js does with windowsPty.
+Apply from the herdr-core root: git apply b28-hc.patch (or patch -p1).
+Not in this patch (local build workaround only, this PC's MSVC 14.52 needs Clang 22, Zig 0.16 ships an older one):
+-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH added to the MSVC C++ flags in vendor/ghostty src/build/SharedDeps.zig,
+pkg/highway/build.zig and pkg/simdutf/build.zig.
+
+--- a/crates/ghostty-vt/src/lib.rs
++++ b/crates/ghostty-vt/src/lib.rs
+@@ -51,6 +51,7 @@
+     pub const OPT_SCROLLBACK_MAX_BYTES: i32 = 27;
+     pub const OPT_CONTINUATION_MAX_BYTES: i32 = 31;
+     pub const OPT_MODE_DEFAULT: i32 = 33;
++    pub const OPT_RESIZE_PULL_SCROLLBACK: i32 = 40;
+     pub const DATA_COLS: i32 = 1;
+     pub const DATA_ROWS: i32 = 2;
+     pub const DATA_ACTIVE_SCREEN: i32 = 6;
+@@ -416,6 +417,11 @@
+             let set = |opt, value: *const c_void| ffi::ghostty_terminal_set(raw, opt, value);
+             set(ffi::OPT_SCROLLBACK_MAX_BYTES, (&raw const scrollback_bytes).cast());
+             set(ffi::OPT_CONTINUATION_MAX_BYTES, (&raw const continuation).cast());
++            // ConPTY keeps its own screen and no history: a taller grid gets blank rows
++            // below and the program's rows stay put. Pulling history into view would move
++            // ours down, and ConPTY's absolute cursor moves would land on old lines.
++            let pull_scrollback = !cfg!(windows);
++            set(ffi::OPT_RESIZE_PULL_SCROLLBACK, (&raw const pull_scrollback).cast());
+             // On from the start, as in Ghostty and the app: VS16 makes ✍️ two cells wide.
+             let cluster = ffi::ModeConfig { mode: 2027, value: true };
+             set(ffi::OPT_MODE_DEFAULT, (&raw const cluster).cast());
+--- a/crates/ghostty-vt/src/tests.rs
++++ b/crates/ghostty-vt/src/tests.rs
+@@ -327,6 +327,17 @@
+ }
+ 
+ #[test]
++fn a_taller_grid_keeps_the_rows_where_the_pty_has_them() {
++    // On Windows the pty is ConPTY: it adds blank rows below and keeps addressing rows from the same top.
++    let mut screen = Terminal::new(10, 3, 1 << 20);
++    screen.write(b"a\r\nb\r\nc\r\nd");
++    screen.resize(10, 5);
++    screen.write(b"\x1b[3;2H!");
++    let want = if cfg!(windows) { "a\nb\nc\nd!" } else { "a\nb\nc!\nd" };
++    assert_eq!(screen.plain_text().trim_end(), want);
++}
++
++#[test]
+ fn the_reflow_paint_bounds_history_for_a_long_wrap() {
+     let mut source = Terminal::new(5, 3, 1 << 20);
+     source.write(&[b'x'; 200]);
