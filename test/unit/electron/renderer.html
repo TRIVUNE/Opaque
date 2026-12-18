@@ -131,7 +131,7 @@
 				const jsSrc = `globalThis._VSCODE_CSS_LOAD('${cssUrl}');\n`;
 				const blob = new Blob([jsSrc], { type: 'application/javascript' });
 				importMap.imports[cssUrl] = URL.createObjectURL(blob);
-				if (!/(^|\/)test\//.test(cssModule)) {
+				if (!/(^|\/)test\//.test(cssModule) && !cssModule.includes('contrib/opaque/browser/look/')) {
 					productCssUrls.push(cssUrl);
 				}
 			}
