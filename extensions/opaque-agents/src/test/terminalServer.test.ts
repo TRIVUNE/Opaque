@@ -165,6 +165,31 @@ async function killAll(): Promise<void> {
 	}
 }
 
+/** The folders reportedFolder made, removed after the suite. */
+const reportedFolders: string[] = [];
+
+/** A folder that exists and differs from the shell's start folder. */
+function reportedFolder(): string {
+	const folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'opaque-saved-folder-')));
+	reportedFolders.push(folder);
+	return folder;
+}
+
+/** A PowerShell line that prints the report VS Code's shell integration prints after a prompt. */
+function reportCommand(folder: string): string {
+	return `Write-Host -NoNewline "$([char]27)]633;P;Cwd=${folder.replaceAll('\\', '\\\\')}$([char]7)"\r`;
+}
+
+/** What terminals.json holds now. */
+function savedFolders(): Map<string, { cwd: string }> {
+	try {
+		const file = JSON.parse(fs.readFileSync(path.join(stateDir, 'terminals.json'), 'utf8')) as { terminals: Record<string, { cwd: string }> };
+		return new Map(Object.entries(file.terminals));
+	} catch {
+		return new Map();
+	}
+}
+
 describe('terminal server', { skip: skipReason, timeout: 120_000 }, () => {
 	before(async () => {
 		server = startServer(stateDir, pipeName);
@@ -183,6 +208,7 @@ describe('terminal server', { skip: skipReason, timeout: 120_000 }, () => {
 			}
 		}
 		fs.rmSync(stateDir, { recursive: true, force: true });
+		reportedFolders.forEach(folder => fs.rmSync(folder, { recursive: true, force: true }));
 	});
 
 	test('server.json holds pipe, key and pid, and a second server on the same pipe exits with code 3', { timeout: timeoutMs }, async () => {
@@ -372,5 +398,45 @@ describe('terminal server', { skip: skipReason, timeout: 120_000 }, () => {
 		await waitFor('the shell process to end', () => !isAlive(terminal.pid));
 		assert.deepStrictEqual(await listTerminals(), []);
 		client.close();
+	});
+
+	test('a folder the shell reports is saved in terminals.json, and kill removes it', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('reports', { create: true });
+		await client.waitForText('a prompt', /PS [^\r\n]*>/u);
+		const folder = reportedFolder();
+		client.send(FrameType.Input, reportCommand(folder));
+		const saved = await waitFor('the folder in terminals.json', () => savedFolders().get('reports')?.cwd === folder ? folder : undefined);
+		await control({ op: 'kill', name: 'reports' });
+		const removed = await waitFor('the entry to be removed', () => savedFolders().has('reports') ? undefined : true);
+		assert.deepStrictEqual([saved, removed], [folder, true]);
+		client.close();
+	});
+
+	test('after a restart a shell with the same name starts in its saved folder', { timeout: 60_000 }, async () => {
+		const first = new Client();
+		first.hello('restarted', { create: true });
+		await first.waitForText('a prompt', /PS [^\r\n]*>/u);
+		const folder = reportedFolder();
+		first.send(FrameType.Input, reportCommand(folder));
+		await waitFor('the folder in terminals.json', () => savedFolders().get('restarted')?.cwd === folder ? folder : undefined);
+		first.close();
+		const old = server;
+		await control({ op: 'quit' });
+		if (old !== undefined) {
+			await Promise.race([exitCodeOf(old), sleep(5000)]);
+		}
+		server = startServer(stateDir, pipeName);
+		key = await waitFor('the new server.json', () => {
+			const info = JSON.parse(fs.readFileSync(path.join(stateDir, 'server.json'), 'utf8')) as { key: string; pid: number };
+			return info.pid === server?.pid ? info.key : undefined;
+		}, 15_000);
+		const second = new Client();
+		second.hello('restarted', { create: true });
+		await second.waitForText('a prompt', /PS [^\r\n]*>/u);
+		second.send(FrameType.Input, '\'CWD-IS[\' + (Get-Location).Path + \']\'\r');
+		const shown = await second.waitForText('the folder', /CWD-IS\[[^\]]*\](?=\r?\n)/u);
+		assert.equal(shown, `CWD-IS[${folder}]`);
+		second.close();
 	});
 });

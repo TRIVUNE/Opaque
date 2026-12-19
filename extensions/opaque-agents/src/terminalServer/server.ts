@@ -12,6 +12,7 @@ import * as path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { shellEnvironment, shellStart } from '../hc/shellStart.ts';
 import { KeptTerminal, type Viewer } from './keptTerminal.ts';
+import { SavedFolders } from './savedFolders.ts';
 import {
 	encodeFrame, FrameReader, FrameType, parseControl, parseHello, parseResize, parseStartRequest,
 	type ControlRequest, type CreateRequest, type ExitNotice, type Frame, type Hello, type ListReply, type ScreenReply,
@@ -44,6 +45,8 @@ export class TerminalServer {
 	private readonly server: net.Server;
 	private readonly key = crypto.randomBytes(32).toString('hex');
 	private readonly idleMs: number;
+	/** Loaded when the server starts, before it listens. */
+	private savedFolders: SavedFolders | undefined;
 	private connectionCount = 0;
 	private idleTimer: NodeJS.Timeout | undefined;
 
@@ -59,7 +62,8 @@ export class TerminalServer {
 	 * Listens on the pipe and, once that worked, writes server.json.
 	 * @returns A promise that rejects when the pipe cannot be listened on (code EADDRINUSE: another server owns it).
 	 */
-	start(): Promise<void> {
+	async start(): Promise<void> {
+		this.savedFolders = await SavedFolders.load(this.options.stateDir);
 		const pipe = `\\\\.\\pipe\\${this.options.pipeName}`;
 		return new Promise((resolve, reject) => {
 			this.server.once('error', reject);
@@ -215,7 +219,7 @@ export class TerminalServer {
 		const isLine = start.line !== undefined;
 		const file = isLine ? request.executable : start.argv?.[0] ?? request.executable;
 		const args = isLine ? request.args as string : start.argv?.slice(1) ?? [];
-		return new KeptTerminal(name, { file, args: [...args], cwd: create.cwd, env }, cols, rows, gone => this.forget(gone));
+		return new KeptTerminal(name, { file, args: [...args], cwd: this.savedFolders?.folderOf(name) ?? create.cwd, env }, cols, rows, gone => this.forget(gone), folder => this.savedFolders?.set(name, folder));
 	}
 
 	/** Removes a terminal whose shell has exited. */
@@ -232,7 +236,7 @@ export class TerminalServer {
 		const reply = this.runControl(request);
 		socket.write(encodeFrame(FrameType.ControlReply, JSON.stringify(reply)), () => {
 			if (request.op === 'quit') {
-				this.options.exit(0);
+				this.exitAfterSaving();
 			}
 		});
 	}
@@ -252,6 +256,8 @@ export class TerminalServer {
 					return { error: `No terminal named ${request.name}.` };
 				}
 				this.forget(terminal);
+				// The user closed the terminal: its folder is not needed again. A shell that exits by itself keeps its entry (Windows kills shells at shutdown).
+				this.savedFolders?.remove(request.name);
 				terminal.kill();
 				return { ok: true };
 			}
@@ -262,12 +268,17 @@ export class TerminalServer {
 		}
 	}
 
+	/** Saves the folders that are waiting to be saved, then ends the process. */
+	private exitAfterSaving(): void {
+		void Promise.resolve(this.savedFolders?.flush()).then(() => this.options.exit(0));
+	}
+
 	/** With no terminal and no connection the server waits `idleMs`, then exits. Any change starts the wait again. */
 	private updateIdleTimer(): void {
 		clearTimeout(this.idleTimer);
 		this.idleTimer = undefined;
 		if (this.terminals.size === 0 && this.connectionCount === 0) {
-			this.idleTimer = setTimeout(() => this.options.exit(0), this.idleMs);
+			this.idleTimer = setTimeout(() => this.exitAfterSaving(), this.idleMs);
 		}
 	}
 }

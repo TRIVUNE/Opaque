@@ -50,6 +50,8 @@ Journeys are TypeScript on `playwright-core` (resolved from the repo `node_modul
 - `node opaque/.claude/skills/verify-opaque/journeys/workspace-graph.ts` (Show Workspace Graph: folders as group boxes, imports as cords; double-click a folder, then a file opens as text)
 - `node opaque/.claude/skills/verify-opaque/journeys/terminals.ts` (four PowerShell terminals in a 2 by 2 grid; `pnpm run build-fast` builds the extension)
 - `node opaque/.claude/skills/verify-opaque/journeys/panel-terminals.ts` (the panel's terminal: Ctrl+Shift+D and Ctrl+Shift+E split it into a 2 by 2 grid, Ctrl+Alt+Left moves focus, Ctrl+Shift+Enter zooms one pane and back to the same grid; start the app with `OPAQUE_TERMINAL_SESSION=opxtrial`)
+- `node opaque/.claude/skills/verify-opaque/journeys/terminal-reopen-size.ts` (a kept PowerShell after Opaque closes and opens: the typed line sits right after the prompt; `B28_VARIANT` = `panel`, `multiplexer`, `window` or `hidden`; starts its own Opaque runs on session `opxtrial`)
+- `node opaque/.claude/skills/verify-opaque/journeys/terminal-reboot.ts` (a PC restart, faked by stopping the `opxtrial` server: PowerShell and Git Bash come back in the folder they moved to, under their old screen; starts its own Opaque runs)
 - `node opaque/.claude/skills/verify-opaque/journeys/brand.ts`
 - `node opaque/.claude/skills/verify-opaque/journeys/look.ts`
 - `node opaque/.claude/skills/verify-opaque/journeys/recommended.ts` (downloads 3 extensions from Open VSX; a few minutes)

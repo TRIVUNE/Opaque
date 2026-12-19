@@ -10,6 +10,7 @@ import * as os from 'node:os';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { Terminal } from '@xterm/headless';
 import * as nodePty from 'node-pty';
+import { decodeCwdReport } from './savedFolders.ts';
 import { encodeFrame, FrameType, type ExitNotice, type ScreenReply } from './protocol.ts';
 
 const scrollbackLines = 10_000;
@@ -56,6 +57,7 @@ export class KeptTerminal {
 	 * @param cols Columns of the first screen.
 	 * @param rows Rows of the first screen.
 	 * @param onGone Called once, when the shell has exited and nobody needs the terminal any more.
+	 * @param onFolder Called with the folder each time the shell reports one (shell integration, OSC 633 Cwd).
 	 */
 	constructor(
 		readonly name: string,
@@ -63,6 +65,7 @@ export class KeptTerminal {
 		cols: number,
 		rows: number,
 		private readonly onGone: (terminal: KeptTerminal) => void,
+		private readonly onFolder: (folder: string) => void,
 	) {
 		this.currentCols = cols;
 		this.currentRows = rows;
@@ -82,6 +85,7 @@ export class KeptTerminal {
 			windowsPty: { backend: 'conpty', buildNumber: windowsBuildNumber() },
 		});
 		this.headless.loadAddon(this.serializer);
+		this.headless.parser.registerOscHandler(633, data => this.reportFolder(data));
 		this.headless.onData(answer => this.answerShell(answer));
 		this.pty.onData(output => this.receiveOutput(output));
 		this.pty.onExit(({ exitCode }) => this.handleExit(exitCode));
@@ -194,6 +198,15 @@ export class KeptTerminal {
 			lines.push(buffer.getLine(index)?.translateToString(true) ?? '');
 		}
 		return { lines, cols: this.currentCols, rows: this.currentRows };
+	}
+
+	/** Passes on a reported folder. Returns false: the report is left to the parser's other handlers. */
+	private reportFolder(data: string): boolean {
+		const folder = decodeCwdReport(data);
+		if (folder !== undefined) {
+			this.onFolder(folder);
+		}
+		return false;
 	}
 
 	/** Sends the screen, then what the shell wrote while it was being made, and goes live. */
