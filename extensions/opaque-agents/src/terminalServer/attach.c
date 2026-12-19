@@ -674,7 +674,6 @@ static void runKill(const Options *options, const char *key) {
 	finish(1);
 }
 
-/* Sends one control request, {"key":..., <fields>}, and returns the payload of the reply, or NULL when none came. The caller frees it. */
 static char *askServer(const char *key, const char *fields) {
 	HANDLE readEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
 	Buffer request = { 0 };
@@ -695,7 +694,6 @@ static char *askServer(const char *key, const char *fields) {
 	return NULL;
 }
 
-/* Writes the bytes to <path>.tmp, then renames it over <path>, so a reader never sees half a file. */
 static BOOL writeFileAtomically(const wchar_t *path, const char *bytes, DWORD length) {
 	wchar_t temporary[32768];
 	HANDLE file;
@@ -718,7 +716,6 @@ static BOOL writeFileAtomically(const wchar_t *path, const char *bytes, DWORD le
 	return TRUE;
 }
 
-/* Writes the server's list of terminals to the output file. With no server (key is NULL) the list is empty. */
 static void runList(const Options *options, const char *key) {
 	static const char emptyList[] = "{\"terminals\":[]}";
 	char *reply = key == NULL ? NULL : askServer(key, "\"op\":\"list\",\"details\":true");
@@ -732,7 +729,6 @@ static void runList(const Options *options, const char *key) {
 	finish(isWritten ? 0 : 1);
 }
 
-/* Asks the server to end and waits for its reply. */
 static void runQuit(const char *key) {
 	finish(askServer(key, "\"op\":\"quit\"") != NULL ? 0 : 1);
 }
@@ -794,7 +790,6 @@ int wmain(int argc, wchar_t **argv) {
 		if (options.list) {
 			runList(&options, NULL);
 		}
-		/* Kill or quit with no server: there is nothing to end. */
 		finish(0);
 	}
 	requireTrustedServer(&options, key);

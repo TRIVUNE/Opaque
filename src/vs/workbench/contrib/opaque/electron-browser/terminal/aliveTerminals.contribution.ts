@@ -300,8 +300,7 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 	}
 });
 
-/** The terminal instance service of Opaque's desktop window is always ours: this file registers it over VS Code's own. */
-function aliveService(accessor: ServicesAccessor): AliveTerminalInstanceService {
+function getAliveTerminalInstanceService(accessor: ServicesAccessor): AliveTerminalInstanceService {
 	return accessor.get(ITerminalInstanceService) as AliveTerminalInstanceService;
 }
 
@@ -426,7 +425,7 @@ registerAction2(class extends Action2 {
 	}
 
 	async run(accessor: ServicesAccessor): Promise<void> {
-		const service = aliveService(accessor);
+		const service = getAliveTerminalInstanceService(accessor);
 		const terminalService = accessor.get(ITerminalService);
 		const configurationService = accessor.get(IConfigurationService);
 		const commandService = accessor.get(ICommandService);
@@ -490,7 +489,7 @@ registerAction2(class extends Action2 {
 	}
 
 	async run(accessor: ServicesAccessor): Promise<void> {
-		const service = aliveService(accessor);
+		const service = getAliveTerminalInstanceService(accessor);
 		const terminalService = accessor.get(ITerminalService);
 		const configurationService = accessor.get(IConfigurationService);
 		const dialogService = accessor.get(IDialogService);

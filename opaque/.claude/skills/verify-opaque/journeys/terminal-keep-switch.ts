@@ -1,6 +1,3 @@
-// Journey: the switch for kept terminals (task 3b step 4). Off: a new terminal is VS Code's own and the server keeps no shell.
-// The status bar says so after Opaque opens again. On again: the next terminal is kept, the list shows it with its folder and
-// memory, and its stop button ends it. It starts its own Opaque runs on one profile and uses the session opxtrial only.
 import { type Page } from 'playwright-core';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

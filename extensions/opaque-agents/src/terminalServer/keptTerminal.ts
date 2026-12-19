@@ -98,7 +98,6 @@ export class KeptTerminal {
 		return this.pty.pid;
 	}
 
-	/** The last folder the shell reported, else the folder it started in. */
 	get folder(): string {
 		return this.lastFolder;
 	}

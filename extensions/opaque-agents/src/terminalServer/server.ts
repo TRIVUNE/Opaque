@@ -246,7 +246,6 @@ export class TerminalServer {
 		});
 	}
 
-	/** The list with each shell's folder and the memory of the shell and everything it runs. */
 	private async listWithDetails(): Promise<ListReply> {
 		const terminals = [...this.terminals.values()];
 		const memory = await measureProcessTrees(terminals.map(terminal => terminal.pid));
