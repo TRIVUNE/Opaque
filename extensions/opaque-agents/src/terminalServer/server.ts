@@ -10,7 +10,7 @@ import * as fs from 'node:fs/promises';
 import * as net from 'node:net';
 import * as path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { shellEnvironment, shellStart } from '../hc/shellStart.ts';
+import { shellEnvironment, shellStart } from './shellStart.ts';
 import { measureProcessTrees } from './processMemory.ts';
 import { KeptTerminal, type Viewer } from './keptTerminal.ts';
 import { SavedFolders } from './savedFolders.ts';

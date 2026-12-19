@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { shellEnvironment, shellStart, type TerminalRequest } from '../hc/shellStart.ts';
+import { shellEnvironment, shellStart, type TerminalRequest } from '../terminalServer/shellStart.ts';
 
 const scripts = 'C:\\Opx\\shell';
 const windowsPowerShell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';

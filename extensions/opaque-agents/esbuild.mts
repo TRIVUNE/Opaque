@@ -49,7 +49,6 @@ await run({
 	entryPoints: {
 		'extension': path.join(srcDir, 'extension.ts'),
 		'keeper': path.join(srcDir, 'keeper.ts'),
-		'startTerminal': path.join(srcDir, 'startTerminal.ts'),
 	},
 	srcDir,
 	outdir: outDir,

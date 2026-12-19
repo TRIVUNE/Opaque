@@ -2,8 +2,7 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
-// Decides how a terminal's shell starts: which program, which arguments and which environment. It is pure, so the
-// start program (startTerminal.ts) and its tests share it. The shell arguments copy VS Code's shell integration.
+// The shell arguments copy VS Code's shell integration, so its scripts load as in VS Code's own terminal.
 
 import * as path from 'node:path';
 
