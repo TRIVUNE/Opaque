@@ -32,7 +32,7 @@ const powerShellLoginArgs = ['-login', '-l'];
 const bashLoginArgs = ['--login', '-l'];
 const bashInteractiveArgs = ['-i', '--interactive'];
 /** The variables that only the start program needs: they are not passed to the shell. */
-const droppedEnvironmentName = /^(ELECTRON_RUN_AS_NODE|OPAQUE_TERMINAL_START|HC_)/i;
+const droppedEnvironmentName = /^(ELECTRON_RUN_AS_NODE|OPAQUE_TERMINAL_|HC_)/i;
 
 /**
  * Decides how the shell starts.

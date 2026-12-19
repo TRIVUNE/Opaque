@@ -49,7 +49,7 @@ Journeys are TypeScript on `playwright-core` (resolved from the repo `node_modul
 - `node opaque/.claude/skills/verify-opaque/journeys/plan-graph.ts` (a Markdown plan as a read-only graph: headings as group boxes, ticked items faded, N adds nothing; then the real `PLAN.md`)
 - `node opaque/.claude/skills/verify-opaque/journeys/workspace-graph.ts` (Show Workspace Graph: folders as group boxes, imports as cords; double-click a folder, then a file opens as text)
 - `node opaque/.claude/skills/verify-opaque/journeys/terminals.ts` (four PowerShell terminals in a 2 by 2 grid; `pnpm run build-fast` builds the extension)
-- `node opaque/.claude/skills/verify-opaque/journeys/panel-terminals.ts` (the panel's terminal: Ctrl+Shift+D and Ctrl+Shift+E split it into a 2 by 2 grid, Ctrl+Alt+Left moves focus, Ctrl+Shift+Enter zooms one pane and back to the same grid; start the app with `HC_SESSION=opxtrial`)
+- `node opaque/.claude/skills/verify-opaque/journeys/panel-terminals.ts` (the panel's terminal: Ctrl+Shift+D and Ctrl+Shift+E split it into a 2 by 2 grid, Ctrl+Alt+Left moves focus, Ctrl+Shift+Enter zooms one pane and back to the same grid; start the app with `OPAQUE_TERMINAL_SESSION=opxtrial`)
 - `node opaque/.claude/skills/verify-opaque/journeys/brand.ts`
 - `node opaque/.claude/skills/verify-opaque/journeys/look.ts`
 - `node opaque/.claude/skills/verify-opaque/journeys/recommended.ts` (downloads 3 extensions from Open VSX; a few minutes)

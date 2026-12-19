@@ -2,13 +2,15 @@
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
+import { win32 } from '../../../../../base/common/path.js';
 import { IProcessEnvironment } from '../../../../../base/common/platform.js';
 import { IShellLaunchConfig } from '../../../../../platform/terminal/common/terminal.js';
 
-// Pure rules for terminals that stay alive when Opaque closes: their shell runs in `hc`, and VS Code shows it with
-// `hc attach`. The start program (extensions/opaque-agents/src/startTerminal.ts) asks `hc` to run the shell.
+// Pure rules for terminals that stay alive when Opaque closes: their shell runs in our own terminal server, and VS Code
+// shows it with our attach program (opaque-attach). The attach program finds or starts the server
+// (extensions/opaque-agents/src/terminalServer/), which starts the shell the request names.
 
-/** The name of the variable that carries the request to the start program. */
+/** The name of the variable that carries the request to the terminal server, through the attach program's environment. */
 export const aliveRequestVariable = 'OPAQUE_TERMINAL_START';
 
 const maxNameLength = 32;
@@ -17,26 +19,53 @@ const historyLines = 5000;
 /** What the rules know about the machine and the terminal besides its launch config. */
 export interface AliveContext {
 	readonly isWindows: boolean;
-	/** The path of `hc`, or undefined when it was not found. */
-	readonly hcPath: string | undefined;
+	/** The path of the attach program, or undefined when it was not found. */
+	readonly attachPath: string | undefined;
 	readonly shouldPersist: boolean;
 	/** The shell integration nonce of the terminal. */
 	readonly nonce: string | undefined;
 }
 
-/** What is needed to start one terminal in `hc`. */
+/** Where the terminal server of a session listens and keeps its state. */
+export interface ServerPlace {
+	readonly pipeName: string;
+	readonly stateDir: string;
+}
+
+/** What is needed to start one terminal in the terminal server. */
 export interface AliveLaunch {
-	readonly hcPath: string;
+	readonly attachPath: string;
 	readonly name: string;
-	/** The program of Opaque, which runs the start program as Node. */
+	/** The program of Opaque, which runs the server and the start program as Node. */
 	readonly execPath: string;
-	readonly startProgram: string;
+	readonly serverScript: string;
+	readonly place: ServerPlace;
 	/** Absent: the shell starts without shell integration. */
 	readonly scriptsFolder?: string;
 }
 
 /**
- * The name `hc` knows the terminal by: the nonce without dashes. A UUID without dashes has 32 characters, which `hc` allows.
+ * The place of the terminal server of this user and session, or undefined when the environment lacks USERNAME or LOCALAPPDATA.
+ * The session is OPAQUE_TERMINAL_SESSION when valid, else `default` for a built Opaque and `dev` for a dev build, so a dev build never shares a server with an installed one.
+ * @param env The environment of the backend.
+ * @param isBuilt Whether this is a built Opaque.
+ */
+export function terminalServerPlace(env: IProcessEnvironment, isBuilt: boolean): ServerPlace | undefined {
+	const userName = env.USERNAME;
+	const localAppData = env.LOCALAPPDATA;
+	if (!userName || !localAppData) {
+		return undefined;
+	}
+	const requested = env.OPAQUE_TERMINAL_SESSION;
+	const session = requested !== undefined && /^[A-Za-z0-9_-]{1,32}$/.test(requested) ? requested : (isBuilt ? 'default' : 'dev');
+	return {
+		pipeName: `opaque-terminals-${userName}-${session}`,
+		stateDir: win32.join(localAppData, 'Opaque', 'terminals', session),
+	};
+}
+
+/**
+ * The name the terminal server knows the terminal by: the nonce without dashes. A UUID without dashes has 32 characters, which the server allows.
  * @param nonce The shell integration nonce.
  */
 export function aliveTerminalName(nonce: string): string {
@@ -44,7 +73,7 @@ export function aliveTerminalName(nonce: string): string {
 }
 
 /**
- * Tells whether a terminal runs in `hc`. Task, extension, hidden, transient and reconnecting terminals stay VS Code's own.
+ * Tells whether a terminal runs in the terminal server. Task, extension, hidden, transient and reconnecting terminals stay VS Code's own.
  * @param config The launch config of the terminal.
  * @param context What is known besides the config.
  */
@@ -57,27 +86,13 @@ export function staysAlive(config: IShellLaunchConfig, context: AliveContext): b
 		&& config.type !== 'Task'
 		&& !config.reconnectionProperties
 		&& !config.attachPersistentProcess;
-	return isOrdinary && context.isWindows && context.hcPath !== undefined && context.shouldPersist
+	return isOrdinary && context.isWindows && context.attachPath !== undefined && context.shouldPersist
 		&& !!context.nonce && !!config.executable;
 }
 
-/**
- * The command line for `cmd.exe`: run the start program as Node, then show the shell with `hc attach`.
- * ELECTRON_RUN_AS_NODE is set here because VS Code removes ELECTRON_* variables from a terminal's environment.
- * @param launch The paths and the name.
- */
-export function aliveCommandLine(launch: AliveLaunch): string {
-	const setNode = 'set "ELECTRON_RUN_AS_NODE=1"';
-	const runStart = `"${launch.execPath}" "${launch.startProgram}"`;
-	const attach = `"${launch.hcPath}" attach ${launch.name} --history ${historyLines}`;
-	return `/d /s /c "${setNode}&&${runStart}&${attach}"`;
-}
-
-/** The request as the start program reads it (the interface TerminalRequest of opaque-agents). */
+/** The request as the terminal server reads it (StartRequest in opaque-agents' protocol.ts; the name goes on the attach command line). */
 function requestJson(config: IShellLaunchConfig, launch: AliveLaunch): string {
 	return JSON.stringify({
-		hcPath: launch.hcPath,
-		name: launch.name,
 		executable: config.executable,
 		args: config.args,
 		scriptsFolder: launch.scriptsFolder,
@@ -92,10 +107,26 @@ function requestJson(config: IShellLaunchConfig, launch: AliveLaunch): string {
 export function aliveShellLaunchConfig(config: IShellLaunchConfig, launch: AliveLaunch): IShellLaunchConfig {
 	return {
 		...config,
-		executable: 'cmd.exe',
-		args: aliveCommandLine(launch),
+		executable: launch.attachPath,
+		args: [
+			'--pipe', launch.place.pipeName,
+			'--state', launch.place.stateDir,
+			'--name', launch.name,
+			'--history', String(historyLines),
+			'--node', launch.execPath,
+			'--server', launch.serverScript,
+		],
 		env: { ...config.env, [aliveRequestVariable]: requestJson(config, launch) },
 	};
+}
+
+/**
+ * The arguments that make the attach program kill a terminal.
+ * @param place The place of the terminal server.
+ * @param name The name of the terminal.
+ */
+export function attachKillArgs(place: ServerPlace, name: string): string[] {
+	return ['--pipe', place.pipeName, '--state', place.stateDir, '--kill', name];
 }
 
 /**

@@ -74,12 +74,16 @@ export class FrameReader {
 	}
 }
 
-/** How to start a shell that does not exist yet. */
+/** Where and with which environment to start a shell that does not exist yet. What to start is in `env.OPAQUE_TERMINAL_START` (see `parseStartRequest`). */
 export interface CreateRequest {
-	readonly executable: string;
-	readonly args?: readonly string[] | string;
 	readonly cwd: string;
 	readonly env: Readonly<Record<string, string>>;
+}
+
+/** What shell to start: the content of the environment variable OPAQUE_TERMINAL_START, which the native attach program passes on unread. */
+export interface StartRequest {
+	readonly executable: string;
+	readonly args?: readonly string[] | string;
 	readonly scriptsFolder?: string;
 }
 
@@ -171,18 +175,31 @@ function parseCreate(value: JsonValue, what: string): CreateRequest {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
 		throw new Error(`${what}: "create" must be an object.`);
 	}
-	const executable = readString(value, 'executable', what, false);
 	const cwd = readString(value, 'cwd', what);
 	const env = value.env;
 	if (typeof env !== 'object' || env === null || Array.isArray(env) || !Object.values(env).every(item => typeof item === 'string')) {
 		throw new Error(`${what}: "env" must be an object of strings.`);
 	}
-	const args = value.args === undefined ? undefined : typeof value.args === 'string' ? value.args : readStringList(value.args, 'args', what);
-	const scriptsFolder = value.scriptsFolder === undefined ? undefined : readString(value, 'scriptsFolder', what);
+	return { cwd, env: env as Record<string, string> };
+}
+
+/**
+ * Reads what shell to start from the environment of a create request.
+ * @param env The environment of the create request.
+ * @throws When OPAQUE_TERMINAL_START is missing, is not JSON, or has a field of the wrong type.
+ */
+export function parseStartRequest(env: Readonly<Record<string, string>>): StartRequest {
+	const what = 'Start request';
+	const text = env.OPAQUE_TERMINAL_START;
+	if (text === undefined) {
+		throw new Error(`${what}: OPAQUE_TERMINAL_START is missing.`);
+	}
+	const object = parseJsonObject(Buffer.from(text, 'utf8'), what);
+	const executable = readString(object, 'executable', what, false);
+	const args = object.args === undefined ? undefined : typeof object.args === 'string' ? object.args : readStringList(object.args, 'args', what);
+	const scriptsFolder = object.scriptsFolder === undefined ? undefined : readString(object, 'scriptsFolder', what);
 	return {
 		executable,
-		cwd,
-		env: env as Record<string, string>,
 		...args === undefined ? {} : { args },
 		...scriptsFolder === undefined ? {} : { scriptsFolder },
 	};

@@ -1,41 +1,51 @@
 // Journey: a kept PowerShell after Opaque is closed and opened again (bug B28). The first line typed into it must sit right
 // after the prompt. This journey starts its own two runs of Opaque on one profile, so it needs no start.ps1 run. It uses its own
-// `hc` server: start it with HC_SESSION=opxtrial. Set B28_HC to test another `hc`, B28_LOG to a file to get the resize log of the pty host (when the
-// build has the temporary logging) and B28_BASE to the profile folder (default: a folder under TEMP).
+// terminal server: it sets OPAQUE_TERMINAL_SESSION=opxtrial and stops that server before and after. Set B28_LOG to a file to get the resize log
+// of the pty host (when the build has the temporary logging) and B28_BASE to the profile folder (default: a folder under TEMP).
 import { chromium, type Page } from 'playwright-core';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { connect } from 'node:net';
 import { mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { check } from '../scripts/opaque.ts';
+import { encodeFrame, FrameReader, FrameType } from '../../../../../extensions/opaque-agents/src/terminalServer/protocol.ts';
 
 const repo = resolve(import.meta.dirname, '..', '..', '..', '..', '..');
 const base = process.env.B28_BASE ?? join(tmpdir(), 'opaque-b28');
 const port = 9575;
-/** B28_HC: the `hc` to test (default: the installed one); Opaque gets it through `opaqueAgents.hcPath`. */
-const hc = process.env.B28_HC ?? join(process.env.LOCALAPPDATA ?? '', 'Programs', 'herdr-core', 'hc.exe');
+/** The test session's server.json, as the terminal server writes it (terminalServerPlace in aliveTerminal.ts). */
+const serverFile = join(process.env.LOCALAPPDATA ?? '', 'Opaque', 'terminals', 'opxtrial', 'server.json');
 const wait = (ms: number) => new Promise(resolveWait => setTimeout(resolveWait, ms));
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(CLAUDE|VSCODE_|HC_|ELECTRON_RUN_AS_NODE)/.test(key))) as Record<string, string>;
-Object.assign(env, { NODE_ENV: 'development', VSCODE_DEV: '1', VSCODE_CLI: '1', HC_SESSION: 'opxtrial' });
+Object.assign(env, { NODE_ENV: 'development', VSCODE_DEV: '1', VSCODE_CLI: '1', OPAQUE_TERMINAL_SESSION: 'opxtrial' });
 
-/** Runs `hc` against the test server and returns what it prints. */
-function runHc(...args: string[]): string {
-	try {
-		return execFileSync(hc, args, { env, encoding: 'utf8' });
-	} catch (error) {
-		return String((error as { stdout?: string }).stdout ?? error);
+/** Sends one control request to the test session's server. Undefined: no server runs. */
+async function control(op: 'list' | 'quit'): Promise<{ terminals?: { cols: number; rows: number }[] } | undefined> {
+	if (!existsSync(serverFile)) {
+		return undefined;
 	}
+	const { pipe, key } = JSON.parse(readFileSync(serverFile, 'utf8')) as { pipe: string; key: string };
+	return new Promise(resolveReply => {
+		const socket = connect(pipe);
+		const reader = new FrameReader();
+		socket.on('error', () => resolveReply(undefined));
+		socket.on('data', chunk => {
+			const reply = reader.push(chunk).find(frame => frame.type === FrameType.ControlReply);
+			if (reply) {
+				socket.end();
+				resolveReply(JSON.parse(reply.payload.toString('utf8')));
+			}
+		});
+		socket.write(encodeFrame(FrameType.Control, JSON.stringify({ key, op })));
+	});
 }
 
-/** The sizes (columns by rows) `hc` has for its live terminals. */
-function hcSizes(): string {
-	const parsed = JSON.parse(runHc('ls', '--json') || '[]');
-	const terminals: { name: string }[] = Array.isArray(parsed) ? parsed : parsed.terminals ?? parsed.items ?? [];
-	return terminals.map(terminal => {
-		const info = JSON.parse(runHc('get', terminal.name, '--json'));
-		return `${info.cols}x${info.rows}`;
-	}).join(' ');
+/** The sizes (columns by rows) the server has for its live terminals. */
+async function serverSizes(): Promise<string> {
+	const reply = await control('list');
+	return (reply?.terminals ?? []).map(terminal => `${terminal.cols}x${terminal.rows}`).join(' ');
 }
 
 /** Starts Opaque on the profile, runs the steps, then closes it with Alt+F4 as a user does. */
@@ -90,11 +100,16 @@ function readCursor(page: Page): Promise<{ row: number; column: number; text: st
 	});
 }
 
+// A profile left by an earlier run restores its terminals, and our server starts them again: start from an empty one.
+// Only the default folder is emptied; a folder given in B28_BASE is the caller's.
+if (!process.env.B28_BASE) {
+	rmSync(base, { recursive: true, force: true });
+}
 mkdirSync(join(base, 'u', 'User'), { recursive: true });
 mkdirSync(join(base, 'w'), { recursive: true });
 writeFileSync(join(base, 'u', 'User', 'settings.json'), JSON.stringify({
 	'workbench.startupEditor': 'none', 'update.mode': 'none', 'workbench.welcomePage.experimentalOnboarding': false,
-	'terminal.integrated.gpuAcceleration': 'off', 'terminal.integrated.cwd': homedir(), 'opaqueAgents.hcPath': hc, // a short prompt, as the user has 'security.workspace.trust.enabled': false,
+	'terminal.integrated.gpuAcceleration': 'off', 'terminal.integrated.cwd': homedir(), // a short prompt, as the user has 'security.workspace.trust.enabled': false,
 }));
 writeFileSync(join(base, 'u', 'User', 'keybindings.json'), JSON.stringify([
 	{ key: 'ctrl+alt+shift+1', command: 'workbench.action.terminal.newWithProfile', args: { profileName: 'PowerShell' } },
@@ -119,7 +134,7 @@ async function changeBeforeClose(page: Page): Promise<void> {
 	}
 	await wait(2500);
 }
-runHc('server', 'stop');
+await control('quit');
 if (process.env.B28_LOG && existsSync(process.env.B28_LOG)) {
 	rmSync(process.env.B28_LOG);
 }
@@ -139,18 +154,19 @@ try {
 		await page.keyboard.type('echo first\r');
 		await wait(2000);
 		await changeBeforeClose(page);
-		seen.hcSizesFirstRun = hcSizes();
+		seen.serverSizesFirstRun = await serverSizes();
 	});
 
 	const sizes: string[] = [];
 	const started = Date.now();
 	let lastSizes = '';
 	const timer = setInterval(() => {
-		const now = hcSizes();
-		if (now !== lastSizes) {
-			lastSizes = now;
-			sizes.push(`${Date.now() - started}ms ${now}`);
-		}
+		serverSizes().then(now => {
+			if (now !== lastSizes) {
+				lastSizes = now;
+				sizes.push(`${Date.now() - started}ms ${now}`);
+			}
+		}, () => { });
 	}, 150);
 	try {
 		await session(async page => {
@@ -170,7 +186,7 @@ try {
 			const cursor = await readCursor(page);
 			seen.rows = rows.filter(Boolean).slice(-8);
 			seen.cursor = cursor;
-			seen.hcSizesSecondRun = hcSizes();
+			seen.serverSizesSecondRun = await serverSizes();
 			await page.screenshot({ path: join(base, 'terminal-reopen-size.png') });
 			const typedRows = rows.filter(row => row.includes('echo typed'));
 			check(typedRows.length === 1, `the typed text is on one row (seen ${JSON.stringify(seen.rows)})`);
@@ -179,7 +195,7 @@ try {
 		});
 	} finally {
 		clearInterval(timer);
-		seen.hcSizeSequence = sizes;
+		seen.serverSizeSequence = sizes;
 	}
 } catch (error) {
 	failure = error instanceof Error ? error.message : String(error);
@@ -187,6 +203,6 @@ try {
 if (process.env.B28_LOG && existsSync(process.env.B28_LOG)) {
 	seen.ptyLog = readFileSync(process.env.B28_LOG, 'utf8').trim().split('\n');
 }
-runHc('server', 'stop');
+await control('quit');
 console.log(JSON.stringify({ journey: 'terminal-reopen-size', passed: !failure, failure, seen }, null, '\t'));
 process.exit(failure ? 1 : 0);

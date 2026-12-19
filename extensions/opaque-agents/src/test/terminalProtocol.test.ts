@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { encodeFrame, FrameReader, FrameType, parseControl, parseHello, parseResize, type Frame } from '../terminalServer/protocol.ts';
+import { encodeFrame, FrameReader, FrameType, parseControl, parseHello, parseResize, parseStartRequest, type Frame } from '../terminalServer/protocol.ts';
 
 const key = 'ab'.repeat(32);
 
@@ -66,7 +66,7 @@ function hello(fields: Record<string, string | number | object>): Buffer {
 }
 
 test('parses a good Hello, with and without create', () => {
-	const create = { executable: 'powershell.exe', args: ['-NoLogo'], cwd: 'C:\\', env: { A: 'b' } };
+	const create = { cwd: 'C:\\', env: { A: 'b' } };
 	assert.deepStrictEqual([parseHello(hello({})), parseHello(hello({ create }))], [
 		{ key, name: 'a', cols: 80, rows: 24, history: 0 },
 		{ key, name: 'a', cols: 80, rows: 24, history: 0, create },
@@ -87,13 +87,34 @@ test('rejects every bad Hello', () => {
 		hello({ cols: '80' }),
 		hello({ history: -1 }),
 		hello({ create: 'yes' }),
-		hello({ create: { executable: 'x', cwd: 'C:\\', env: { A: 1 } } }),
-		hello({ create: { executable: 'x', cwd: 5, env: {} } }),
-		hello({ create: { executable: 'x', cwd: 'C:\\', env: {}, args: [1] } }),
-		hello({ create: { executable: 'x', cwd: 'C:\\', env: {}, scriptsFolder: 3 } }),
+		hello({ create: { cwd: 'C:\\', env: { A: 1 } } }),
+		hello({ create: { cwd: 5, env: {} } }),
 	];
 	for (const payload of bad) {
 		assert.throws(() => parseHello(payload), /Hello|JSON/u, payload.toString());
+	}
+});
+
+test('parses a full and a minimal start request from the environment', () => {
+	const full = { executable: 'powershell.exe', args: ['-NoLogo'], scriptsFolder: 'C:\\scripts' };
+	assert.deepStrictEqual([
+		parseStartRequest({ OPAQUE_TERMINAL_START: JSON.stringify(full) }),
+		parseStartRequest({ OPAQUE_TERMINAL_START: JSON.stringify({ executable: 'cmd.exe', args: '/k' }) }),
+		parseStartRequest({ OPAQUE_TERMINAL_START: JSON.stringify({ executable: 'cmd.exe' }) }),
+	], [full, { executable: 'cmd.exe', args: '/k' }, { executable: 'cmd.exe' }]);
+});
+
+test('rejects a start request that is missing, not JSON or has a wrong type', () => {
+	const bad: Record<string, string>[] = [
+		{},
+		{ OPAQUE_TERMINAL_START: 'not json' },
+		{ OPAQUE_TERMINAL_START: JSON.stringify({ executable: 'x', args: 5 }) },
+		{ OPAQUE_TERMINAL_START: JSON.stringify({ executable: 'x', args: [1] }) },
+		{ OPAQUE_TERMINAL_START: JSON.stringify({ args: [] }) },
+		{ OPAQUE_TERMINAL_START: JSON.stringify({ executable: 'x', scriptsFolder: 3 }) },
+	];
+	for (const env of bad) {
+		assert.throws(() => parseStartRequest(env), /Start request|JSON/u, JSON.stringify(env));
 	}
 });
 

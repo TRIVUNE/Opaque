@@ -25,7 +25,8 @@ const ansi = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[(
 const pipeName = `opaque-terminal-test-${process.pid}`;
 const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opaque-terminal-test-'));
 const shellEnvironment = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined));
-const create = { executable: powerShell, args: ['-NoLogo', '-NoProfile'], cwd: 'C:\\', env: shellEnvironment };
+const start = { executable: powerShell, args: ['-NoLogo', '-NoProfile'] };
+const create = { cwd: 'C:\\', env: { ...shellEnvironment, OPAQUE_TERMINAL_START: JSON.stringify(start) } };
 
 let server: ChildProcess | undefined;
 let key = '';
@@ -61,6 +62,11 @@ class Client {
 	private readonly socket: net.Socket;
 	private readonly terminal = new Terminal({ cols: 100, rows: 24, allowProposedApi: true });
 
+	/** The connection itself, for a test that makes the viewer slow. */
+	get connection(): net.Socket {
+		return this.socket;
+	}
+
 	/** @param allowHalfOpen Keep sending after the server closed its side, as a slow viewer can. */
 	constructor(allowHalfOpen = false) {
 		this.terminal.onData(answer => this.send(FrameType.Input, answer));
@@ -83,10 +89,10 @@ class Client {
 		this.socket.write(encodeFrame(type, payload));
 	}
 
-	hello(name: string, fields: { readonly create?: boolean; readonly cols?: number; readonly rows?: number; readonly key?: string } = {}): void {
+	hello(name: string, fields: { readonly create?: boolean | object; readonly cols?: number; readonly rows?: number; readonly key?: string } = {}): void {
 		this.send(FrameType.Hello, JSON.stringify({
 			key: fields.key ?? key, name, cols: fields.cols ?? 100, rows: fields.rows ?? 24, history: 1000,
-			...fields.create === true ? { create } : {},
+			...fields.create === undefined || fields.create === false ? {} : { create: fields.create === true ? create : fields.create },
 		}));
 	}
 
@@ -323,6 +329,37 @@ describe('terminal server', { skip: skipReason, timeout: 120_000 }, () => {
 		const client = new Client();
 		client.hello('nobody');
 		assert.deepStrictEqual(await client.exitNotice(), { reason: 'missing' });
+		client.close();
+	});
+
+	test('a Hello whose start request is missing closes the connection and creates no terminal', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('nostart', { create: { cwd: 'C:\\', env: shellEnvironment } });
+		await waitFor('the connection to close', () => client.isClosed);
+		assert.deepStrictEqual(await listTerminals(), []);
+	});
+
+	// About 4.4 MB of numbered lines: unpaused, the shell needs about 12 s for them, so two screens 3 s apart differ.
+	test('a viewer that reads nothing pauses its shell, and reading again resumes it', { timeout: 90_000 }, async () => {
+		const client = new Client();
+		client.hello('slow', { create: true });
+		await client.waitForText('a prompt', /PS [^\r\n]*>/u);
+		client.connection.pause();
+		client.send(FrameType.Input, `1..40000 | % { "$_ " + ('x' * 100) }; 'END-' + 'MARK'\r`);
+		const snapshot = async (): Promise<string> => {
+			const { lines } = await control<{ lines: string[] }>({ op: 'screen', name: 'slow' });
+			return lines.join('\n');
+		};
+		await sleep(4000);
+		const early = await snapshot();
+		await sleep(3000);
+		const later = await snapshot();
+		client.connection.resume();
+		const resumed = await waitFor('END-MARK on the screen', async () => {
+			const { lines } = await control<{ lines: string[] }>({ op: 'screen', name: 'slow' });
+			return lines.some(line => line.includes('END-MARK')) ? true : undefined;
+		}, 60_000);
+		assert.deepStrictEqual([early.includes('END-MARK'), later === early, resumed], [false, true, true]);
 		client.close();
 	});
 

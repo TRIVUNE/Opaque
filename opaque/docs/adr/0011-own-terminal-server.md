@@ -14,13 +14,13 @@ hc keeps a Ghostty screen copy of each terminal. When the grid grows taller, Gho
 
 ## Decision (proposed)
 
-1. **A server process of our own**, started by Opaque and left running when Opaque closes. It runs on Opaque's own Electron as Node (`ELECTRON_RUN_AS_NODE`), so the node-pty already built for Opaque works. One server per user and session name, found by a named pipe (`\\.\pipe\opaque-terminals-<user>-<session>`). Windows' default rights let other accounts read a pipe, so the first message must carry a random key from a file in the user's own data folder. A start lock means two windows never start two servers.
+1. **A server process of our own**, started by Opaque and left running when Opaque closes. It runs on Opaque's own Electron as Node (`ELECTRON_RUN_AS_NODE`), so the node-pty already built for Opaque works. One server per user and session name, found by a named pipe (`\\.\pipe\opaque-terminals-<user>-<session>`). Windows' default rights let other accounts read a pipe, so the first message must carry a random key from a file in the user's own data folder. The pipe name is the start lock: when two attach programs start a server at once, the second server cannot listen and exits (code 3) before it writes `server.json`. The attach program sends the key only to the process that `server.json` names as the pipe's owner (`GetNamedPipeServerProcessId`), so a program that took the pipe name first gets nothing. The server gets NUL as its stdio, or Electron run as Node would join the console of the terminal that started it and end with it (B38).
 2. **Each terminal** is node-pty plus `@xterm/headless` with `windowsPty: { backend: 'conpty', buildNumber }` set, so a taller grid only adds blank rows, as ConPTY does. This is the xterm.js behaviour that passed B28. Scrollback: 10,000 lines (Rex keeps 64 MB; that is too much for many terminals).
 3. **Attach:** the screen and the asked lines of history, serialized by `@xterm/addon-serialize`, then the live output. One window shows a terminal at a time; a new attach takes it over. No byte-counted resume (Rex's 64 KiB): on one computer the pipe only drops when the attach program ends, and a new attach gets the whole screen anyway. It comes back with remote access (task 15).
 4. **Size:** the window that last typed in or focused a terminal owns its size; other windows watch. With no window the size stays as it was (no 200x120).
 5. **Queries** (cursor position, colours) are answered by the screen copy only while no window is attached, so a shell never hangs waiting.
 6. **Saved to disk** after each change, debounced and written atomically: each terminal's name, profile, folder (from shell integration) and its serialized screen. After a reboot Opaque starts the shells again in their folders, with the old screen shown above (task 5).
-7. **In Opaque, the same shape as task 1.** `aliveTerminals.contribution.ts` keeps changing the launch line: `hc attach <name>` becomes our own small attach program, run by VS Code's pty host like any shell, started directly (no `cmd`: it costs 50 to 60 ms). The attach program is a native Windows console program in C (about 200 lines, Windows API only, 147 KB): it cannot be Opaque.exe, which is a GUI program (PE subsystem 2) and gets no console inside a ConPTY, and Opaque ships no node.exe. It strips `CSI ?9001h/l` from the shell's output, reads NUL (Ctrl+Space) and detaches on Ctrl+\\. Tasks, the debugger and extension terminals stay on VS Code's own runner, as now.
+7. **In Opaque, the same shape as task 1.** `aliveTerminals.contribution.ts` keeps changing the launch line: `hc attach <name>` becomes our own small attach program, run by VS Code's pty host like any shell, started directly (no `cmd`: it costs 50 to 60 ms). The attach program is a native Windows console program in C (about 200 lines, Windows API only, 147 KB): it cannot be Opaque.exe, which is a GUI program (PE subsystem 2) and gets no console inside a ConPTY, and Opaque ships no node.exe. It strips `CSI ?9001h/l` from the shell's output, reads NUL (Ctrl+Space) and sends every key to the shell, Ctrl+\\ too: closing Opaque is the only detach (hc's detach key left a shell running that no window knew, review of step 2). Tasks, the debugger and extension terminals stay on VS Code's own runner, as now.
 8. **Code:** server in `extensions/opaque-agents/src/terminalServer/`, beside `startTerminal.ts`, plain TypeScript run by Electron as Node; the attach program's C file beside it, built with MSVC by the extension build, tested with `node --test` like the other 180 tests. It loads node-pty and `@xterm/headless` from Opaque's own `node_modules`. Its key input reuses the existing Windows key code (`view/ghostty/win32Input.ts`: `Win32ModeTracker`, `encodeWin32Input`), moved before task 7 removes that folder. No Effect library. T3's node-pty fixes are copied with their MIT header and listed in `opaque/THIRD_PARTY.md`.
 
 ## Other ways, and why not
@@ -34,7 +34,7 @@ hc keeps a Ghostty screen copy of each terminal. When the grid grows taller, Gho
 
 - Two ConPTYs, as with hc: a resize goes through both. Covered by B28's grow test and the reopen journey.
 - A C file is new for Opaque (its code is TypeScript). It builds with MSVC, which node-pty's native build already needs.
-- Ctrl+Space was not sent by the Playwright keyboard in the real Opaque, for any terminal, plain PowerShell too; the harness proved NUL arrives. Check it once by hand in step 3.
+- Ctrl+Space was not sent by the Playwright keyboard in the real Opaque, for any terminal, plain PowerShell too; the harness proved NUL arrives. Checked 2026-12-19 in step 2 with a real key: a kept terminal gets the same as a plain VS Code terminal (NUL, read as Ctrl+Shift+2), and in both VS Code's own terminal suggestions take Ctrl+Space by default.
 
 ## Proof (2026-12-19)
 
@@ -52,7 +52,7 @@ hc keeps a Ghostty screen copy of each terminal. When the grid grows taller, Gho
 
 **Verdict: Proved** for the six criteria above. Two cases stay open; neither can make another design win:
 - Ctrl+Space by hand. It failed the same way for plain PowerShell.
-- E's restore after reload. Checked in build step 3.
+- E's restore after reload. Checked 2026-12-19 in build step 2: after a window reload the same shell answers (a PowerShell variable kept its value).
 
 Prototype code and logs: `.workers/proto-3b`, `.workers/proto-3b-e2`, `.workers/proto-3b-c` (git-ignored).
 
@@ -69,4 +69,4 @@ Remote and phone access (task 15), program resume for Claude (task 5), images, e
 
 ## Cost
 
-About 800 to 1,200 lines of TypeScript plus about 200 lines of C, with tests, in 4 steps: the server core; the Opaque side (attach program and launch line); saving and restart; removing hc. hc, its setting and `startTerminal.js` go once the checks pass.
+About 800 to 1,200 lines of TypeScript plus about 200 lines of C, with tests, in 5 steps: the server core; the Opaque side (attach program and launch line); saving and restart; a switch to turn the server on or off (user, 2026-12-19, as Rex and Claude's remote control have); removing hc. hc, its setting and `startTerminal.js` go once the checks pass.

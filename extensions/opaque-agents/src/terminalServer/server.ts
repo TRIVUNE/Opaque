@@ -13,11 +13,13 @@ import { StringDecoder } from 'node:string_decoder';
 import { shellEnvironment, shellStart } from '../hc/shellStart.ts';
 import { KeptTerminal, type Viewer } from './keptTerminal.ts';
 import {
-	encodeFrame, FrameReader, FrameType, parseControl, parseHello, parseResize,
+	encodeFrame, FrameReader, FrameType, parseControl, parseHello, parseResize, parseStartRequest,
 	type ControlRequest, type CreateRequest, type ExitNotice, type Frame, type Hello, type ListReply, type ScreenReply,
 } from './protocol.ts';
 
 const defaultIdleMs = 5 * 60 * 1000;
+/** A viewer whose socket holds more than this many unwritten bytes is lagging: its shell is paused. */
+const maxViewerBacklogBytes = 1024 * 1024;
 
 /** What the server needs to run. */
 export interface TerminalServerOptions {
@@ -89,9 +91,17 @@ export class TerminalServer {
 		const inputDecoder = new StringDecoder('utf8');
 		let state: ConnectionState = { kind: 'new' };
 		const viewer: Viewer = {
-			send: frame => { socket.write(frame); },
+			send: frame => {
+				socket.write(frame);
+				return socket.writableLength <= maxViewerBacklogBytes;
+			},
 			close: () => { socket.end(); },
 		};
+		socket.on('drain', () => {
+			if (state.kind === 'viewer') {
+				state.terminal.drained(viewer);
+			}
+		});
 		const handle = (frame: Frame): void => {
 			state = this.handleFrame(state, frame, viewer, inputDecoder, socket);
 		};
@@ -199,11 +209,12 @@ export class TerminalServer {
 
 	/** Starts a shell the way hc's start program does: the same arguments, the same environment. */
 	private startTerminal(name: string, create: CreateRequest, cols: number, rows: number): KeptTerminal {
-		const start = shellStart({ hcPath: '', name, executable: create.executable, args: create.args, scriptsFolder: create.scriptsFolder });
+		const request = parseStartRequest(create.env);
+		const start = shellStart({ hcPath: '', name, executable: request.executable, args: request.args, scriptsFolder: request.scriptsFolder });
 		const env = shellEnvironment(create.env, start.env);
 		const isLine = start.line !== undefined;
-		const file = isLine ? create.executable : start.argv?.[0] ?? create.executable;
-		const args = isLine ? create.args as string : start.argv?.slice(1) ?? [];
+		const file = isLine ? request.executable : start.argv?.[0] ?? request.executable;
+		const args = isLine ? request.args as string : start.argv?.slice(1) ?? [];
 		return new KeptTerminal(name, { file, args: [...args], cwd: create.cwd, env }, cols, rows, gone => this.forget(gone));
 	}
 

@@ -16,8 +16,8 @@ const scrollbackLines = 10_000;
 
 /** Something that shows the terminal: a connection, to the server. */
 export interface Viewer {
-	/** Sends one frame. */
-	send(frame: Buffer): void;
+	/** Sends one frame. Returns false when the viewer lags: it holds more than it has read. */
+	send(frame: Buffer): boolean;
 	/** Closes the connection after what was sent. */
 	close(): void;
 }
@@ -46,6 +46,8 @@ export class KeptTerminal {
 	private currentCols: number;
 	private currentRows: number;
 	private isGone = false;
+	/** Whether the shell is paused because the viewer lags. Never true while no viewer is there. */
+	private isPaused = false;
 
 	/**
 	 * Starts the shell.
@@ -163,6 +165,17 @@ export class KeptTerminal {
 	detach(viewer: Viewer): void {
 		if (this.isShownTo(viewer)) {
 			this.state = { kind: 'none' };
+			this.resumeShell();
+		}
+	}
+
+	/**
+	 * The viewer's connection can take more again: lets the shell run on.
+	 * @param viewer The viewer whose connection drained.
+	 */
+	drained(viewer: Viewer): void {
+		if (this.isShownTo(viewer)) {
+			this.resumeShell();
 		}
 	}
 
@@ -206,7 +219,11 @@ export class KeptTerminal {
 	private receiveOutput(output: string): void {
 		this.headless.write(output);
 		if (this.state.kind === 'live') {
-			this.state.viewer.send(encodeFrame(FrameType.Output, output));
+			const isKeepingUp = this.state.viewer.send(encodeFrame(FrameType.Output, output));
+			if (!isKeepingUp && !this.isPaused && !this.isGone) {
+				this.isPaused = true;
+				this.pty.pause();
+			}
 		} else if (this.state.kind === 'priming') {
 			this.state.pending.push(output);
 		}
@@ -220,6 +237,16 @@ export class KeptTerminal {
 		this.onGone(this);
 	}
 
+	/** Lets a paused shell run on. */
+	private resumeShell(): void {
+		if (this.isPaused) {
+			this.isPaused = false;
+			if (!this.isGone) {
+				this.pty.resume();
+			}
+		}
+	}
+
 	/** Tells the current viewer why it must go, closes it, and leaves no viewer. */
 	private dismissViewer(notice: ExitNotice): void {
 		if (this.state.kind === 'none') {
@@ -227,6 +254,7 @@ export class KeptTerminal {
 		}
 		const { viewer } = this.state;
 		this.state = { kind: 'none' };
+		this.resumeShell();
 		viewer.send(encodeFrame(FrameType.Exit, JSON.stringify(notice)));
 		viewer.close();
 	}

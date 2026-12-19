@@ -1,7 +1,10 @@
 /*---------------------------------------------------------------------------------------------
  *  Copyright (c) Trivune. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { cp, mkdir } from 'node:fs/promises';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { run } from '../esbuild-extension-common.mts';
 import { run as runWebview } from '../esbuild-webview-common.mts';
@@ -9,6 +12,37 @@ import { run as runWebview } from '../esbuild-webview-common.mts';
 const srcDir = path.join(import.meta.dirname, 'src');
 const outDir = path.join(import.meta.dirname, 'dist');
 const viewDir = path.join(import.meta.dirname, 'view');
+
+/**
+ * Builds the attach program of kept terminals (terminalServer/attach.c) with MSVC, which node-pty's own build needs too.
+ * Windows only; skipped while the program is newer than its C file.
+ */
+function buildAttachProgram(): void {
+	const source = path.join(srcDir, 'terminalServer', 'attach.c');
+	const program = path.join(outDir, 'opaque-attach.exe');
+	if (process.platform !== 'win32' || (existsSync(program) && statSync(program).mtimeMs >= statSync(source).mtimeMs)) {
+		return;
+	}
+	const vswhere = path.join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+	const installation = existsSync(vswhere)
+		? execFileSync(vswhere, ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim()
+		: '';
+	if (installation === '') {
+		throw new Error('Building opaque-attach.exe needs the C++ tools of Visual Studio (MSVC), as node-pty does.');
+	}
+	const vcvars = path.join(installation, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat');
+	// cl writes its object file to the current folder: a temporary one.
+	const objectDir = mkdtempSync(path.join(os.tmpdir(), 'opaque-attach-'));
+	mkdirSync(outDir, { recursive: true });
+	try {
+		const compile = `cl /nologo /O2 /MT /W4 /WX /sdl /DUNICODE /D_UNICODE "/Fe${program}" "${source}"`;
+		execFileSync('cmd.exe', ['/d', '/s', '/c', `"call "${vcvars}" >nul 2>&1 && ${compile}"`], { cwd: objectDir, stdio: 'inherit', windowsVerbatimArguments: true });
+	} finally {
+		rmSync(objectDir, { recursive: true, force: true });
+	}
+}
+
+buildAttachProgram();
 
 await run({
 	platform: 'node',
