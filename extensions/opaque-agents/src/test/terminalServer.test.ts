@@ -1,0 +1,339 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Trivune. All rights reserved.
+ *--------------------------------------------------------------------------------------------*/
+
+// Integration test of the terminal server. node-pty is built for Electron, so the server runs as a child process of
+// Opaque's Electron as Node, from the built file (run `node esbuild.mts` in this extension first).
+
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as net from 'node:net';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { after, afterEach, before, describe, test } from 'node:test';
+import xtermHeadless from '@xterm/headless';
+import { encodeFrame, FrameReader, FrameType, type ExitNotice, type Frame } from '../terminalServer/protocol.ts';
+
+const electron = 'C:\\Users\\Rog\\Programming\\Opaque\\.build\\electron\\Opaque.exe';
+const serverFile = path.join(import.meta.dirname, '..', '..', 'dist', 'terminalServer.js');
+const powerShell = 'C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+const skipReason = fs.existsSync(electron) && fs.existsSync(serverFile) ? undefined : 'Opaque.exe or dist/terminalServer.js is missing';
+const timeoutMs = 20_000;
+const ansi = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Z0-9]/gu;
+
+const pipeName = `opaque-terminal-test-${process.pid}`;
+const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opaque-terminal-test-'));
+const shellEnvironment = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined));
+const create = { executable: powerShell, args: ['-NoLogo', '-NoProfile'], cwd: 'C:\\', env: shellEnvironment };
+
+let server: ChildProcess | undefined;
+let key = '';
+
+function sleep(ms: number): Promise<void> {
+	return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function plain(text: string): string {
+	return text.replace(ansi, '');
+}
+
+/** Waits until `check` returns something, polling. */
+async function waitFor<T>(what: string, check: () => T | undefined | false | Promise<T | undefined | false>, ms = 10_000): Promise<T> {
+	const deadline = Date.now() + ms;
+	while (Date.now() < deadline) {
+		const result = await check();
+		if (result !== undefined && result !== false) {
+			return result;
+		}
+		await sleep(25);
+	}
+	throw new Error(`Timed out waiting for ${what}.`);
+}
+
+const { Terminal } = xtermHeadless;
+
+/** A connection to the server that records every frame. A terminal of its own answers the shell's queries, as a real viewer does. */
+class Client {
+	readonly frames: Frame[] = [];
+	isClosed = false;
+	private readonly reader = new FrameReader();
+	private readonly socket: net.Socket;
+	private readonly terminal = new Terminal({ cols: 100, rows: 24, allowProposedApi: true });
+
+	/** @param allowHalfOpen Keep sending after the server closed its side, as a slow viewer can. */
+	constructor(allowHalfOpen = false) {
+		this.terminal.onData(answer => this.send(FrameType.Input, answer));
+		this.socket = net.connect({ path: `\\\\.\\pipe\\${pipeName}`, allowHalfOpen });
+		this.socket.on('data', chunk => this.receive(chunk));
+		this.socket.on('close', () => { this.isClosed = true; });
+		this.socket.on('error', () => { this.isClosed = true; });
+	}
+
+	private receive(chunk: Buffer): void {
+		for (const frame of this.reader.push(chunk)) {
+			this.frames.push(frame);
+			if (frame.type === FrameType.Screen || frame.type === FrameType.Output) {
+				this.terminal.write(frame.payload.toString('utf8'));
+			}
+		}
+	}
+
+	send(type: FrameType, payload: string | Uint8Array): void {
+		this.socket.write(encodeFrame(type, payload));
+	}
+
+	hello(name: string, fields: { readonly create?: boolean; readonly cols?: number; readonly rows?: number; readonly key?: string } = {}): void {
+		this.send(FrameType.Hello, JSON.stringify({
+			key: fields.key ?? key, name, cols: fields.cols ?? 100, rows: fields.rows ?? 24, history: 1000,
+			...fields.create === true ? { create } : {},
+		}));
+	}
+
+	/** Everything the shell showed, as text without escape sequences: the screen, then the output. */
+	text(): string {
+		return plain(this.frames.filter(f => f.type === FrameType.Screen || f.type === FrameType.Output).map(f => f.payload.toString('utf8')).join(''));
+	}
+
+	hasFrame(type: FrameType): boolean {
+		return this.frames.some(frame => frame.type === type);
+	}
+
+	exitNotice(): Promise<ExitNotice> {
+		return waitFor('an Exit frame', () => this.frames.find(f => f.type === FrameType.Exit)).then(f => JSON.parse(f.payload.toString('utf8')) as ExitNotice);
+	}
+
+	waitForText(what: string, pattern: RegExp, ms = 10_000): Promise<string> {
+		return waitFor(what, () => this.text().match(pattern)?.[0], ms);
+	}
+
+	close(): void {
+		this.socket.destroy();
+		this.terminal.dispose();
+	}
+}
+
+/** Sends one control request on a new connection and returns the reply. */
+async function control<T>(request: { readonly op: string; readonly name?: string }, useKey = key): Promise<T> {
+	const client = new Client();
+	client.send(FrameType.Control, JSON.stringify({ key: useKey, ...request }));
+	const frame = await waitFor('a control reply or a closed connection', () => client.frames.find(f => f.type === FrameType.ControlReply) ?? client.isClosed);
+	client.close();
+	if (frame === true) {
+		throw new Error('The server closed the connection.');
+	}
+	return JSON.parse(frame.payload.toString('utf8')) as T;
+}
+
+interface ListedTerminal { name: string; pid: number; viewer: boolean }
+
+async function listTerminals(): Promise<ListedTerminal[]> {
+	return (await control<{ terminals: ListedTerminal[] }>({ op: 'list' })).terminals;
+}
+
+function isAlive(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function startServer(state: string, name: string, extraArgs: readonly string[] = []): ChildProcess {
+	return spawn(electron, [serverFile, '--pipe', name, '--state', state, ...extraArgs], {
+		env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+		stdio: 'ignore',
+		windowsHide: true,
+	});
+}
+
+function exitCodeOf(child: ChildProcess): Promise<number | null> {
+	return new Promise(resolve => child.once('exit', code => resolve(code)));
+}
+
+/** Kills every terminal, so the next test starts clean. */
+async function killAll(): Promise<void> {
+	for (const terminal of await listTerminals()) {
+		await control({ op: 'kill', name: terminal.name });
+	}
+}
+
+describe('terminal server', { skip: skipReason, timeout: 120_000 }, () => {
+	before(async () => {
+		server = startServer(stateDir, pipeName);
+		const file = path.join(stateDir, 'server.json');
+		key = await waitFor('server.json', () => fs.existsSync(file) && (JSON.parse(fs.readFileSync(file, 'utf8')) as { key: string }).key, 15_000);
+	});
+
+	afterEach(killAll);
+
+	after(async () => {
+		if (server?.pid !== undefined && server.exitCode === null) {
+			await control({ op: 'quit' }).catch(() => undefined);
+			await Promise.race([exitCodeOf(server), sleep(5000)]);
+			if (server.exitCode === null) {
+				process.kill(server.pid);
+			}
+		}
+		fs.rmSync(stateDir, { recursive: true, force: true });
+	});
+
+	test('server.json holds pipe, key and pid, and a second server on the same pipe exits with code 3', { timeout: timeoutMs }, async () => {
+		const info = JSON.parse(fs.readFileSync(path.join(stateDir, 'server.json'), 'utf8')) as { pipe: string; key: string; pid: number };
+		const otherState = fs.mkdtempSync(path.join(os.tmpdir(), 'opaque-terminal-test-'));
+		const second = startServer(otherState, pipeName);
+		const code = await exitCodeOf(second);
+		const wroteFile = fs.existsSync(path.join(otherState, 'server.json'));
+		fs.rmSync(otherState, { recursive: true, force: true });
+		assert.deepStrictEqual(
+			{ pipe: info.pipe, keyLength: info.key.length, pid: info.pid === server?.pid, code, wroteFile },
+			{ pipe: `\\\\.\\pipe\\${pipeName}`, keyLength: 64, pid: true, code: 3, wroteFile: false },
+		);
+	});
+
+	test('a wrong key closes the connection and creates no terminal', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('wrong', { create: true, key: 'f'.repeat(64) });
+		await waitFor('the connection to close', () => client.isClosed);
+		const reply = await control({ op: 'list' }, 'f'.repeat(64)).catch((error: Error) => error.message);
+		assert.deepStrictEqual([await listTerminals(), reply], [[], 'The server closed the connection.']);
+	});
+
+	test('create shows a screen, then a prompt, and echoes input', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('create', { create: true });
+		await client.waitForText('a prompt', /PS [^\r\n]*>/u);
+		assert.equal(client.frames[0].type, FrameType.Screen);
+		client.send(FrameType.Input, 'echo one\r');
+		await client.waitForText('the echo', /^one$/mu);
+		client.close();
+	});
+
+	test('a new viewer gets the screen of the shell that kept running', { timeout: timeoutMs }, async () => {
+		const first = new Client();
+		first.hello('reattach', { create: true });
+		await first.waitForText('a prompt', /PS [^\r\n]*>/u);
+		first.send(FrameType.Input, 'echo one\r');
+		await first.waitForText('the echo', /^one$/mu);
+		first.close();
+		const kept = await waitFor('the terminal without a viewer', async () => (await listTerminals()).find(t => t.name === 'reattach' && !t.viewer));
+		assert.deepStrictEqual([kept.viewer, isAlive(kept.pid)], [false, true]);
+		const second = new Client();
+		second.hello('reattach');
+		await second.waitForText('one on the screen', /^one$/mu);
+		assert.equal(second.frames[0].type, FrameType.Screen);
+		second.close();
+	});
+
+	test('a second viewer takes the terminal and the first is told', { timeout: timeoutMs }, async () => {
+		const first = new Client();
+		first.hello('taken', { create: true });
+		await first.waitForText('a prompt', /PS [^\r\n]*>/u);
+		const second = new Client();
+		second.hello('taken');
+		await second.waitForText('a prompt', /PS [^\r\n]*>/u);
+		assert.deepStrictEqual(await first.exitNotice(), { reason: 'taken' });
+		await waitFor('the first connection to close', () => first.isClosed);
+		second.close();
+	});
+
+	test('a viewer that was taken can no longer type or resize', { timeout: timeoutMs }, async () => {
+		const first = new Client(true);
+		first.hello('stray', { create: true });
+		await first.waitForText('a prompt', /PS [^\r\n]*>/u);
+		const second = new Client();
+		second.hello('stray');
+		await second.waitForText('a prompt', /PS [^\r\n]*>/u);
+		await first.exitNotice();
+		first.send(FrameType.Input, 'echo stray\r');
+		first.send(FrameType.Resize, JSON.stringify({ cols: 50, rows: 10 }));
+		await sleep(1000);
+		const [terminal] = await listTerminals();
+		const { cols } = await control<{ cols: number }>({ op: 'screen', name: 'stray' });
+		assert.deepStrictEqual({ stray: /^stray$/mu.test(second.text()), cols, viewer: terminal.viewer }, { stray: false, cols: 100, viewer: true });
+		first.close();
+		second.close();
+	});
+
+	test('a character split over two input frames arrives whole', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('split', { create: true });
+		await client.waitForText('a prompt', /PS [^\r\n]*>/u);
+		const word = Buffer.from('echo café\r', 'utf8');
+		const cut = word.indexOf(0xa9);
+		client.send(FrameType.Input, word.subarray(0, cut));
+		client.send(FrameType.Input, word.subarray(cut));
+		await client.waitForText('the echo', /^café$/mu);
+		client.close();
+	});
+
+	test('a server with no terminal and no connection exits after its idle time', { timeout: timeoutMs }, async () => {
+		const idleState = fs.mkdtempSync(path.join(os.tmpdir(), 'opaque-terminal-test-'));
+		const idle = startServer(idleState, `${pipeName}-idle`, ['--idle-ms', '300']);
+		const code = await Promise.race([exitCodeOf(idle), sleep(10_000).then(() => 'still running')]);
+		if (code === 'still running' && idle.pid !== undefined) {
+			process.kill(idle.pid);
+		}
+		fs.rmSync(idleState, { recursive: true, force: true });
+		assert.equal(code, 0);
+	});
+
+	test('a shell that starts with nobody attached still shows its prompt (the screen copy answers ConPTY)', { timeout: timeoutMs }, async () => {
+		const early = new Client();
+		early.hello('detached', { create: true });
+		await sleep(30);
+		early.close();
+		await sleep(3000);
+		const viewer = new Client();
+		viewer.hello('detached');
+		await viewer.waitForText('a prompt within 1 s', /PS [^\r\n]*>/u, 1000);
+		viewer.close();
+	});
+
+	test('B28: after a resize the typed text sits on the prompt line and nowhere else', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('b28', { create: true, cols: 98, rows: 24 });
+		await client.waitForText('a prompt', /PS [^\r\n]*>/u);
+		client.send(FrameType.Input, '1..40 | % { "line $_" }\r');
+		await client.waitForText('the last line', /^line 40$/mu);
+		client.send(FrameType.Resize, JSON.stringify({ cols: 98, rows: 31 }));
+		await sleep(500);
+		client.send(FrameType.Input, 'echo typed');
+		const lastLine = await waitFor('typed text on the screen', async () => {
+			const { lines } = await control<{ lines: string[] }>({ op: 'screen', name: 'b28' });
+			const filled = lines.filter(line => line.trim() !== '');
+			return filled.at(-1)?.endsWith('echo typed') ? { filled, last: filled.at(-1) } : undefined;
+		});
+		assert.match(lastLine.last ?? '', /^PS [^>]*> echo typed$/u);
+		assert.equal(lastLine.filled.filter(line => line.includes('echo typed')).length, 1);
+		client.close();
+	});
+
+	test('exit ends the shell: the viewer is told and the terminal is gone', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('exits', { create: true });
+		await client.waitForText('a prompt', /PS [^\r\n]*>/u);
+		client.send(FrameType.Input, 'exit\r');
+		assert.deepStrictEqual(await client.exitNotice(), { reason: 'exited', code: 0 });
+		await waitFor('an empty list', async () => (await listTerminals()).length === 0);
+	});
+
+	test('an unknown name without create says missing', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('nobody');
+		assert.deepStrictEqual(await client.exitNotice(), { reason: 'missing' });
+		client.close();
+	});
+
+	test('kill ends the shell process and the terminal is gone', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('killed', { create: true });
+		await client.waitForText('a prompt', /PS [^\r\n]*>/u);
+		const [terminal] = await listTerminals();
+		assert.deepStrictEqual(await control({ op: 'kill', name: 'killed' }), { ok: true });
+		await waitFor('the shell process to end', () => !isAlive(terminal.pid));
+		assert.deepStrictEqual(await listTerminals(), []);
+		client.close();
+	});
+});

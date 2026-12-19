@@ -21,6 +21,17 @@ await run({
 	outdir: outDir,
 }, process.argv);
 
+// The terminal server runs as Node inside Opaque. node-pty is native: it loads from Opaque's node_modules at run time.
+await run({
+	platform: 'node',
+	entryPoints: {
+		'terminalServer': path.join(srcDir, 'terminalServer', 'main.ts'),
+	},
+	srcDir,
+	outdir: outDir,
+	additionalOptions: { external: ['vscode', 'node-pty'] },
+}, process.argv);
+
 // The Multiplexer webview: one script, and beside it the files it loads: Ghostty's WASM, the two icon fonts, the styles.
 await runWebview({
 	entryPoints: { 'main': path.join(viewDir, 'main.ts') },

@@ -16,7 +16,7 @@ hc keeps a Ghostty screen copy of each terminal. When the grid grows taller, Gho
 
 1. **A server process of our own**, started by Opaque and left running when Opaque closes. It runs on Opaque's own Electron as Node (`ELECTRON_RUN_AS_NODE`), so the node-pty already built for Opaque works. One server per user and session name, found by a named pipe (`\\.\pipe\opaque-terminals-<user>-<session>`). Windows' default rights let other accounts read a pipe, so the first message must carry a random key from a file in the user's own data folder. A start lock means two windows never start two servers.
 2. **Each terminal** is node-pty plus `@xterm/headless` with `windowsPty: { backend: 'conpty', buildNumber }` set, so a taller grid only adds blank rows, as ConPTY does. This is the xterm.js behaviour that passed B28. Scrollback: 10,000 lines (Rex keeps 64 MB; that is too much for many terminals).
-3. **Attach:** the screen serialized by `@xterm/addon-serialize`, then the live output. Each output byte is counted; a reconnect that missed less than 64 KiB gets only those bytes.
+3. **Attach:** the screen and the asked lines of history, serialized by `@xterm/addon-serialize`, then the live output. One window shows a terminal at a time; a new attach takes it over. No byte-counted resume (Rex's 64 KiB): on one computer the pipe only drops when the attach program ends, and a new attach gets the whole screen anyway. It comes back with remote access (task 15).
 4. **Size:** the window that last typed in or focused a terminal owns its size; other windows watch. With no window the size stays as it was (no 200x120).
 5. **Queries** (cursor position, colours) are answered by the screen copy only while no window is attached, so a shell never hangs waiting.
 6. **Saved to disk** after each change, debounced and written atomically: each terminal's name, profile, folder (from shell integration) and its serialized screen. After a reboot Opaque starts the shells again in their folders, with the old screen shown above (task 5).
@@ -69,4 +69,4 @@ Remote and phone access (task 15), program resume for Claude (task 5), images, e
 
 ## Cost
 
-About 800 to 1,200 lines of TypeScript plus about 200 lines of C, with tests, in 5 to 6 steps. hc, its setting and `startTerminal.js` go once the checks pass.
+About 800 to 1,200 lines of TypeScript plus about 200 lines of C, with tests, in 4 steps: the server core; the Opaque side (attach program and launch line); saving and restart; removing hc. hc, its setting and `startTerminal.js` go once the checks pass.
