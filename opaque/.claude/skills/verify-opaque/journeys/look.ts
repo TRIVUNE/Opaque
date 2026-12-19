@@ -29,6 +29,8 @@ const partRules: PartRule[] = [
 await runJourney('look', async (page, result) => {
 	await dismissFirstRun(page);
 	await openFile(page, 'demo.ts');
+	// On a new profile the window shows Opaque's first-start colour until the theme's extension is read (neovim.css).
+	await page.locator('.monaco-workbench[class*="-themes-"]').first().waitFor({ timeout: 60_000 });
 
 	const variables = await page.locator('.monaco-workbench').first().evaluate((workbench, names) => {
 		const style = getComputedStyle(workbench);
@@ -51,8 +53,8 @@ await runJourney('look', async (page, result) => {
 	};
 	result.seen.colours = colours;
 	check(colours.titleBar === 'rgb(20, 20, 20)', 'the title bar is #141414');
-	check(colours.editor === 'rgb(25, 25, 25)', 'the editor is #191919');
-	result.steps.push('chrome #141414 and editor #191919 (UI1)');
+	check(colours.editor === 'rgb(20, 20, 20)', 'the editor is #141414 (Opaque Neovim, the default theme since 2026-12-16)');
+	result.steps.push('chrome and editor #141414 (Opaque Neovim)');
 	await shot(page, 'look-1-editor');
 
 	const seenRules: Record<string, string> = {};
@@ -69,9 +71,17 @@ await runJourney('look', async (page, result) => {
 	result.seen.titleBarSearchBoxes = searchBoxes;
 	check(searchBoxes === 0, `the title bar has no search box, as in Cursor (window.commandCenter is off by default; seen ${searchBoxes})`);
 	const stripColours = await page.evaluate(() => {
-		const tabRow = document.querySelector('.part.editor .tabs-and-actions-container');
-		const sideBar = document.querySelector('.part.sidebar');
-		return { tabRow: tabRow ? getComputedStyle(tabRow).backgroundColor : 'none', sideBar: sideBar ? getComputedStyle(sideBar).backgroundColor : 'none' };
+		// The colour on screen: a transparent element shows the first ancestor that has a colour.
+		const shown = (element: Element | null): string => {
+			for (let node = element; node; node = node.parentElement) {
+				const colour = getComputedStyle(node).backgroundColor;
+				if (colour !== 'rgba(0, 0, 0, 0)') {
+					return colour;
+				}
+			}
+			return 'none';
+		};
+		return { tabRow: shown(document.querySelector('.part.editor .tabs-and-actions-container')), sideBar: shown(document.querySelector('.part.sidebar')) };
 	});
 	result.seen.stripColours = stripColours;
 	check(stripColours.tabRow === stripColours.sideBar, `the tab row has the side bar's colour, as in Cursor (seen ${stripColours.tabRow} and ${stripColours.sideBar})`);

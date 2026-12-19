@@ -1,4 +1,4 @@
-// Journey: the graph's look (3px corners, grey cords, accent only on the selection), and panning the empty
+// Journey: the graph's look (2.75px corners, as plugdata, grey cords, accent only on the selection), and panning the empty
 // canvas: it scrolls 1:1, keeps gliding after a flick, and a press that does not move still clears the selection.
 import type { Page } from 'playwright';
 import { check, dismissFirstRun, openFile, runJourney, shot, toggleGraph } from '../scripts/opaque.ts';
@@ -53,7 +53,7 @@ await runJourney('pan', async (page, result) => {
 	}, LABEL);
 	result.seen.look = look;
 	await shot(page, 'pan-1-look');
-	check(look.radius === '3px', `boxes have 3px corners (seen ${look.radius})`);
+	check(look.radius === '2.75px', `boxes have 2.75px corners (seen ${look.radius})`);
 	check(look.otherStroke !== look.selectedStroke, 'only the selected box takes the accent');
 	check(!!look.cordStroke && look.cordStroke !== look.selectedStroke, 'cords are not drawn in the accent');
 
