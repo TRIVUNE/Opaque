@@ -24,6 +24,18 @@ export interface AliveContext {
 	readonly shouldPersist: boolean;
 	/** The shell integration nonce of the terminal. */
 	readonly nonce: string | undefined;
+	readonly keepAlive: boolean;
+}
+
+/** One shell the terminal server keeps, as `--list` reports it. */
+export interface KeptShell {
+	readonly name: string;
+	readonly pid: number;
+	readonly cols: number;
+	readonly rows: number;
+	readonly viewer: boolean;
+	readonly cwd: string;
+	readonly memoryBytes: number | null;
 }
 
 /** Where the terminal server of a session listens and keeps its state. */
@@ -86,7 +98,7 @@ export function staysAlive(config: IShellLaunchConfig, context: AliveContext): b
 		&& config.type !== 'Task'
 		&& !config.reconnectionProperties
 		&& !config.attachPersistentProcess;
-	return isOrdinary && context.isWindows && context.attachPath !== undefined && context.shouldPersist
+	return isOrdinary && context.keepAlive && context.isWindows && context.attachPath !== undefined && context.shouldPersist
 		&& !!context.nonce && !!config.executable;
 }
 
@@ -127,6 +139,60 @@ export function aliveShellLaunchConfig(config: IShellLaunchConfig, launch: Alive
  */
 export function attachKillArgs(place: ServerPlace, name: string): string[] {
 	return ['--pipe', place.pipeName, '--state', place.stateDir, '--kill', name];
+}
+
+/** The arguments that make the attach program write the list of kept shells to a file. */
+export function attachListArgs(place: ServerPlace, outFile: string): string[] {
+	return ['--pipe', place.pipeName, '--state', place.stateDir, '--list', '--out', outFile];
+}
+
+/** The arguments that make the attach program end the terminal server and every kept shell. */
+export function attachQuitArgs(place: ServerPlace): string[] {
+	return ['--pipe', place.pipeName, '--state', place.stateDir, '--quit'];
+}
+
+function isKeptShell(value: unknown): value is KeptShell {
+	if (typeof value !== 'object' || value === null) {
+		return false;
+	}
+	const shell = value as Record<string, unknown>;
+	return typeof shell.name === 'string'
+		&& typeof shell.pid === 'number'
+		&& typeof shell.cols === 'number'
+		&& typeof shell.rows === 'number'
+		&& typeof shell.viewer === 'boolean'
+		&& typeof shell.cwd === 'string'
+		&& (shell.memoryBytes === null || typeof shell.memoryBytes === 'number');
+}
+
+/** The shells in the file `--list` wrote, or undefined when the text is not in the shape of the contract. */
+export function parseKeptList(text: string): KeptShell[] | undefined {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+	const terminals = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>).terminals : undefined;
+	if (!Array.isArray(terminals) || !terminals.every(isKeptShell)) {
+		return undefined;
+	}
+	return terminals;
+}
+
+/** The memory as text, for example `312 MB`, or undefined when it is not known. */
+export function formatMemory(bytes: number | null): string | undefined {
+	if (bytes === null) {
+		return undefined;
+	}
+	const mega = 1024 * 1024;
+	if (bytes >= 1024 * mega) {
+		return `${(bytes / (1024 * mega)).toFixed(1)} GB`;
+	}
+	if (bytes >= mega) {
+		return `${Math.round(bytes / mega)} MB`;
+	}
+	return `${Math.round(bytes / 1024)} KB`;
 }
 
 /**

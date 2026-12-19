@@ -120,7 +120,7 @@ class Client {
 }
 
 /** Sends one control request on a new connection and returns the reply. */
-async function control<T>(request: { readonly op: string; readonly name?: string }, useKey = key): Promise<T> {
+async function control<T>(request: { readonly op: string; readonly name?: string; readonly details?: boolean }, useKey = key): Promise<T> {
 	const client = new Client();
 	client.send(FrameType.Control, JSON.stringify({ key: useKey, ...request }));
 	const frame = await waitFor('a control reply or a closed connection', () => client.frames.find(f => f.type === FrameType.ControlReply) ?? client.isClosed);
@@ -397,6 +397,34 @@ describe('terminal server', { skip: skipReason, timeout: 120_000 }, () => {
 		assert.deepStrictEqual(await control({ op: 'kill', name: 'killed' }), { ok: true });
 		await waitFor('the shell process to end', () => !isAlive(terminal.pid));
 		assert.deepStrictEqual(await listTerminals(), []);
+		client.close();
+	});
+
+	test('list without details has only the basic fields, so polling stays cheap', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('plain', { create: true });
+		await client.waitForText('a prompt', /PS [^\r\n]*>/u);
+		const [terminal] = await listTerminals();
+		assert.deepStrictEqual(Object.keys(terminal).sort(), ['cols', 'name', 'pid', 'rows', 'viewer']);
+		client.close();
+	});
+
+	test('list with details gives the start folder, then the reported folder, and the memory of the shell', { timeout: timeoutMs }, async () => {
+		const client = new Client();
+		client.hello('detailed', { create: true });
+		await client.waitForText('a prompt', /PS [^\r\n]*>/u);
+		const listDetails = async (): Promise<{ cwd: string; memoryBytes: number | null }> => (await control<{ terminals: { cwd: string; memoryBytes: number | null }[] }>({ op: 'list', details: true })).terminals[0];
+		const before = await listDetails();
+		const folder = reportedFolder();
+		client.send(FrameType.Input, reportCommand(folder));
+		const after = await waitFor('the reported folder in the list', async () => {
+			const listed = await listDetails();
+			return listed.cwd === folder ? listed : undefined;
+		});
+		assert.deepStrictEqual(
+			{ startFolder: before.cwd, reported: after.cwd, hasMemory: (after.memoryBytes ?? 0) > 1_000_000 },
+			{ startFolder: 'C:\\', reported: folder, hasMemory: true },
+		);
 		client.close();
 	});
 

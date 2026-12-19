@@ -255,6 +255,53 @@ describe('opaque-attach', { skip: skipReason }, () => {
 			{ request: { key, op: 'kill', name: 'gone' }, killed: 0, noServer: 0, fast: true },
 		);
 	});
+
+	test('--list --out writes the reply to the file; with no server it writes an empty list and starts nothing', { timeout: timeoutMs }, async () => {
+		const place = newPlace();
+		const fake = new FakeServer(place.pipe);
+		await fake.listen();
+		writeServerFile(place.state, process.pid);
+		const outFile = path.join(place.state, 'list.json');
+		const reply = JSON.stringify({ terminals: [{ name: 'a', pid: 1, cols: 80, rows: 24, viewer: false, cwd: 'C:\\x', memoryBytes: 5 }] });
+		const list = runAttach(['--pipe', place.pipe, '--state', place.state, '--list', '--out', outFile]);
+		const request = await waitFor('the list request', () => fake.frames.find(frame => frame.type === FrameType.Control));
+		fake.send(FrameType.ControlReply, reply);
+		const listed = await list.exited;
+		fake.close();
+
+		const nobody = newPlace();
+		const emptyFile = path.join(nobody.state, 'list.json');
+		const noServer = await runAttach(['--pipe', nobody.pipe, '--state', nobody.state, '--list', '--out', emptyFile]).exited;
+
+		assert.deepStrictEqual(
+			{
+				request: JSON.parse(request.payload.toString('utf8')) as object, listed, written: fs.readFileSync(outFile, 'utf8'), leftover: fs.existsSync(`${outFile}.tmp`), output: list.output(),
+				noServer, empty: fs.readFileSync(emptyFile, 'utf8'), started: fs.existsSync(path.join(nobody.state, 'server.json')),
+			},
+			{ request: { key, op: 'list', details: true }, listed: 0, written: reply, leftover: false, output: '', noServer: 0, empty: '{"terminals":[]}', started: false },
+		);
+	});
+
+	test('--quit sends a quit request and waits for the reply; with no server it exits at once', { timeout: timeoutMs }, async () => {
+		const place = newPlace();
+		const fake = new FakeServer(place.pipe);
+		await fake.listen();
+		writeServerFile(place.state, process.pid);
+		const quit = runAttach(['--pipe', place.pipe, '--state', place.state, '--quit']);
+		const request = await waitFor('the quit request', () => fake.frames.find(frame => frame.type === FrameType.Control));
+		const earlyExit = await Promise.race([quit.exited, sleep(300).then(() => 'waiting')]);
+		fake.send(FrameType.ControlReply, JSON.stringify({ ok: true }));
+		const quitCode = await quit.exited;
+		fake.close();
+
+		const nobody = newPlace();
+		const noServer = await runAttach(['--pipe', nobody.pipe, '--state', nobody.state, '--quit']).exited;
+
+		assert.deepStrictEqual(
+			{ request: JSON.parse(request.payload.toString('utf8')) as object, earlyExit, quitCode, noServer },
+			{ request: { key, op: 'quit' }, earlyExit: 'waiting', quitCode: 0, noServer: 0 },
+		);
+	});
 });
 
 describe('opaque-attach with the real server', { skip: realServerSkip }, () => {
@@ -272,6 +319,21 @@ describe('opaque-attach with the real server', { skip: realServerSkip }, () => {
 		await control(place.pipe, { key: server.key, op: 'quit' });
 
 		assert.deepStrictEqual({ kill, attachEnded: attachCode !== -1, terminals: list.terminals }, { kill: 0, attachEnded: true, terminals: [] });
+	});
+
+	test('--quit ends the real server and its shells', { timeout: 60_000 }, async () => {
+		const place = newPlace();
+		const env = { ...process.env, OPAQUE_TERMINAL_START: JSON.stringify({ executable: powerShell, args: ['-NoLogo', '-NoProfile'] }) };
+		const attach = runAttach(attachArgs(place, 'quitting'), env);
+		attach.child.stdin.write('Write-Output (\'ok-\' + (6 * 7))\r');
+		await waitFor('the shell\'s answer', () => attach.output().includes('ok-42'), 30_000);
+		const server = readServerFile(place.state);
+
+		const quit = await runAttach(['--pipe', place.pipe, '--state', place.state, '--quit']).exited;
+		await waitFor('the server to end', () => !isAlive(server.pid), 15_000);
+		await attach.exited;
+
+		assert.equal(quit, 0);
 	});
 
 	test('the server it starts outlives the ConPTY of the terminal that started it', { timeout: 60_000 }, async () => {

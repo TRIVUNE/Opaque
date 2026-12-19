@@ -8,12 +8,18 @@
  *
  *   opaque-attach --pipe <name> --state <dir> --name <terminal> --history <lines> --node <Opaque.exe> --server <terminalServer.js>
  *   opaque-attach --pipe <name> --state <dir> --kill <terminal>
+ *   opaque-attach --pipe <name> --state <dir> --list --out <file>
+ *   opaque-attach --pipe <name> --state <dir> --quit
  *
  * Attach: connects to the server (and starts it when none runs), sends a Hello with this program's folder and
  * environment (the variable OPAQUE_TERMINAL_START says which shell to start), then copies keys to the server and the
  * shell's output to the console until the shell ends. Every key goes to the shell: closing Opaque is the detach.
  * Exit code: the shell's, else 0 or 1.
  * Kill: asks the server to end the terminal. Nothing to do when no server runs.
+ * List: asks the server for its terminals with folder and memory and writes the reply, unchanged, to <file> (a .tmp file
+ * first, then a rename). With no server it writes {"terminals":[]}. Exit code 0 when the file was written, else 1.
+ * Quit: asks the server to end, with all its terminals, and waits for its reply. Nothing to do when no server runs.
+ * List and Quit never start a server and print nothing.
  *
  * Trust: the key is sent only to the process that server.json names as the pipe's owner. server.json lies in the
  * user's own folder, so another account cannot write it; a program that took the pipe name first is refused.
@@ -51,6 +57,9 @@ typedef struct Options {
 	const wchar_t *state;
 	const wchar_t *name;
 	const wchar_t *kill;
+	const wchar_t *out;
+	BOOL list;
+	BOOL quit;
 	const wchar_t *node;
 	const wchar_t *server;
 	int history;
@@ -60,6 +69,7 @@ static HANDLE gPipe = INVALID_HANDLE_VALUE;
 static HANDLE gIn, gOut, gWriteEvent;
 static CRITICAL_SECTION gWriteLock;
 static BOOL gHaveConsole;
+static BOOL gSilent;
 static DWORD gOldInMode, gOldOutMode;
 static UINT gOldInCodePage, gOldOutCodePage;
 
@@ -82,7 +92,7 @@ static __declspec(noreturn) void finish(int code) {
 /* Writes all bytes to the console (or to stdout when it is a pipe). */
 static void writeOut(const char *bytes, DWORD length) {
 	DWORD offset = 0, written;
-	while (offset < length) {
+	while (!gSilent && offset < length) {
 		if (!WriteFile(gOut, bytes + offset, length - offset, &written, NULL) || written == 0) {
 			return;
 		}
@@ -664,7 +674,80 @@ static void runKill(const Options *options, const char *key) {
 	finish(1);
 }
 
+/* Sends one control request, {"key":..., <fields>}, and returns the payload of the reply, or NULL when none came. The caller frees it. */
+static char *askServer(const char *key, const char *fields) {
+	HANDLE readEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
+	Buffer request = { 0 };
+	BYTE type;
+	char *payload;
+	DWORD length;
+
+	bufferAddText(&request, "{\"key\":\"");
+	bufferAddText(&request, key);
+	bufferAddText(&request, "\",");
+	bufferAddText(&request, fields);
+	bufferAddText(&request, "}");
+	sendFrame(FrameControl, request.bytes, (DWORD)request.length);
+	free(request.bytes);
+	if (readFrame(readEvent, &type, &payload, &length) && type == FrameControlReply) {
+		return payload;
+	}
+	return NULL;
+}
+
+/* Writes the bytes to <path>.tmp, then renames it over <path>, so a reader never sees half a file. */
+static BOOL writeFileAtomically(const wchar_t *path, const char *bytes, DWORD length) {
+	wchar_t temporary[32768];
+	HANDLE file;
+	DWORD written = 0;
+	BOOL isWritten;
+
+	if (swprintf(temporary, 32768, L"%ls.tmp", path) < 0) {
+		return FALSE;
+	}
+	file = CreateFileW(temporary, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (file == INVALID_HANDLE_VALUE) {
+		return FALSE;
+	}
+	isWritten = WriteFile(file, bytes, length, &written, NULL) && written == length;
+	CloseHandle(file);
+	if (!isWritten || !MoveFileExW(temporary, path, MOVEFILE_REPLACE_EXISTING)) {
+		DeleteFileW(temporary);
+		return FALSE;
+	}
+	return TRUE;
+}
+
+/* Writes the server's list of terminals to the output file. With no server (key is NULL) the list is empty. */
+static void runList(const Options *options, const char *key) {
+	static const char emptyList[] = "{\"terminals\":[]}";
+	char *reply = key == NULL ? NULL : askServer(key, "\"op\":\"list\",\"details\":true");
+	BOOL isWritten;
+
+	if (key == NULL) {
+		isWritten = writeFileAtomically(options->out, emptyList, sizeof emptyList - 1);
+	} else {
+		isWritten = reply != NULL && strstr(reply, "\"error\"") == NULL && writeFileAtomically(options->out, reply, (DWORD)strlen(reply));
+	}
+	finish(isWritten ? 0 : 1);
+}
+
+/* Asks the server to end and waits for its reply. */
+static void runQuit(const char *key) {
+	finish(askServer(key, "\"op\":\"quit\"") != NULL ? 0 : 1);
+}
+
 /* ---------- Start ---------- */
+
+static BOOL hasFlag(int argc, wchar_t **argv, const wchar_t *flag) {
+	int i;
+	for (i = 1; i < argc; i++) {
+		if (wcscmp(argv[i], flag) == 0) {
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
 
 static const wchar_t *argumentAfter(int argc, wchar_t **argv, const wchar_t *flag) {
 	int i;
@@ -686,14 +769,19 @@ int wmain(int argc, wchar_t **argv) {
 	options.state = argumentAfter(argc, argv, L"--state");
 	options.name = argumentAfter(argc, argv, L"--name");
 	options.kill = argumentAfter(argc, argv, L"--kill");
+	options.out = argumentAfter(argc, argv, L"--out");
+	options.list = hasFlag(argc, argv, L"--list");
+	options.quit = hasFlag(argc, argv, L"--quit");
 	options.node = argumentAfter(argc, argv, L"--node");
 	options.server = argumentAfter(argc, argv, L"--server");
 	options.history = history == NULL ? 0 : _wtoi(history);
 
 	gOut = GetStdHandle(STD_OUTPUT_HANDLE);
+	gSilent = options.list || options.quit;
 	if (options.pipe == NULL || options.state == NULL || wcschr(options.pipe, L'\\') != NULL
-		|| (options.kill == NULL && (options.name == NULL || options.node == NULL || options.server == NULL))) {
-		fail("usage: opaque-attach --pipe <name> --state <dir> (--name <terminal> --history <lines> --node <exe> --server <js> | --kill <terminal>)");
+		|| (options.list && options.out == NULL)
+		|| (options.kill == NULL && !options.list && !options.quit && (options.name == NULL || options.node == NULL || options.server == NULL))) {
+		fail("usage: opaque-attach --pipe <name> --state <dir> (--name <terminal> --history <lines> --node <exe> --server <js> | --kill <terminal> | --list --out <file> | --quit)");
 	}
 	if (swprintf(pipePath, 300, L"\\\\.\\pipe\\%ls", options.pipe) < 0) {
 		fail("opaque-attach: the pipe name is too long.");
@@ -701,12 +789,21 @@ int wmain(int argc, wchar_t **argv) {
 
 	InitializeCriticalSection(&gWriteLock);
 	gWriteEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
-	gPipe = connectServer(&options, pipePath, options.kill == NULL);
+	gPipe = connectServer(&options, pipePath, options.kill == NULL && !options.list && !options.quit);
 	if (gPipe == INVALID_HANDLE_VALUE) {
-		/* Kill with no server: there is nothing to end. */
+		if (options.list) {
+			runList(&options, NULL);
+		}
+		/* Kill or quit with no server: there is nothing to end. */
 		finish(0);
 	}
 	requireTrustedServer(&options, key);
+	if (options.list) {
+		runList(&options, key);
+	}
+	if (options.quit) {
+		runQuit(key);
+	}
 	if (options.kill != NULL) {
 		runKill(&options, key);
 	}

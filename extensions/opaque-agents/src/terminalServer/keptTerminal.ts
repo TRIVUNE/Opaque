@@ -47,6 +47,7 @@ export class KeptTerminal {
 	private currentCols: number;
 	private currentRows: number;
 	private isGone = false;
+	private lastFolder: string;
 	/** Whether the shell is paused because the viewer lags. Never true while no viewer is there. */
 	private isPaused = false;
 
@@ -69,6 +70,7 @@ export class KeptTerminal {
 	) {
 		this.currentCols = cols;
 		this.currentRows = rows;
+		this.lastFolder = shell.cwd;
 		this.pty = nodePty.spawn(shell.file, shell.args, {
 			name: 'xterm-256color',
 			cols,
@@ -94,6 +96,11 @@ export class KeptTerminal {
 	/** The process id of the shell. */
 	get pid(): number {
 		return this.pty.pid;
+	}
+
+	/** The last folder the shell reported, else the folder it started in. */
+	get folder(): string {
+		return this.lastFolder;
 	}
 
 	/** Columns of the screen now. */
@@ -204,6 +211,7 @@ export class KeptTerminal {
 	private reportFolder(data: string): boolean {
 		const folder = decodeCwdReport(data);
 		if (folder !== undefined) {
+			this.lastFolder = folder;
 			this.onFolder(folder);
 		}
 		return false;

@@ -5,7 +5,7 @@
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 import { TitleEventSource } from '../../../../../../platform/terminal/common/terminal.js';
-import { aliveEnvironment, AliveContext, AliveLaunch, aliveShellLaunchConfig, aliveTerminalName, attachKillArgs, staysAlive, terminalServerPlace } from '../../../common/terminal/aliveTerminal.js';
+import { aliveEnvironment, AliveContext, AliveLaunch, aliveShellLaunchConfig, aliveTerminalName, attachKillArgs, attachListArgs, attachQuitArgs, formatMemory, parseKeptList, staysAlive, terminalServerPlace } from '../../../common/terminal/aliveTerminal.js';
 
 suite('Opaque - aliveTerminal', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
@@ -18,7 +18,7 @@ suite('Opaque - aliveTerminal', () => {
 		serverScript: 'C:\\Program Files\\Opaque\\resources\\app\\extensions\\opaque-agents\\dist\\terminalServer.js',
 		place,
 	};
-	const context: AliveContext = { isWindows: true, attachPath: launch.attachPath, shouldPersist: true, nonce: 'n' };
+	const context: AliveContext = { isWindows: true, attachPath: launch.attachPath, shouldPersist: true, nonce: 'n', keepAlive: true };
 
 	test('server place follows the session, the build and the environment', () => {
 		const env = { USERNAME: 'Rog', LOCALAPPDATA: 'C:\\L' };
@@ -39,6 +39,53 @@ suite('Opaque - aliveTerminal', () => {
 
 	test('kill arguments name the server and the terminal', () => {
 		assert.deepStrictEqual(attachKillArgs(place, 'abc123'), ['--pipe', place.pipeName, '--state', place.stateDir, '--kill', 'abc123']);
+	});
+
+	test('list and quit arguments name the server', () => {
+		assert.deepStrictEqual({
+			list: attachListArgs(place, 'C:\\S\\list-1.json'),
+			quit: attachQuitArgs(place),
+		}, {
+			list: ['--pipe', place.pipeName, '--state', place.stateDir, '--list', '--out', 'C:\\S\\list-1.json'],
+			quit: ['--pipe', place.pipeName, '--state', place.stateDir, '--quit'],
+		});
+	});
+
+	test('the list of kept shells is read only in the shape of the contract', () => {
+		const shell = { name: 'abc', pid: 7, cols: 80, rows: 30, viewer: true, cwd: 'C:\\p', memoryBytes: 1048576 };
+		assert.deepStrictEqual({
+			good: parseKeptList(JSON.stringify({ terminals: [shell, { ...shell, name: 'def', memoryBytes: null }] })),
+			empty: parseKeptList('{"terminals":[]}'),
+			notJson: parseKeptList('nope'),
+			noTerminals: parseKeptList('{}'),
+			notArray: parseKeptList('{"terminals":1}'),
+			badEntry: parseKeptList(JSON.stringify({ terminals: [{ ...shell, pid: 'x' }] })),
+			missingMemory: parseKeptList(JSON.stringify({ terminals: [{ name: 'a', pid: 1, cols: 1, rows: 1, viewer: false, cwd: '' }] })),
+			nullEntry: parseKeptList('{"terminals":[null]}'),
+		}, {
+			good: [shell, { ...shell, name: 'def', memoryBytes: null }],
+			empty: [],
+			notJson: undefined,
+			noTerminals: undefined,
+			notArray: undefined,
+			badEntry: undefined,
+			missingMemory: undefined,
+			nullEntry: undefined,
+		});
+	});
+
+	test('memory is shown in the unit that reads best', () => {
+		assert.deepStrictEqual({
+			none: formatMemory(null),
+			kilobytes: formatMemory(512000),
+			megabytes: formatMemory(327155712),
+			gigabytes: formatMemory(1288490189),
+		}, {
+			none: undefined,
+			kilobytes: '500 KB',
+			megabytes: '312 MB',
+			gigabytes: '1.2 GB',
+		});
 	});
 
 	test('changed config and environment carry the request', () => {
@@ -73,6 +120,7 @@ suite('Opaque - aliveTerminal', () => {
 			notWindows: staysAlive(shell, { ...context, isWindows: false }),
 			notPersistent: staysAlive(shell, { ...context, shouldPersist: false }),
 			noNonce: staysAlive(shell, { ...context, nonce: undefined }),
+			switchedOff: staysAlive(shell, { ...context, keepAlive: false }),
 		}, {
 			plain: true,
 			feature: false,
@@ -84,6 +132,7 @@ suite('Opaque - aliveTerminal', () => {
 			notWindows: false,
 			notPersistent: false,
 			noNonce: false,
+			switchedOff: false,
 		});
 	});
 });

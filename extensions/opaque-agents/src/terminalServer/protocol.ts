@@ -106,7 +106,7 @@ export interface Size {
 
 /** A request on a control connection. */
 export type ControlRequest =
-	| { readonly key: string; readonly op: 'list' }
+	| { readonly key: string; readonly op: 'list'; readonly details?: boolean }
 	| { readonly key: string; readonly op: 'kill'; readonly name: string }
 	| { readonly key: string; readonly op: 'screen'; readonly name: string }
 	| { readonly key: string; readonly op: 'quit' };
@@ -119,7 +119,7 @@ export type ExitNotice =
 
 /** The reply to `list`. */
 export interface ListReply {
-	readonly terminals: readonly { readonly name: string; readonly pid: number; readonly cols: number; readonly rows: number; readonly viewer: boolean }[];
+	readonly terminals: readonly { readonly name: string; readonly pid: number; readonly cols: number; readonly rows: number; readonly viewer: boolean; readonly cwd?: string; readonly memoryBytes?: number | null }[];
 }
 
 /** The reply to `screen`. */
@@ -160,6 +160,14 @@ function readInteger(object: JsonObject, field: string, what: string, min: numbe
 	const value = object[field];
 	if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
 		throw new Error(`${what}: "${field}" must be an integer from ${min} to ${max}.`);
+	}
+	return value;
+}
+
+function readOptionalBoolean(object: JsonObject, field: string, what: string): boolean | undefined {
+	const value = object[field];
+	if (value !== undefined && typeof value !== 'boolean') {
+		throw new Error(`${what}: "${field}" must be true or false.`);
 	}
 	return value;
 }
@@ -232,9 +240,12 @@ export function parseControl(payload: Uint8Array): ControlRequest {
 	const object = parseJsonObject(payload, what);
 	const key = readString(object, 'key', what);
 	switch (object.op) {
-		case 'list':
+		case 'list': {
+			const details = readOptionalBoolean(object, 'details', what);
+			return { key, op: 'list', ...details === undefined ? {} : { details } };
+		}
 		case 'quit':
-			return { key, op: object.op };
+			return { key, op: 'quit' };
 		case 'kill':
 		case 'screen':
 			return { key, op: object.op, name: readString(object, 'name', what, false) };

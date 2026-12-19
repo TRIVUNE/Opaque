@@ -11,6 +11,7 @@ import * as net from 'node:net';
 import * as path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { shellEnvironment, shellStart } from '../hc/shellStart.ts';
+import { measureProcessTrees } from './processMemory.ts';
 import { KeptTerminal, type Viewer } from './keptTerminal.ts';
 import { SavedFolders } from './savedFolders.ts';
 import {
@@ -233,19 +234,30 @@ export class TerminalServer {
 	/** Checks the key, runs the request and writes the reply. */
 	private answerControl(request: ControlRequest, socket: net.Socket): void {
 		this.requireKey(request.key);
+		if (request.op === 'list' && request.details === true) {
+			void this.listWithDetails().then(reply => writeReply(socket, reply));
+			return;
+		}
 		const reply = this.runControl(request);
-		socket.write(encodeFrame(FrameType.ControlReply, JSON.stringify(reply)), () => {
+		writeReply(socket, reply, () => {
 			if (request.op === 'quit') {
 				this.exitAfterSaving();
 			}
 		});
 	}
 
+	/** The list with each shell's folder and the memory of the shell and everything it runs. */
+	private async listWithDetails(): Promise<ListReply> {
+		const terminals = [...this.terminals.values()];
+		const memory = await measureProcessTrees(terminals.map(terminal => terminal.pid));
+		return { terminals: terminals.map(terminal => ({ ...describeTerminal(terminal), cwd: terminal.folder, memoryBytes: memory.get(terminal.pid) ?? null })) };
+	}
+
 	/** Runs a control request. A failure is a reply `{ error }`, not an exception. */
 	private runControl(request: ControlRequest): ListReply | ScreenReply | { ok: true } | { error: string } {
 		switch (request.op) {
 			case 'list':
-				return { terminals: [...this.terminals.values()].map(terminal => ({ name: terminal.name, pid: terminal.pid, cols: terminal.cols, rows: terminal.rows, viewer: terminal.hasViewer })) };
+				return { terminals: [...this.terminals.values()].map(describeTerminal) };
 			case 'screen': {
 				const terminal = this.terminals.get(request.name);
 				return terminal === undefined ? { error: `No terminal named ${request.name}.` } : terminal.screenText();
@@ -281,6 +293,17 @@ export class TerminalServer {
 			this.idleTimer = setTimeout(() => this.exitAfterSaving(), this.idleMs);
 		}
 	}
+}
+
+function describeTerminal(terminal: KeptTerminal): ListReply['terminals'][number] {
+	return { name: terminal.name, pid: terminal.pid, cols: terminal.cols, rows: terminal.rows, viewer: terminal.hasViewer };
+}
+
+function writeReply(socket: net.Socket, reply: object, onWritten?: () => void): void {
+	if (socket.destroyed) {
+		return;
+	}
+	socket.write(encodeFrame(FrameType.ControlReply, JSON.stringify(reply)), onWritten);
 }
 
 /** Sends an Exit frame. */

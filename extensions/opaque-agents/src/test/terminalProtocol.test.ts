@@ -122,11 +122,15 @@ test('parses every control request', () => {
 	const request = (fields: object): Buffer => Buffer.from(JSON.stringify({ key, ...fields }));
 	assert.deepStrictEqual([
 		parseControl(request({ op: 'list' })),
+		parseControl(request({ op: 'list', details: true })),
+		parseControl(request({ op: 'list', details: false })),
 		parseControl(request({ op: 'kill', name: 'a' })),
 		parseControl(request({ op: 'screen', name: 'a' })),
 		parseControl(request({ op: 'quit' })),
 	], [
 		{ key, op: 'list' },
+		{ key, op: 'list', details: true },
+		{ key, op: 'list', details: false },
 		{ key, op: 'kill', name: 'a' },
 		{ key, op: 'screen', name: 'a' },
 		{ key, op: 'quit' },
@@ -141,6 +145,7 @@ test('rejects every bad control request', () => {
 		Buffer.from(JSON.stringify({ key, op: 'kill' })),
 		Buffer.from(JSON.stringify({ key, op: 'screen', name: 4 })),
 		Buffer.from(JSON.stringify({ key: 1, op: 'list' })),
+		Buffer.from(JSON.stringify({ key, op: 'list', details: 'yes' })),
 		Buffer.from('null'),
 	];
 	for (const payload of bad) {
